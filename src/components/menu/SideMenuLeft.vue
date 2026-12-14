@@ -6,6 +6,7 @@
       <div
         ref="desktopScrollRef"
         class="scrollbar-none h-full overflow-y-auto"
+        :class="{ 'is-more-masked': showDesktopScrollHint }"
         @scroll="updateDesktopHint"
       >
         <SideMenuItems class="pl-6 pr-6 py-6" />
@@ -63,6 +64,7 @@
         <div
           ref="mobileScrollRef"
           class="scrollbar-none h-full touch-pan-y overflow-y-auto overscroll-contain"
+          :class="{ 'is-more-masked': showMobileScrollHint }"
           @scroll="updateMobileHint"
         >
           <SideMenuItems class="pl-6 pr-6 py-6" @closeMenuItem="requestClose" />
@@ -288,7 +290,12 @@ onBeforeUnmount(() => {
   gap: 0.35rem;
   padding: 2.75rem 1rem 0.9rem;
   color: rgb(71 85 105 / 0.82);
-  background: linear-gradient(to top, rgb(240 249 255 / 0.96), rgb(240 249 255 / 0));
+}
+
+/* 提示出现时让菜单内容在底部淡出，避免 MORE 提示压在菜单文字上 */
+.is-more-masked {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 5.5rem), transparent calc(100% - 2.5rem));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 5.5rem), transparent calc(100% - 2.5rem));
 }
 
 .scroll-more-hint__line {

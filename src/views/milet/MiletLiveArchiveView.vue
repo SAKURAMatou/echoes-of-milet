@@ -173,7 +173,7 @@
         v-else-if="error && !items.length"
         state="error"
         :title="routeLang === 'ja' ? 'Live archive を表示できません' : '暂时无法显示 Live Archive'"
-        :description="error"
+        :description="getFriendlyLoadErrorMessage(error, routeLang)"
         :action-label="routeLang === 'ja' ? '再試行' : '重试'"
         :disabled="loading"
         @action="applyFilters"
@@ -240,7 +240,7 @@
                 {{ item.title }}
               </h2>
             </div>
-            <p v-if="item.summary" class="line-clamp-2 text-sm leading-6 text-[#5f7178]">
+            <p v-if="item.summary" class="line-clamp-2 self-start text-sm leading-6 text-[#5f7178]">
               {{ item.summary }}
             </p>
             <div class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-[#546e7a]">
@@ -300,6 +300,7 @@ import {
 } from '@/composables/liveArchive'
 import { useAppState } from '@/composables/useAppState'
 import EchoAsyncState from '@/components/interaction/EchoAsyncState.vue'
+import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
 import { useSiteInteraction } from '@/composables/site-interaction'
 
 const route = useRoute()
@@ -342,9 +343,12 @@ const data = ref<LiveEventListResponse | null>(
   appState.miletLiveListData?.key === queryKey.value ? appState.miletLiveListData.payload : null,
 )
 const items = computed(() => data.value?.items || [])
-const latestKnownYear = ref(
+// 已见过的最大年份：服务端在 onServerPrefetch 之后才有数据，watch 不会在 SSR 阶段触发，
+// 所以年份选项必须由 computed 直接从当前 items 推导，保证服务端与客户端首屏一致。
+const maxSeenYear = ref(2019)
+const latestKnownYear = computed(() =>
   Math.max(
-    2019,
+    maxSeenYear.value,
     ...items.value.map((item) => Number(item.year) || 2019),
     Number(selectedYear.value) || 2019,
   ),
@@ -355,11 +359,8 @@ const yearOptions = computed(() =>
     (_, index) => latestKnownYear.value - index,
   ),
 )
-watch(items, (list) => {
-  latestKnownYear.value = Math.max(
-    latestKnownYear.value,
-    ...list.map((item) => Number(item.year) || 2019),
-  )
+watch(items, () => {
+  maxSeenYear.value = latestKnownYear.value
 })
 const hasMore = computed(() => (data.value?.page || 1) < (data.value?.totalPages || 1))
 
@@ -449,7 +450,7 @@ function loadMore() {
 onServerPrefetch(() => loadList(1))
 
 onMounted(() => {
-  latestKnownYear.value = Math.max(latestKnownYear.value, new Date().getFullYear())
+  maxSeenYear.value = Math.max(latestKnownYear.value, new Date().getFullYear())
   if (!data.value || appState.miletLiveListData?.key !== queryKey.value) {
     void loadList(1)
   }

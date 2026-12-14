@@ -155,7 +155,7 @@
             v-else-if="error"
             state="error"
             :title="routeLang === 'ja' ? '記事を表示できません' : '暂时无法显示文章'"
-            :description="error"
+            :description="getFriendlyLoadErrorMessage(error, routeLang)"
             :action-label="routeLang === 'ja' ? '再試行' : '重试'"
             :disabled="loading"
             @action="fetchArticle"
@@ -208,6 +208,7 @@ import { usePageAnchorScroll } from '@/composables/usePageAnchorScroll'
 import { usePageScroll } from '@/composables/page-scroll'
 import { useSiteInteraction } from '@/composables/site-interaction'
 import EchoAsyncState from '@/components/interaction/EchoAsyncState.vue'
+import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
 
 import '../../assets/article-content.css'
 import '../../assets/mixed-media.css'

@@ -213,7 +213,7 @@
       v-else-if="loadError && items.length === 0"
       state="error"
       :title="pageText.error"
-      :description="loadError"
+      :description="getFriendlyLoadErrorMessage(loadError, String(route.params.lang))"
       :action-label="pageText.retry"
       :disabled="loading"
       @action="retryNews"
@@ -365,6 +365,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import axiosInstance from '@/AxiosUtil'
 import EchoAsyncState from '@/components/interaction/EchoAsyncState.vue'
+import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
 import { apiRoutes, buildStaticAssetUrl } from '@/config/api'
 import {
   useBusinessAnchorScrollRestoration,

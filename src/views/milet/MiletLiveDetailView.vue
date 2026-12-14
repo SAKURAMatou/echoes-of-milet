@@ -3,7 +3,7 @@
     <LiveEventDetailContent
       :payload="payload"
       :loading="loading"
-      :error="error"
+      :error="getFriendlyLoadErrorMessage(error, routeLang)"
       :lang="lang"
       :route-lang="routeLang"
     />
@@ -12,6 +12,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, onServerPrefetch, ref, watch } from 'vue'
+import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
 import { useRoute } from 'vue-router'
 
 import LiveDetailShell from '@/components/milet/live/LiveDetailShell.vue'

@@ -13,8 +13,7 @@
 
     <nav aria-label="Primary" class="flex flex-col gap-4">
       <transition-group
-        tag="nav"
-        aria-label="Primary"
+        tag="div"
         class="flex flex-col gap-4"
         name="menu-stagger"
         appear
@@ -124,12 +123,6 @@ const BOTTOM_WIDE_STATIONERY_PATH = `
   Q318,82 316,74
   Z
 `
-
-// const PATHS = [
-//   CHARACTER_STATIONERY_PATH, // 涓诲叆鍙?
-//   STATIONERY_CUT_PATH, // 娆″叆鍙?
-//   BOTTOM_WIDE_STATIONERY_PATH, // 搴曢儴瀹借创绾?
-// ]
 
 function getBgColor(color: MenuItem['color']) {
   return {

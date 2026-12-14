@@ -67,7 +67,7 @@
     </div>
 
     <div v-if="loading" class="p-5 text-center text-sm text-slate-500">loading...</div>
-    <div v-else-if="error" class="p-5 text-center text-sm text-rose-600">{{ error }}</div>
+    <div v-else-if="error" class="p-5 text-center text-sm text-rose-600">{{ getFriendlyLoadErrorMessage(error, lang) }}</div>
     <div v-else-if="imgList.length === 0" class="p-5 text-center text-sm text-slate-500">
       No photos.
     </div>
@@ -79,6 +79,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onServerPrefetch, onUnmounted, ref, watch } from 'vue'
+import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
 import { MILET_PIC_TEXT } from '@/composables/lang/miletPic'
 import { fetchMiletGalleryPage } from '@/composables/miletGalleryPage'
 import { buildStaticAssetDownloadUrl } from '@/config/api'

@@ -89,7 +89,7 @@
       v-else-if="timelineError && items.length === 0"
       state="error"
       :title="currentLang === 'jp' ? 'タイムラインを表示できません' : '暂时无法显示时间线'"
-      :description="timelineError"
+      :description="getFriendlyLoadErrorMessage(timelineError, currentLang)"
       :action-label="currentLang === 'jp' ? '再試行' : '重试'"
       :disabled="isLoading"
       @action="retryInitial"
@@ -240,6 +240,7 @@ import { apiRoutes } from '@/config/api'
 import FormattedPlainText from '@/components/FormattedPlainText.vue'
 import ExtraInformationList from '@/components/milet/extra-information/ExtraInformationList.vue'
 import EchoAsyncState from '@/components/interaction/EchoAsyncState.vue'
+import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
 import type { RelatedArticleGroup } from '@/composables/articleType'
 import type { ExtraInformationGroup } from '@/composables/extraInformation'
 import {

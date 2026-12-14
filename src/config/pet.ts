@@ -20,7 +20,7 @@ export const PET_DEFAULT_RIGHT_DESKTOP_PX = 32
 export const PET_DEFAULT_RIGHT_MOBILE_PX = 16
 export const PET_DEFAULT_EDGE_PX = 8
 export const PET_HOST_SIZE_DESKTOP_PX = 160
-export const PET_HOST_SIZE_MOBILE_PX = 120
+export const PET_HOST_SIZE_MOBILE_PX = 96
 export const PET_MOBILE_MAX_WIDTH_PX = 767
 export const PET_LOOK_SENSOR = {
   enterRadiusX: 220,

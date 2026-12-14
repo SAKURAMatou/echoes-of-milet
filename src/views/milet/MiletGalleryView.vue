@@ -205,7 +205,7 @@
       class="mx-auto max-w-3xl"
       state="error"
       :title="global.$lang.lang === 'jp' ? 'アルバムを表示できません' : '暂时无法显示相册'"
-      :description="loadError"
+      :description="getFriendlyLoadErrorMessage(loadError, global.$lang.lang)"
       :action-label="global.$lang.lang === 'jp' ? '再試行' : '重试'"
       @action="initLoad"
     />
@@ -305,6 +305,7 @@ import {
 } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import EchoAsyncState from '@/components/interaction/EchoAsyncState.vue'
+import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
 import MiletImageSearchPanel from '@/components/milet/gallery/MiletImageSearchPanel.vue'
 import axiosInstance from '@/AxiosUtil'
 import { withLangParam } from '@/composables/useLangRoute'
