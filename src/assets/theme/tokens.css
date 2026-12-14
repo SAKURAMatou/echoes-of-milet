@@ -62,6 +62,12 @@
   --color-echo-track-sage: #4a8769; /* 鼠尾草绿：NEWS、ABOUT ME */
   --color-echo-track-teal: #317f8d; /* 青碧：PILGRIMAGE */
 
+  /* ---------- 背景舞台 ---------- */
+  /* 桌面端通用背景（SiteStage.vue）：内容区后面的墙面渐变，右侧叠一张淡化的人物照片 */
+  --color-echo-stage-wall-from: #f6f7f8;
+  --color-echo-stage-wall-mid: #efeeec;
+  --color-echo-stage-wall-to: #ebe8e4;
+
   /* ---------- 文字 ---------- */
   --color-echo-navy: #1a2c50; /* 最深海军蓝：logo、首页大标题、主按钮 */
   --color-echo-ink: #143d63; /* 页面标题蓝 */
@@ -76,6 +82,15 @@
   --color-echo-paper: #f3eadf; /* 纸张米色 */
   --color-echo-line: #b8c8d5; /* 常规分隔线 */
   --color-echo-line-soft: #d8e8f3; /* 浅分隔线 */
+}
+
+/* 背景舞台的人物照片与浓度：不是颜色 / 字体，不进 @theme，避免生成无用的工具类。
+   照片只保留人物所在的右侧，人物贴右边缘；换皮肤时按同样的构图替换这两张图即可。 */
+:root {
+  --echo-stage-image: url('/background/stage-milet-1080.webp');
+  --echo-stage-image-hd: url('/background/stage-milet-1600.webp');
+  --echo-stage-image-ratio: 3136 / 3148;
+  --echo-stage-figure-opacity: 0.6;
 }
 
 :root:lang(ja) {

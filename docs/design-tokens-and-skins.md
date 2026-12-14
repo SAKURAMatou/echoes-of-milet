@@ -84,6 +84,22 @@ Tailwind 类名形如 `text-echo-teal`、`bg-echo-paper/60`、`border-echo-line`
 - 小字需要用色时，与 `echo-navy` 按 55% 调和（组件中的 `--track-text`），对比度 ≥ 4.5:1。
 - 皮肤可以整体覆盖这 6 个变量；Jean 快捷菜单（`PetQuickMenu.vue`）目前仍使用自己的 Tailwind 色板，尚未接入。
 
+### 背景舞台
+
+桌面端（≥768px）的通用背景由 `src/components/stage/SiteStage.vue` 绘制：墙面渐变，右侧叠一张淡化的人物照片，人物右边的墙面上竖排当前曲目（海报边栏）。手机端不渲染、也不下载照片。
+
+| Token | 默认值 | 说明 |
+| --- | --- | --- |
+| `--color-echo-stage-wall-from` / `-mid` / `-to` | `#f6f7f8` / `#efeeec` / `#ebe8e4` | 墙面横向渐变，取自照片墙面的颜色 |
+| `--echo-stage-image` | `stage-milet-1080.webp` | 人物照片（视口高 < 1100px 且 1x 屏） |
+| `--echo-stage-image-hd` | `stage-milet-1600.webp` | 人物照片（高视口或高分屏） |
+| `--echo-stage-image-ratio` | `3136 / 3148` | 照片宽高比，用于按视口高度缩放 |
+| `--echo-stage-figure-opacity` | `0.6` | 人物浓度：人物只是点缀，内容区始终是视觉中心 |
+
+- 照片构图约定：只保留人物所在的右侧，人物贴右边缘，右侧留出一条墙面给海报竖排文字。换皮肤时按同样构图替换两张图即可。
+- 显示规则：≥1280px 才显示人物（1280–1679px 人物右移 250px，保证脸露在内容区右边）；宽页面（`meta.widePage`）≥2200px 才显示人物。海报边栏 ≥1680px 显示（宽页面 ≥1920px），与公告栏重叠时自动隐去。
+- 后两项不是颜色或字体，写在 `tokens.css` 的 `:root` 中，不进 `@theme`。
+
 ## 4. 新增皮肤的方式
 
 1. 在 `src/assets/theme/skins/<skin>.css` 中覆盖变量，例如：

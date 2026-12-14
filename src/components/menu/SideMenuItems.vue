@@ -82,41 +82,21 @@ import LanguageSelect from '@/components/LanguageSelect.vue'
 import SideMenuTrackMovements from './SideMenuTrackMovements.vue'
 import SideMenuTrackProgress from './SideMenuTrackProgress.vue'
 import type { MenuItem, MenuTrackSide } from '@/composables/SideMenueData'
-import { getMenu } from '@/composables/SideMenueData'
+import { getMenuTracks, isMenuItemActive } from '@/composables/SideMenueData'
 import { usePageAnchorScroll } from '@/composables/usePageAnchorScroll'
 import { withLangParam } from '@/composables/useLangRoute'
 
 const route = useRoute()
 const { scrollToPageAnchor } = usePageAnchorScroll()
 
-const menuLabels: Record<string, [string, string]> = {
-  home: ['网站首页', 'サイトトップ'],
-  milet: ['关于 milet', 'milet について'],
-  timeline: ['活动时间线', '活動の記録'],
-  release: ['音乐作品', '音楽作品'],
-  'live-archive': ['演出档案', 'ライブの記録'],
-  news: ['新闻与采访', 'ニュース・インタビュー'],
-  pilgrimage: ['巡礼地图', '聖地巡礼マップ'],
-  'echo-room': ['听歌挑战', '楽曲クイズ'],
-  anniversary: ['周年纪念', '周年記念'],
-  about: ['关于本站与反馈', 'サイト紹介・ご意見'],
-}
-
 const sideCaptions: Record<MenuTrackSide, string> = {
   A: 'the milet archive',
   B: 'with miles',
 }
 
-const menu = computed(() =>
-  getMenu()
-    .filter((item) => item.shown)
-    .map((item) => ({
-      ...item,
-      sub: menuLabels[item.key]?.[route.params.lang === 'ja' ? 1 : 0] || item.sub,
-    })),
-)
+const tracks = computed(() => getMenuTracks(String(route.params.lang || 'zh')))
 
-const trackCount = computed(() => menu.value.length)
+const trackCount = computed(() => tracks.value.length)
 
 /** 按 A / B 面分组，曲目编号在两面之间连续 */
 const groups = computed(() => {
@@ -125,26 +105,20 @@ const groups = computed(() => {
     caption: string
     tracks: { item: MenuItem; number: string; index: number; active: boolean }[]
   }[] = []
-  menu.value.forEach((item, index) => {
-    let group = result.find((entry) => entry.side === item.side)
+  tracks.value.forEach((track) => {
+    const side = track.item.side
+    let group = result.find((entry) => entry.side === side)
     if (!group) {
-      group = { side: item.side, caption: sideCaptions[item.side], tracks: [] }
+      group = { side, caption: sideCaptions[side], tracks: [] }
       result.push(group)
     }
-    group.tracks.push({
-      item,
-      number: String(index + 1).padStart(2, '0'),
-      index,
-      active: isActiveRoute(item),
-    })
+    group.tracks.push({ ...track, active: isActiveRoute(track.item) })
   })
   return result
 })
 
 function isActiveRoute(item: MenuItem) {
-  return (
-    route.name === item.routerName || item.activeRouteNames?.includes(String(route.name)) === true
-  )
+  return isMenuItemActive(item, route.name)
 }
 
 function buildMenuRoute(item: MenuItem) {
@@ -159,7 +133,7 @@ function buildMenuRoute(item: MenuItem) {
   )
 }
 
-const activeItem = computed(() => menu.value.find(isActiveRoute))
+const activeItem = computed(() => tracks.value.find((track) => isActiveRoute(track.item))?.item)
 const emit = defineEmits(['closeMenuItem'])
 
 function onMenuItemClick() {

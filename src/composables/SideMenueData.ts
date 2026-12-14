@@ -21,6 +21,44 @@ export type MenuItem = {
   children?: { key: string; label: string; href?: string }[]
 }
 
+/** 曲目副标题 [中文, 日文]，侧栏曲目单与背景海报边栏共用 */
+export const menuSubLabels: Record<string, [string, string]> = {
+  home: ['网站首页', 'サイトトップ'],
+  milet: ['关于 milet', 'milet について'],
+  timeline: ['活动时间线', '活動の記録'],
+  release: ['音乐作品', '音楽作品'],
+  'live-archive': ['演出档案', 'ライブの記録'],
+  news: ['新闻与采访', 'ニュース・インタビュー'],
+  pilgrimage: ['巡礼地图', '聖地巡礼マップ'],
+  'echo-room': ['听歌挑战', '楽曲クイズ'],
+  anniversary: ['周年纪念', '周年記念'],
+  about: ['关于本站与反馈', 'サイト紹介・ご意見'],
+}
+
+export type MenuTrack = {
+  item: MenuItem
+  /** 两位数曲目编号，A / B 面之间连续 */
+  number: string
+  index: number
+}
+
+/** 当前语言下可见的曲目：副标题已本地化，编号按显示顺序连续 */
+export function getMenuTracks(lang: string, now = new Date()): MenuTrack[] {
+  return getMenu(now)
+    .filter((item) => item.shown)
+    .map((item, index) => ({
+      item: { ...item, sub: menuSubLabels[item.key]?.[lang === 'ja' ? 1 : 0] || item.sub },
+      number: String(index + 1).padStart(2, '0'),
+      index,
+    }))
+}
+
+export function isMenuItemActive(item: MenuItem, routeName: unknown) {
+  return (
+    routeName === item.routerName || item.activeRouteNames?.includes(String(routeName)) === true
+  )
+}
+
 export function getMenu(now = new Date()): MenuItem[] {
   const anniversaryMeta = getAnniversaryMenuMeta(undefined, now)
 
