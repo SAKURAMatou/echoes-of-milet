@@ -1,7 +1,7 @@
 <template>
   <aside class="max-lg:hidden w-[310px] pl-5 lg:pl-6 h-full overflow-hidden">
     <div
-      class="relative h-full overflow-hidden rounded-xl border border-white/40 bg-[linear-gradient(to_bottom_right,white,#ebf8ff,#bee3f8)]"
+      class="relative h-full overflow-hidden rounded-xl border border-white/40 track-menu-panel"
     >
       <div
         ref="desktopScrollRef"
@@ -9,7 +9,7 @@
         :class="{ 'is-more-masked': showDesktopScrollHint }"
         @scroll="updateDesktopHint"
       >
-        <SideMenuItems class="pl-6 pr-6 py-6" />
+        <SideMenuItems class="px-5 py-6" />
       </div>
 
       <transition name="scroll-hint">
@@ -59,7 +59,7 @@
       @keydown="onDialogKeydown"
     >
       <div
-        class="relative h-full overflow-hidden border-r border-white/30 bg-[linear-gradient(to_bottom_right,white,#ebf8ff,#bee3f8)]"
+        class="relative h-full overflow-hidden border-r border-white/30 track-menu-panel"
       >
         <div
           ref="mobileScrollRef"
@@ -67,7 +67,7 @@
           :class="{ 'is-more-masked': showMobileScrollHint }"
           @scroll="updateMobileHint"
         >
-          <SideMenuItems class="pl-6 pr-6 py-6" @closeMenuItem="requestClose" />
+          <SideMenuItems class="px-5 py-6" @closeMenuItem="requestClose" />
         </div>
 
         <transition name="scroll-hint">
@@ -278,6 +278,16 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 曲目单底纸：白 → 冷白 → 极浅天蓝，比原来的蓝色渐变更素，让曲目色更清楚 */
+.track-menu-panel {
+  background: linear-gradient(
+    to bottom right,
+    #fff,
+    var(--color-echo-mist) 55%,
+    color-mix(in srgb, var(--color-echo-sky) 22%, white)
+  );
+}
+
 .scroll-more-hint {
   pointer-events: none;
   position: absolute;
@@ -301,7 +311,12 @@ onBeforeUnmount(() => {
 .scroll-more-hint__line {
   width: min(8rem, 58%);
   height: 1px;
-  background: linear-gradient(to right, transparent, rgb(14 165 233 / 0.42), transparent);
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in srgb, var(--color-echo-teal) 42%, transparent),
+    transparent
+  );
 }
 
 .scroll-more-hint__pill {

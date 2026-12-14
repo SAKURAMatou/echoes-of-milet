@@ -1,11 +1,20 @@
 import { getAnniversaryMenuMeta } from '@/composables/miletAnniversary'
 
+/** 曲目识别色，对应 tokens.css 中的 --color-echo-track-* */
+export type MenuTrackColor = 'sky' | 'rose' | 'amber' | 'lavender' | 'sage' | 'teal'
+
+/** 曲目单分面：A 面是 milet 本身的内容，B 面是和 miles 一起的互动与站点信息 */
+export type MenuTrackSide = 'A' | 'B'
+
 export type MenuItem = {
   key: string
   label: string
   sub?: string
   shown: boolean
-  color: 'pink' | 'green' | 'teal' | 'amber' | 'sky' | 'violet'
+  color: MenuTrackColor
+  side: MenuTrackSide
+  /** 曲目单上的小标签，如 BONUS、LINER NOTES */
+  tag?: string
   routerName?: string
   activeRouteNames?: string[]
   routeParams?: Record<string, string | number>
@@ -18,6 +27,7 @@ export function getMenu(now = new Date()): MenuItem[] {
   return [
     {
       key: 'home',
+      side: 'A',
       label: 'HOME',
       sub: '- Welcome page',
       color: 'sky',
@@ -26,9 +36,10 @@ export function getMenu(now = new Date()): MenuItem[] {
     },
     {
       key: 'milet',
+      side: 'A',
       label: 'MILET',
       sub: '- About milet',
-      color: 'pink',
+      color: 'rose',
       routerName: 'milet',
       children: [
         { key: 'hero', label: 'top', href: '#hero' },
@@ -43,6 +54,7 @@ export function getMenu(now = new Date()): MenuItem[] {
 
     {
       key: 'timeline',
+      side: 'A',
       label: 'TIMELINE',
       sub: '- Activity of milet',
       color: 'amber',
@@ -52,9 +64,10 @@ export function getMenu(now = new Date()): MenuItem[] {
 
     {
       key: 'release',
+      side: 'A',
       label: 'DISCOGRAPHY',
       sub: '- The milet anthology',
-      color: 'violet',
+      color: 'lavender',
       routerName: 'miletRelease',
       children: [
         { key: 'albums', label: 'albums', href: '#chapter-albums' },
@@ -66,6 +79,7 @@ export function getMenu(now = new Date()): MenuItem[] {
 
     {
       key: 'live-archive',
+      side: 'A',
       label: 'LIVE ARCHIVE',
       sub: '- Live records',
       color: 'sky',
@@ -74,14 +88,16 @@ export function getMenu(now = new Date()): MenuItem[] {
     },
     {
       key: 'news',
+      side: 'B',
       label: 'NEWS',
       sub: '- Curated news links',
-      color: 'green',
+      color: 'sage',
       routerName: 'miletNews',
       shown: true,
     },
     {
       key: 'pilgrimage',
+      side: 'B',
       label: 'PILGRIMAGE',
       sub: '- Places on the map',
       color: 'teal',
@@ -94,6 +110,8 @@ export function getMenu(now = new Date()): MenuItem[] {
     },
     {
       key: 'echo-room',
+      side: 'B',
+      tag: 'BONUS',
       label: 'ECHO ROOM',
       sub: '- Interactive challenge',
       color: 'sky',
@@ -103,6 +121,7 @@ export function getMenu(now = new Date()): MenuItem[] {
 
     {
       key: 'gallery',
+      side: 'B',
       label: 'GALLERY',
       sub: '- Visual journey',
       color: 'teal',
@@ -115,9 +134,10 @@ export function getMenu(now = new Date()): MenuItem[] {
     },
     {
       key: 'anniversary',
+      side: 'B',
       label: anniversaryMeta.label,
       sub: anniversaryMeta.sub,
-      color: 'violet',
+      color: 'lavender',
       routerName: anniversaryMeta.routeParams?.year ? 'miletAnniversaryYear' : 'miletAnniversary',
       activeRouteNames: ['miletAnniversary', 'miletAnniversaryYear'],
       routeParams: anniversaryMeta.routeParams,
@@ -125,9 +145,11 @@ export function getMenu(now = new Date()): MenuItem[] {
     },
     {
       key: 'about',
+      side: 'B',
+      tag: 'LINER NOTES',
       label: 'ABOUT ME',
       sub: '- Site story & feedback',
-      color: 'green',
+      color: 'sage',
       routerName: 'aboutMe',
       children: [
         { key: 'intro', label: 'intro', href: '#about-intro' },
@@ -137,64 +159,12 @@ export function getMenu(now = new Date()): MenuItem[] {
     },
     {
       key: 'gallery-detail',
+      side: 'B',
       label: 'GALLERY DETAIL',
       sub: '- Gallery detail page',
-      color: 'pink',
+      color: 'rose',
       routerName: 'galleryDetail',
       shown: false,
     },
   ]
 }
-
-const colorMap = {
-  pink: {
-    stroke: 'border-pink-300',
-    wash: 'bg-pink-50',
-    dot: 'bg-pink-300',
-    underline: 'bg-pink-300',
-    chip: 'border-pink-200 hover:bg-pink-50',
-    focus: 'focus-visible:ring-pink-200',
-  },
-  green: {
-    stroke: 'border-green-300',
-    wash: 'bg-green-50',
-    dot: 'bg-green-300',
-    underline: 'bg-green-300',
-    chip: 'border-green-200 hover:bg-green-50',
-    focus: 'focus-visible:ring-green-200',
-  },
-  teal: {
-    stroke: 'border-teal-300',
-    wash: 'bg-teal-50',
-    dot: 'bg-teal-300',
-    underline: 'bg-teal-300',
-    chip: 'border-teal-200 hover:bg-teal-50',
-    focus: 'focus-visible:ring-teal-200',
-  },
-  amber: {
-    stroke: 'border-amber-300',
-    wash: 'bg-amber-50',
-    dot: 'bg-amber-300',
-    underline: 'bg-amber-300',
-    chip: 'border-amber-200 hover:bg-amber-50',
-    focus: 'focus-visible:ring-amber-200',
-  },
-  sky: {
-    stroke: 'border-sky-300',
-    wash: 'bg-sky-50',
-    dot: 'bg-sky-300',
-    underline: 'bg-sky-300',
-    chip: 'border-sky-200 hover:bg-sky-50',
-    focus: 'focus-visible:ring-sky-200',
-  },
-  violet: {
-    stroke: 'border-violet-300',
-    wash: 'bg-violet-50',
-    dot: 'bg-violet-300',
-    underline: 'bg-violet-300',
-    chip: 'border-violet-200 hover:bg-violet-50',
-    focus: 'focus-visible:ring-violet-200',
-  },
-} as const
-
-export { colorMap }

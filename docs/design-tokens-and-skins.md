@@ -67,6 +67,23 @@ Tailwind 类名形如 `text-echo-teal`、`bg-echo-paper/60`、`border-echo-line`
 
 新增颜色时先判断能否复用已有 token；确实需要新的语义色时，加到 `tokens.css` 并补充到本表。
 
+### 菜单曲目色
+
+侧栏“曲目单”菜单（`src/components/menu/SideMenuItems.vue`）中每个栏目的识别色，由原来 Tailwind 的 pink / amber / violet 等色板改为与站点蓝青、暖金协调的低饱和色。菜单数据 `SideMenueData.ts` 中的 `color` 字段直接对应 token 后缀。
+
+| token | 默认值 | 栏目 |
+| --- | --- | --- |
+| `echo-track-sky` | `#3c80b0` | HOME、LIVE ARCHIVE、ECHO ROOM |
+| `echo-track-rose` | `#b25a72` | MILET |
+| `echo-track-amber` | `#a0711f` | TIMELINE |
+| `echo-track-lavender` | `#7a6cb2` | DISCOGRAPHY、ANNIVERSARY |
+| `echo-track-sage` | `#4a8769` | NEWS、ABOUT ME |
+| `echo-track-teal` | `#317f8d` | PILGRIMAGE |
+
+- 原色直接用于图形（均衡器、进度条、当前行底色），对菜单底色对比度 ≥ 3:1。
+- 小字需要用色时，与 `echo-navy` 按 55% 调和（组件中的 `--track-text`），对比度 ≥ 4.5:1。
+- 皮肤可以整体覆盖这 6 个变量；Jean 快捷菜单（`PetQuickMenu.vue`）目前仍使用自己的 Tailwind 色板，尚未接入。
+
 ## 4. 新增皮肤的方式
 
 1. 在 `src/assets/theme/skins/<skin>.css` 中覆盖变量，例如：

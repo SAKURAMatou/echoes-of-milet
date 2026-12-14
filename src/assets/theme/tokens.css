@@ -52,6 +52,16 @@
   --color-echo-gold-soft: #f4d397; /* 浅金：高亮底色 */
   --color-echo-rose: #8c4855; /* 玫瑰红：情绪类标题、少量强调 */
 
+  /* ---------- 菜单曲目色 ---------- */
+  /* 侧栏曲目单中每个栏目的识别色：用于均衡器、进度条、当前行底色等图形（对菜单底色 ≥3:1）。
+     小字需要用色时与 --color-echo-navy 调和，见 SideMenuItems.vue 的 --track-text（≥4.5:1）。 */
+  --color-echo-track-sky: #3c80b0; /* 湖蓝：HOME、LIVE ARCHIVE、ECHO ROOM */
+  --color-echo-track-rose: #b25a72; /* 玫瑰：MILET */
+  --color-echo-track-amber: #a0711f; /* 琥珀金：TIMELINE */
+  --color-echo-track-lavender: #7a6cb2; /* 藤紫：DISCOGRAPHY、ANNIVERSARY */
+  --color-echo-track-sage: #4a8769; /* 鼠尾草绿：NEWS、ABOUT ME */
+  --color-echo-track-teal: #317f8d; /* 青碧：PILGRIMAGE */
+
   /* ---------- 文字 ---------- */
   --color-echo-navy: #1a2c50; /* 最深海军蓝：logo、首页大标题、主按钮 */
   --color-echo-ink: #143d63; /* 页面标题蓝 */
