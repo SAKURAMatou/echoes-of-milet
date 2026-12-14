@@ -36,7 +36,7 @@
             <span class="block italic text-echo-blue">remain</span>
           </h1>
           <div
-            class="hero-paragraphs mt-6 max-w-[590px] space-y-4 text-[0.95rem] leading-7 text-[#344b63] md:mt-5 md:space-y-3 md:text-base md:leading-8"
+            class="hero-paragraphs mt-6 max-w-[590px] space-y-4 font-hand text-base leading-7 text-[#344b63] md:mt-5 md:space-y-3 md:text-[1.0625rem] md:leading-8"
           >
             <p
               v-for="(paragraph, index) in homeCopy.paragraphs"

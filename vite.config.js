@@ -20,6 +20,21 @@ const hopByHopResponseHeaders = new Set([
   'upgrade',
 ])
 
+// 自托管字体只保留 woff2：所有目标浏览器都支持 woff2，去掉 fontsource 附带的 woff 回退，
+// 让字体 CSS 体积和构建产物文件数大幅减少（CJK 字体按 unicode-range 拆成上百个子集）。
+// 以 PostCSS 插件实现，才能作用到 @import 内联进来的字体 CSS（见 src/assets/theme/cjk-fonts.css）。
+const stripWoffFontFallback = {
+  postcssPlugin: 'strip-woff-font-fallback',
+  // 用 Once 而不是 AtRule 访问器：需要在 Vite 内部的 url() 重写（同为 Once）之前执行
+  Once(root) {
+    root.walkAtRules('font-face', (atRule) => {
+      atRule.walkDecls('src', (decl) => {
+        decl.value = decl.value.replace(/,\s*url\([^)]*\.woff\)\s*format\(['"]woff['"]\)/g, '')
+      })
+    })
+  },
+}
+
 function buildProxyResponseHeaders(response) {
   const responseHeaders = {}
 
@@ -99,6 +114,15 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
+    },
+    css: {
+      postcss: {
+        plugins: [stripWoffFontFallback],
+      },
+    },
+    build: {
+      // 字体子集不内联为 base64，避免把几十 KB 字体塞进阻塞渲染的全局 CSS
+      assetsInlineLimit: (filePath) => (/\.woff2?$/.test(filePath) ? false : undefined),
     },
     ssr: {
       noExternal: ['vue3-lazyload'],

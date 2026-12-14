@@ -64,8 +64,8 @@
           echoes of milet
         </h1>
       </div>
-      <p class="mt-7 text-lg leading-8 text-[#3f4f5a]">{{ lead }}</p>
-      <p class="mt-2 text-sm leading-7 text-[#6a7a85]">{{ sublead }}</p>
+      <p class="mt-7 font-hand text-xl leading-8 text-[#3f4f5a]">{{ lead }}</p>
+      <p class="mt-2 font-hand text-[0.95rem] leading-7 text-[#6a7a85]">{{ sublead }}</p>
       <button
         type="button"
         class="mt-8 inline-flex min-h-11 items-center rounded-full border border-[#7b8a95]/55 bg-white/40 px-6 text-sm font-semibold text-echo-text shadow-[0_18px_44px_-34px_color-mix(in_srgb,var(--color-echo-text)_90%,transparent)] transition hover:-translate-y-0.5 hover:border-echo-text hover:bg-echo-text hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-echo-teal"

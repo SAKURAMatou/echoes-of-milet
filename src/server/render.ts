@@ -1,6 +1,7 @@
 import { renderToString } from 'vue/server-renderer'
 
 import { createApp } from '@/app'
+import { renderCjkFontLinkTags } from '@/assets/theme/fonts'
 import {
   resolvePreferredUrlLang,
   resolveSupportedLang,
@@ -54,9 +55,10 @@ export async function render(url: string, request: RenderRequest = {}): Promise<
 
   return {
     appHtml,
-    headTags: renderSeoTags(matchedSeoKey, state.lang, {
-      ...pageSeoOptions(currentRoute.fullPath, state),
-    }),
+    headTags:
+      renderSeoTags(matchedSeoKey, state.lang, {
+        ...pageSeoOptions(currentRoute.fullPath, state),
+      }) + renderCjkFontLinkTags(),
     initialState: state,
     htmlLang: toHtmlLang(state.lang),
     renderMode,

@@ -9,25 +9,43 @@
 | 文件 | 作用 |
 | --- | --- |
 | `src/assets/theme/tokens.css` | 默认皮肤：`@theme static` 定义字体和颜色变量，并按 `:lang(ja)` 调整日文页面的字体优先顺序 |
-| `src/assets/theme/fonts.ts` | 通过 `@fontsource/*` 自托管 Cormorant Garamond、Montserrat（替代原来的 Google Fonts 外链） |
+| `src/assets/theme/fonts.ts` | 自托管拉丁字体（Cormorant Garamond、Montserrat，随全局 CSS 加载）；导出中日文字体样式表的 URL 和 SSR `<head>` 标签 |
+| `src/assets/theme/cjk-fonts.css` | 中日文字体的 `@font-face` 集合（站酷小薇、霞鹜文楷屏幕阅读版、思源宋体、しっぽり明朝、Klee One），单独打包、非阻塞加载 |
 | `src/assets/main.css` | 导入 tailwind 和 tokens，保留全局 base / utilities / 动效变量 |
 
 使用 `@theme static` 而不是 `@theme`：保证所有变量始终输出到 `:root`。这样 `<style>` 块里的 `var(--color-echo-*)` 一定能取到值，皮肤也能在运行时覆盖。
 
 ## 2. 字体 token
 
-| Tailwind 类 | 变量 | 用途 |
-| --- | --- | --- |
-| `font-sans`（默认） | `--font-sans` | 正文，系统无衬线；中文页中文字体优先，日文页日文字体优先 |
-| `font-serif` | `--font-serif` | 阅读型衬线：卡片标题、引文 |
-| `font-display` | `--font-display` | 展示型衬线（Cormorant Garamond）：logo、页面大标题、`.milet-page-title-font` |
-| `font-accent` | `--font-accent` | 强调字体（Montserrat）：英文小标签、菜单、数字 |
+整体分工：**网站用「手记」风格，文章用「书页」风格 + 手写体正文**。
+
+| Tailwind 类 | 变量 | 中文页 | 日文页 | 用途 |
+| --- | --- | --- | --- | --- |
+| `font-sans`（默认） | `--font-sans` | 系统黑体 | 系统ゴシック | 界面正文、按钮、说明文字 |
+| `font-serif` | `--font-serif` | 站酷小薇 | しっぽり明朝 | 站点标题：栏目标题、卡片标题（拉丁字符走系统衬线） |
+| `font-display` | `--font-display` | Cormorant Garamond + 站酷小薇 | Cormorant Garamond + しっぽり明朝 | logo、页面大标题、`.milet-page-title-font` |
+| `font-accent` | `--font-accent` | Montserrat | Montserrat | 英文小标签、菜单、数字 |
+| `font-hand` | `--font-hand` | 霞鹜文楷屏幕阅读版 | Klee One | 手写体：首页独白、/milet 首屏导语、why 卡片、Jean 气泡、文章摘要与引语 |
+| `font-article` | `--font-article` | 同 `--font-hand` | 同 `--font-hand` | 文章正文（`.article-magazine`），单独成 token 便于皮肤替换 |
+| `font-article-serif` | `--font-article-serif` | 思源宋体 | しっぽり明朝 | 文章内小标题、导语（lead）、章节标题 |
+| `font-article-title` | `--font-article-title` | Cormorant Garamond + 思源宋体 | Cormorant Garamond + しっぽり明朝 | 文章页大标题（配合 `lining-nums`） |
 
 规则：
 
 - 不要再写 `font-['Montserrat',...]`、`font-family: 'Cormorant Garamond'` 之类的字体名，用上面的类或 `var(--font-*)`。
-- 中日文 CJK 字体不做 webfont 自托管（体积太大），依赖系统字体栈；日文页面在 `:root:lang(ja)` 中把日文字体排在前面，避免汉字使用中文字形。
+- 日文页面在 `:root:lang(ja)` 中整体替换字体栈，避免汉字使用中文字形；中文页不会下载日文字体，反之亦然。
+- Cormorant Garamond 默认是旧式数字（高低不齐），标题里有日期、场次编号时加 `lining-nums`。
+- 霞鹜文楷只有 400 字重，用在需要半粗体的地方时（如 Jean 气泡、文章引语）只对 `:lang(ja)`（Klee One 有 600）加粗，避免浏览器合成粗体。
 - canvas 绘制（如 Song Guess 结果图）不能读取 CSS 变量，仍直接写字体名。
+
+### 中日文字体的加载方式
+
+- CJK 字体按 unicode-range 拆成上百个子集，浏览器只下载页面实际用到的字符所在子集（实测首次访问：中文页约 1.1–1.6MB、日文页约 0.6–1.1MB woff2，各页面共用子集，之后走缓存）。
+- 但 `@font-face` 声明本身很大（约 750KB，gzip 约 250KB），所以 `cjk-fonts.css` 不进入阻塞渲染的全局 CSS，由 `src/server/render.ts` 在 `<head>` 中以 `preload` + `media="print" onload` 的方式非阻塞插入；纯 CSR（`npm run dev`）由 `entry-client.ts` 的 `ensureCjkFontStylesheet()` 补上。
+- 字体都是 `font-display: swap`，加载完成前先显示字体栈中的系统字体。
+- `vite.config.js` 中的 PostCSS 插件去掉了 fontsource 附带的 `.woff` 回退（只保留 woff2），并禁止把字体内联成 base64。
+- 新增或替换 CJK 字体时，加到 `cjk-fonts.css`，不要在组件或路由里直接 `import` 字体 CSS（SSR 不输出路由级 CSS，会导致字体闪烁）。
+- `src/assets/article-magazine.css` 需要与 data-admin 保持一致。其中的字体都写成带回退的形式（如 `var(--font-article, inherit)`），data-admin 未定义这些 token 时会沿用原字体；若希望后台预览也显示手写体，需要在 data-admin 引入同样的字体与 token。
 
 ## 3. 颜色 token
 

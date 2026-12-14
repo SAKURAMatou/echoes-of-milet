@@ -103,10 +103,10 @@
                 <span>Echoes journal</span>
                 <i v-for="index in 7" :key="index"></i>
               </div>
-              <h1 class="font-serif text-4xl leading-tight text-echo-ink md:text-5xl">
+              <h1 class="font-article-title text-4xl font-semibold leading-tight text-echo-ink lining-nums md:text-5xl">
                 {{ article?.title || fallbackTitle }}
               </h1>
-              <p v-if="article?.summary" class="mt-4 max-w-3xl text-sm leading-7 text-slate-600">
+              <p v-if="article?.summary" class="mt-4 max-w-3xl font-hand text-base leading-7 text-slate-600">
                 {{ article.summary }}
               </p>
             </div>

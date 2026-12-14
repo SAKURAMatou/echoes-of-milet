@@ -216,7 +216,10 @@ try {
   fail = true
   const failedDetail = await render('/zh/milet/articles/public-fixture')
   assert.equal(failedDetail.initialState.miletArticleError.key, 'zh:public-fixture')
-  assert.ok(failedDetail.appHtml.includes('fixture unavailable'))
+  // 页面展示面向访客的本地化提示，原始错误只保留在可序列化的 SSR 状态里
+  assert.ok(failedDetail.appHtml.includes('读取时出了点小问题，请稍后再试。'))
+  assert.ok(!failedDetail.appHtml.includes('fixture unavailable'))
+  assert.ok(JSON.stringify(failedDetail.initialState).includes('fixture unavailable'))
   const failedArticles = await render('/zh/milet/articles')
   assert.equal(failedArticles.status, 503)
   assert.ok(failedArticles.initialState.miletArticleListData.payload.error)

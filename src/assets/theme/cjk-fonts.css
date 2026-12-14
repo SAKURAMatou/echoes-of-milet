@@ -1,0 +1,21 @@
+/*
+ * 中日文自托管字体（@font-face 声明集合）。
+ *
+ * CJK 字体按 unicode-range 拆成上百个子集，@font-face 声明本身就有几百 KB，
+ * 所以这份样式表不打进阻塞渲染的全局 CSS，而是由 SSR 在 <head> 中以非阻塞方式加载
+ * （见 src/assets/theme/fonts.ts 与 src/server/render.ts）。字体本身都是 font-display: swap，
+ * 加载完成前先用 tokens.css 字体栈中的系统字体显示。
+ *
+ * - 站酷小薇：中文站点标题（--font-serif / --font-display）
+ * - しっぽり明朝：日文站点标题与文章标题（500 / 700）
+ * - 霞鹜文楷屏幕阅读版 / Klee One：手写体（--font-hand / --font-article）
+ * - 思源宋体：中文文章标题、导语、章节（500 / 700）
+ */
+@import '@fontsource/zcool-xiaowei/400.css';
+@import 'lxgw-wenkai-screen-webfont/lxgwwenkaigbscreen.css';
+@import '@fontsource/noto-serif-sc/500.css';
+@import '@fontsource/noto-serif-sc/700.css';
+@import '@fontsource/shippori-mincho/500.css';
+@import '@fontsource/shippori-mincho/700.css';
+@import '@fontsource/klee-one/400.css';
+@import '@fontsource/klee-one/600.css';

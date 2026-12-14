@@ -99,11 +99,17 @@ const bubbleStyle = computed<CSSProperties>(() => ({
   position: relative;
   z-index: 1;
   margin: 0;
-  font-size: 0.84rem;
-  font-weight: 600;
+  font-family: var(--font-hand);
+  font-size: 0.9rem;
+  font-weight: 400;
   line-height: 1.65;
   letter-spacing: 0.035em;
   text-wrap: pretty;
+}
+
+/* Klee One 有 600 字重，日文气泡沿用原来的半粗体；霞鹜文楷只有 400，避免浏览器合成粗体 */
+.pet-speech__copy:lang(ja) {
+  font-weight: 600;
 }
 
 .pet-speech__glint {
@@ -173,7 +179,7 @@ const bubbleStyle = computed<CSSProperties>(() => ({
   }
 
   .pet-speech__copy {
-    font-size: 0.78rem;
+    font-size: 0.84rem;
     line-height: 1.62;
   }
 }
