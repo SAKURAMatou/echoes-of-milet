@@ -7,7 +7,7 @@
         <button
           type="button"
           v-echo-press
-          class="group relative inline-flex min-h-12 max-w-full cursor-pointer items-stretch overflow-hidden rounded-r-[1.375rem] rounded-tl-[0.875rem] rounded-bl-[0.45rem] border border-l-2 border-sky-200/80 border-l-sky-300/80 bg-[linear-gradient(135deg,rgba(255,255,255,0.96),rgba(240,249,255,0.82))] text-sm font-semibold text-[#317f8d] shadow-[0_16px_38px_-30px_rgba(20,61,99,0.78)] backdrop-blur-xl transition-[border-color,background-color,box-shadow] duration-200 ease-out hover:border-sky-300 hover:bg-[linear-gradient(135deg,rgba(255,255,255,1),rgba(224,242,254,0.78))] hover:shadow-[0_18px_40px_-28px_rgba(20,61,99,0.72)] active:bg-sky-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-200/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white/60 motion-reduce:transition-none"
+          class="group relative inline-flex min-h-12 max-w-full cursor-pointer items-stretch overflow-hidden rounded-r-[1.375rem] rounded-tl-[0.875rem] rounded-bl-[0.45rem] border border-l-2 border-sky-200/80 border-l-sky-300/80 bg-[linear-gradient(135deg,rgba(255,255,255,0.96),rgba(240,249,255,0.82))] text-sm font-semibold text-echo-teal shadow-[0_16px_38px_-30px_color-mix(in_srgb,var(--color-echo-ink)_78%,transparent)] backdrop-blur-xl transition-[border-color,background-color,box-shadow] duration-200 ease-out hover:border-sky-300 hover:bg-[linear-gradient(135deg,rgba(255,255,255,1),rgba(224,242,254,0.78))] hover:shadow-[0_18px_40px_-28px_color-mix(in_srgb,var(--color-echo-ink)_72%,transparent)] active:bg-sky-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-200/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white/60 motion-reduce:transition-none"
           :aria-label="pageText.backToAlbums"
           @click="returnToAlbumList"
         >
@@ -33,7 +33,7 @@
         </button>
       </div>
       <h1
-        class="min-w-0 break-words text-center text-xl font-semibold leading-snug text-[#143d63] sm:text-2xl"
+        class="min-w-0 break-words text-center text-xl font-semibold leading-snug text-echo-ink sm:text-2xl"
       >
         {{ albumTitle }}
       </h1>

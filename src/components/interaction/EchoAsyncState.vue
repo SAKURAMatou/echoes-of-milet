@@ -70,9 +70,9 @@ onBeforeUnmount(clearTimer)
 </script>
 
 <style scoped>
-.echo-async-state { display: flex; min-height: 8rem; align-items: center; justify-content: center; gap: 1rem; border: 1px solid rgba(143,197,223,.28); border-radius: 1rem; background: rgba(255,255,255,.68); padding: 1.5rem; text-align: left; }
-.echo-async-state__path { width: 2.5rem; height: 2.5rem; flex: 0 0 auto; border: 1px solid var(--echo-color-sky); border-radius: 9999px; }
-.is-loading .echo-async-state__path { border-color: transparent var(--echo-color-teal) var(--echo-color-sky); animation: echo-loading 900ms linear infinite; }
+.echo-async-state { display: flex; min-height: 8rem; align-items: center; justify-content: center; gap: 1rem; border: 1px solid color-mix(in srgb, var(--color-echo-sky) 28%, transparent); border-radius: 1rem; background: rgba(255,255,255,.68); padding: 1.5rem; text-align: left; }
+.echo-async-state__path { width: 2.5rem; height: 2.5rem; flex: 0 0 auto; border: 1px solid var(--color-echo-sky); border-radius: 9999px; }
+.is-loading .echo-async-state__path { border-color: transparent var(--color-echo-teal) var(--color-echo-sky); animation: echo-loading 900ms linear infinite; }
 .is-error .echo-async-state__path { border-radius: .35rem; border-color: rgba(190,86,105,.6); transform: rotate(45deg); }
 @keyframes echo-loading { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .is-loading .echo-async-state__path { animation-duration: 1600ms; } }

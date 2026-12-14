@@ -59,7 +59,7 @@ function handleSelect(index: number, event: MouseEvent) {
   border-radius: 1.1rem 1.1rem 0.32rem 0.32rem;
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.58)),
-    linear-gradient(90deg, rgba(49, 127, 141, 0.08), rgba(221, 190, 95, 0.08));
+    linear-gradient(90deg, color-mix(in srgb, var(--color-echo-teal) 8%, transparent), color-mix(in srgb, var(--color-echo-gold-bright) 8%, transparent));
   clip-path: polygon(0 18%, 82% 18%, 100% 50%, 82% 82%, 0 82%, 8% 50%);
   padding: 0.78rem 1.35rem 0.82rem 1.15rem;
   text-align: left;
@@ -71,7 +71,7 @@ function handleSelect(index: number, event: MouseEvent) {
 }
 
 .chapter-nav button.is-active {
-  background: linear-gradient(135deg, rgba(39, 109, 123, 0.98), rgba(49, 127, 141, 0.86));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-echo-teal-deep) 98%, transparent), color-mix(in srgb, var(--color-echo-teal) 86%, transparent));
   color: white;
   transform: translateY(0.3rem);
 }
@@ -84,17 +84,17 @@ function handleSelect(index: number, event: MouseEvent) {
   width: 0.68rem;
   height: 0.68rem;
   border-radius: 999px;
-  background: rgba(39, 109, 123, 0.16);
+  background: color-mix(in srgb, var(--color-echo-teal-deep) 16%, transparent);
   transform: translateY(-50%);
 }
 
 .chapter-nav button.is-active::before {
   background: rgba(255, 255, 255, 0.86);
-  box-shadow: 0 0 0 4px rgba(221, 190, 95, 0.16);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-echo-gold-bright) 16%, transparent);
 }
 
 .chapter-nav button:focus-visible {
-  outline: 3px solid rgba(39, 109, 123, 0.58);
+  outline: 3px solid color-mix(in srgb, var(--color-echo-teal-deep) 58%, transparent);
   outline-offset: 3px;
 }
 

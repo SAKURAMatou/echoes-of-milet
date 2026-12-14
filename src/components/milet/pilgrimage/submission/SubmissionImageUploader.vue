@@ -224,13 +224,13 @@ onBeforeUnmount(() => {
 <template>
   <div class="space-y-4">
     <label
-      class="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-[#c3dde9] bg-[#f7fcff] p-6 text-center"
+      class="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-[#c3dde9] bg-echo-mist p-6 text-center"
       @dragover.prevent
       @drop.prevent="add($event.dataTransfer?.files || null)"
     >
       <span class="text-2xl text-[#8bb8c7]">＋</span
       ><span>{{ t('分享现场照片或补充参考资料', '現地の写真・参考資料を追加') }}</span>
-      <span class="text-xs text-[#60717a]"
+      <span class="text-xs text-echo-muted"
         >JPG / PNG / WebP ·
         {{ t('最多 6 张，单张原图 20 MiB', '6枚まで、元画像1枚20 MiB以内') }}</span
       >
@@ -246,7 +246,7 @@ onBeforeUnmount(() => {
         "
       />
     </label>
-    <p class="text-xs text-[#60717a]">
+    <p class="text-xs text-echo-muted">
       {{
         t(
           '仅上传浏览器转换后的 WebP 主图和缩略图，不上传或保存原始文件。动态图仅采纳首帧，参考图片不会公开。',
@@ -315,7 +315,7 @@ onBeforeUnmount(() => {
             ></template
           >
         </fieldset>
-        <p class="text-xs text-[#60717a]" aria-live="polite">
+        <p class="text-xs text-echo-muted" aria-live="polite">
           {{
             photo.state === 'uploaded'
               ? t('已上传', 'アップロード済み')

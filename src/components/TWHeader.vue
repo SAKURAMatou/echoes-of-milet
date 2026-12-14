@@ -11,7 +11,7 @@
         <router-link :to="homeLink" class="flex gap-1 items-center">
           <div class="logo">
             Echoes
-            <span class="italic text-[#5dade2] mx-[6px] text-[28px]">of</span>
+            <span class="italic text-echo-blue mx-[6px] text-[28px]">of</span>
             milet
           </div>
         </router-link>
@@ -88,10 +88,10 @@ const props = defineProps({ showHanbor: Boolean, menuOpen: Boolean })
 
 <style scoped>
 .logo {
-  font-family: 'Cormorant Garamond', serif;
+  font-family: var(--font-display);
   font-size: 32px; /* 稍微调大一点 */
   font-weight: 600;
-  color: #1a2c50; /* 深海军蓝 */
+  color: var(--color-echo-navy); /* 深海军蓝 */
   letter-spacing: 1px;
   cursor: pointer;
   display: flex;

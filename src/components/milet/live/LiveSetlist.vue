@@ -5,7 +5,7 @@
     <div class="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
       <div>
         <h2
-          class="inline-flex items-center gap-2 font-['Montserrat','sans-serif'] text-sm font-semibold uppercase tracking-[0.18em] text-[#d9b77c]"
+          class="inline-flex items-center gap-2 font-accent text-sm font-semibold uppercase tracking-[0.18em] text-[#d9b77c]"
         >
           <svg
             class="size-4 shrink-0"
@@ -36,7 +36,7 @@
         <div class="mb-3 flex items-center gap-3 text-[#d9b77c]">
           <span class="h-px flex-1 bg-[#d9b77c]/22"></span>
           <span
-            class="font-['Montserrat','sans-serif'] text-xs font-semibold uppercase tracking-[0.16em]"
+            class="font-accent text-xs font-semibold uppercase tracking-[0.16em]"
           >
             {{ sectionLabel(segment.section) }}
           </span>
@@ -49,7 +49,7 @@
             :key="item.itemKey"
             class="group grid min-h-11 grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/8 py-2.5 text-sm"
           >
-            <span class="font-['Montserrat','sans-serif'] text-xs font-semibold text-[#d9b77c]">
+            <span class="font-accent text-xs font-semibold text-[#d9b77c]">
               {{ item.sortNo ? String(item.sortNo).padStart(2, '0') : 'EN' }}
             </span>
             <button
@@ -69,7 +69,7 @@
                 {{ item.notes }}
               </span>
             </button>
-            <span class="font-['Montserrat','sans-serif'] text-xs text-[#91a9ba]">
+            <span class="font-accent text-xs text-[#91a9ba]">
               {{ item.duration || '›' }}
             </span>
           </li>

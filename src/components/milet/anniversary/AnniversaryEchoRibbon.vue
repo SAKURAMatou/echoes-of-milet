@@ -130,12 +130,12 @@ function nodeStyle(node: { x: number; y: number }, viewWidth: number, viewHeight
 }
 
 .echo-ribbon-memory {
-  stroke: rgba(49, 127, 141, 0.14);
+  stroke: color-mix(in srgb, var(--color-echo-teal) 14%, transparent);
   stroke-width: 2;
 }
 
 .echo-ribbon-progress {
-  stroke: rgba(49, 127, 141, 0.58);
+  stroke: color-mix(in srgb, var(--color-echo-teal) 58%, transparent);
   stroke-width: 2.6;
   stroke-dasharray: 1 1;
   stroke-dashoffset: 1;
@@ -155,7 +155,7 @@ function nodeStyle(node: { x: number; y: number }, viewWidth: number, viewHeight
   box-sizing: border-box;
   width: 0.82rem;
   height: 0.82rem;
-  border: 2px solid rgba(49, 127, 141, 0.24);
+  border: 2px solid color-mix(in srgb, var(--color-echo-teal) 24%, transparent);
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.94);
   transform: translate(-50%, -50%);
@@ -165,8 +165,8 @@ function nodeStyle(node: { x: number; y: number }, viewWidth: number, viewHeight
 }
 
 .echo-node.is-read {
-  border-color: rgba(49, 127, 141, 0.72);
-  background: rgba(221, 190, 95, 0.92);
+  border-color: color-mix(in srgb, var(--color-echo-teal) 72%, transparent);
+  background: color-mix(in srgb, var(--color-echo-gold-bright) 92%, transparent);
 }
 
 .echo-node-pulse {
@@ -175,7 +175,7 @@ function nodeStyle(node: { x: number; y: number }, viewWidth: number, viewHeight
   top: 50%;
   width: 1.55rem;
   height: 1.55rem;
-  border: 1.5px solid rgba(49, 127, 141, 0.4);
+  border: 1.5px solid color-mix(in srgb, var(--color-echo-teal) 40%, transparent);
   border-radius: 50%;
   transform: translate(-50%, -50%);
   animation: echo-node-arrival 680ms var(--anniversary-ease-out) 1 both;

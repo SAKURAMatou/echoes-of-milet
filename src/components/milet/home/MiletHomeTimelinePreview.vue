@@ -7,7 +7,7 @@
     >
       <div class="pointer-events-none absolute left-7 top-8 h-[calc(100%-4rem)] w-2">
         <div
-          class="absolute left-1/2 top-0 h-full w-1 -translate-x-1/2 rounded-full bg-[repeating-linear-gradient(to_bottom,rgba(49,127,141,0.24)_0,rgba(49,127,141,0.24)_10px,transparent_10px,transparent_18px)]"
+          class="absolute left-1/2 top-0 h-full w-1 -translate-x-1/2 rounded-full bg-[repeating-linear-gradient(to_bottom,color-mix(in_srgb,var(--color-echo-teal)_24%,transparent)_0,color-mix(in_srgb,var(--color-echo-teal)_24%,transparent)_10px,transparent_10px,transparent_18px)]"
         ></div>
         <div
           class="absolute -top-4 left-[-6px] h-0 w-0 border-b-[14px] border-l-[10px] border-r-[10px] border-b-[#6baeba] border-l-transparent border-r-transparent"
@@ -56,7 +56,7 @@
       <div class="mt-8 pl-8 text-center">
         <RouterLink
           :to="timeline.moreTo"
-          class="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-white/70 bg-[linear-gradient(90deg,rgba(255,255,255,0.82),rgba(238,248,250,0.76),rgba(255,255,255,0.82))] px-5 text-sm font-semibold text-[#317f8d] shadow-sm transition hover:-translate-y-0.5 hover:bg-white sm:w-auto"
+          class="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-white/70 bg-[linear-gradient(90deg,rgba(255,255,255,0.82),rgba(238,248,250,0.76),rgba(255,255,255,0.82))] px-5 text-sm font-semibold text-echo-teal shadow-sm transition hover:-translate-y-0.5 hover:bg-white sm:w-auto"
         >
           {{ timeline.moreLabel }}
         </RouterLink>

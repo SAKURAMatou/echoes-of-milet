@@ -11,17 +11,17 @@ defineProps<{ submissionId: string; ja: boolean; hasEmail: boolean }>()
       ✓
     </div>
     <h3 class="font-serif text-2xl">{{ ja ? '投稿完了・審査待ち' : '已提交，等待审核' }}</h3>
-    <p class="text-sm leading-6 text-[#60717a]">
+    <p class="text-sm leading-6 text-echo-muted">
       {{
         ja
           ? '投稿ありがとうございます。内容は管理者の確認後に公開されます。'
           : '感谢分享！管理员核实并采纳后，内容才会公开。'
       }}
     </p>
-    <p class="break-all text-xs text-[#60717a]">
+    <p class="break-all text-xs text-echo-muted">
       {{ ja ? '投稿番号：' : '投稿编号：' }}{{ submissionId }}
     </p>
-    <p class="text-sm leading-6 text-[#60717a]">
+    <p class="text-sm leading-6 text-echo-muted">
       {{
         hasEmail
           ? ja

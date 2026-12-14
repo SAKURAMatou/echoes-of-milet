@@ -2,7 +2,7 @@
   <div ref="root" class="relative inline-flex">
     <button
       type="button"
-      class="inline-flex h-9 items-center gap-2 rounded-lg border border-[rgba(171,209,223,0.78)] bg-white/72 px-3 text-xs font-bold uppercase tracking-[0.12em] text-[#143d63] shadow-[0_14px_34px_-28px_rgba(20,61,99,0.72)] backdrop-blur-xl transition hover:border-[#7fc7d6] hover:bg-white/90 active:translate-y-px"
+      class="inline-flex h-9 items-center gap-2 rounded-lg border border-[rgba(171,209,223,0.78)] bg-white/72 px-3 text-xs font-bold uppercase tracking-[0.12em] text-echo-ink shadow-[0_14px_34px_-28px_color-mix(in_srgb,var(--color-echo-ink)_72%,transparent)] backdrop-blur-xl transition hover:border-[#7fc7d6] hover:bg-white/90 active:translate-y-px"
       :aria-expanded="open"
       aria-haspopup="menu"
       @click="toggle"
@@ -13,41 +13,41 @@
 
     <div
       v-if="open"
-      class="fixed z-50 w-[min(18rem,calc(100vw-2rem))] rounded-lg border border-[rgba(171,209,223,0.78)] bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(240,249,255,0.94))] p-2 shadow-[0_26px_72px_-38px_rgba(20,61,99,0.78)] backdrop-blur-xl"
+      class="fixed z-50 w-[min(18rem,calc(100vw-2rem))] rounded-lg border border-[rgba(171,209,223,0.78)] bg-[linear-gradient(180deg,rgba(255,255,255,0.96),rgba(240,249,255,0.94))] p-2 shadow-[0_26px_72px_-38px_color-mix(in_srgb,var(--color-echo-ink)_78%,transparent)] backdrop-blur-xl"
       :style="panelStyle"
       role="menu"
     >
       <button
         v-if="canUseNativeShare"
         type="button"
-        class="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-semibold text-[#143d63] transition hover:bg-[#eaf7fb]"
+        class="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-semibold text-echo-ink transition hover:bg-[#eaf7fb]"
         role="menuitem"
         @click="shareNative"
       >
         <span>{{ text.system }}</span>
-        <span class="text-xs text-[#317f8d]">native</span>
+        <span class="text-xs text-echo-teal">native</span>
       </button>
 
       <button
         v-for="option in platformOptions"
         :key="option.key"
         type="button"
-        class="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-semibold text-[#143d63] transition hover:bg-[#eaf7fb]"
+        class="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-semibold text-echo-ink transition hover:bg-[#eaf7fb]"
         role="menuitem"
         @click="openPlatform(option.href)"
       >
         <span>{{ option.label }}</span>
-        <span class="text-xs text-[#317f8d]">open</span>
+        <span class="text-xs text-echo-teal">open</span>
       </button>
 
       <button
         type="button"
-        class="mt-1 flex w-full items-center justify-between rounded-md border border-[rgba(171,209,223,0.55)] bg-white/62 px-3 py-2.5 text-left text-sm font-semibold text-[#143d63] transition hover:bg-white"
+        class="mt-1 flex w-full items-center justify-between rounded-md border border-[rgba(171,209,223,0.55)] bg-white/62 px-3 py-2.5 text-left text-sm font-semibold text-echo-ink transition hover:bg-white"
         role="menuitem"
         @click="copyLink"
       >
         <span>{{ copied ? text.copied : text.copy }}</span>
-        <span class="text-xs text-[#317f8d]">{{ copied ? 'ok' : 'link' }}</span>
+        <span class="text-xs text-echo-teal">{{ copied ? 'ok' : 'link' }}</span>
       </button>
     </div>
   </div>

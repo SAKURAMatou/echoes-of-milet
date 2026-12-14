@@ -1,7 +1,7 @@
 <template>
   <div
     ref="menuWrapperLang"
-    class="relative font-['Montserrat','sans-serif']"
+    class="relative font-accent"
     :class="isMenuVariant ? 'w-full' : 'inline-flex md:fixed md:right-4 md:top-4 md:z-50'"
   >
     <button

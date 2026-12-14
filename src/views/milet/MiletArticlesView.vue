@@ -1,6 +1,6 @@
 <template>
   <section
-    class="mx-auto min-h-[calc(100svh-5rem)] w-full max-w-5xl overflow-hidden rounded-lg bg-[linear-gradient(to_bottom_right,white,#ebf8ff,#bee3f8)] text-[#1e2a35]"
+    class="mx-auto min-h-[calc(100svh-5rem)] w-full max-w-5xl overflow-hidden rounded-lg bg-[linear-gradient(to_bottom_right,white,#ebf8ff,#bee3f8)] text-echo-text-strong"
   >
     <header
       class="relative isolate overflow-hidden border-b border-sky-100 bg-[radial-gradient(circle_at_78%_5%,rgba(186,230,253,0.6),transparent_30%),linear-gradient(135deg,rgba(255,255,255,0.95),rgba(240,249,255,0.5))] px-4 py-9 sm:px-8 sm:py-12"
@@ -16,19 +16,19 @@
         class="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(255,255,255,0.94),rgba(240,249,255,0.72)_55%,rgba(240,249,255,0.08))]"
         aria-hidden="true"
       ></div>
-      <p class="font-montserrat text-xs font-semibold uppercase tracking-[0.18em] text-[#317f8d]">
+      <p class="font-accent text-xs font-semibold uppercase tracking-[0.18em] text-echo-teal">
         CURRENT: Articles
       </p>
       <h1
-        class="milet-page-title-font mt-5 text-5xl leading-none text-[#143d63] sm:text-6xl md:text-7xl"
+        class="milet-page-title-font mt-5 text-5xl leading-none text-echo-ink sm:text-6xl md:text-7xl"
       >
         Article Archive
       </h1>
       <p class="mt-5 max-w-xl text-sm font-medium leading-7 text-slate-600">{{ text.lead }}</p>
-      <div class="mt-8 flex items-center gap-4 text-xs tracking-widest text-[#317f8d]">
+      <div class="mt-8 flex items-center gap-4 text-xs tracking-widest text-echo-teal">
         <span>{{ text.label }}</span>
         <span
-          class="h-px flex-1 bg-[linear-gradient(90deg,rgba(184,148,68,0.65),transparent)]"
+          class="h-px flex-1 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_65%,transparent),transparent)]"
           aria-hidden="true"
         ></span>
         <span v-if="!loading && !error" class="tabular-nums"
@@ -60,9 +60,9 @@
             class="group grid min-w-0 gap-4 rounded-lg border border-white/90 bg-white/75 p-5 shadow-[0_18px_45px_-36px_rgba(15,23,42,0.4)] transition hover:border-sky-200 hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-200 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:gap-6 sm:p-7"
           >
             <div
-              class="flex items-center gap-3 text-xs text-[#317f8d] sm:flex-col sm:items-start sm:gap-4"
+              class="flex items-center gap-3 text-xs text-echo-teal sm:flex-col sm:items-start sm:gap-4"
             >
-              <span class="font-serif text-2xl text-[#b89444]">{{
+              <span class="font-serif text-2xl text-echo-gold-deep">{{
                 String(index + 1).padStart(2, '0')
               }}</span>
               <time v-if="item.publishedAt" :datetime="item.publishedAt">{{
@@ -71,7 +71,7 @@
             </div>
             <div class="min-w-0">
               <h2
-                class="break-words font-serif text-xl leading-relaxed text-[#143d63] transition group-hover:text-[#317f8d] sm:text-2xl"
+                class="break-words font-serif text-xl leading-relaxed text-echo-ink transition group-hover:text-echo-teal sm:text-2xl"
               >
                 {{ item.title }}
               </h2>
@@ -85,7 +85,7 @@
                 {{ item.lang === 'ja' ? '日本語' : '中文' }} · {{ text.original }}
               </p>
             </div>
-            <span class="self-end text-xs font-semibold text-[#317f8d] sm:self-center"
+            <span class="self-end text-xs font-semibold text-echo-teal sm:self-center"
               >{{ text.read }} <span aria-hidden="true">↗</span></span
             >
           </RouterLink>

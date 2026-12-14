@@ -312,7 +312,7 @@ onBeforeUnmount(() => {
   border: 1px solid rgb(255 255 255 / 0.72);
   background: rgb(255 255 255 / 0.82);
   padding: 0.22rem 0.55rem;
-  font-family: 'Montserrat', sans-serif;
+  font-family: var(--font-accent);
   font-size: 0.62rem;
   font-weight: 500;
   letter-spacing: 0.16em;

@@ -315,8 +315,8 @@
 .pilgrimage-marker--keepsake .pilgrimage-marker-label {
   border-color: #44736f;
   border-radius: 3px;
-  background: #fffdf6;
-  box-shadow: 0 0 0 2px #fffdf6, 0 3px 6px rgba(23, 49, 58, 0.2);
+  background: var(--color-echo-cream);
+  box-shadow: 0 0 0 2px var(--color-echo-cream), 0 3px 6px rgba(23, 49, 58, 0.2);
   color: #193e3c;
   font-weight: 700;
   transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
@@ -339,9 +339,9 @@
 .pilgrimage-marker--keepsake.is-route-current .pilgrimage-marker-label {
   border-color: #075650;
   background: #075650;
-  color: #fffdf6;
+  color: var(--color-echo-cream);
   text-shadow: none;
-  box-shadow: 0 0 0 2px #fffdf6, 0 3px 8px rgba(23, 49, 58, 0.28);
+  box-shadow: 0 0 0 2px var(--color-echo-cream), 0 3px 8px rgba(23, 49, 58, 0.28);
 }
 
 .pilgrimage-marker--keepsake:hover .pilgrimage-marker-label::before,
@@ -369,7 +369,7 @@
   top: calc(var(--marker-top, 0px) + 1px);
   height: 19px;
   min-width: 19px;
-  border: 2px solid #fffdf6;
+  border: 2px solid var(--color-echo-cream);
   background: #075650;
   font-size: 10px;
 }
@@ -377,8 +377,8 @@
 .pilgrimage-marker--keepsake .pilgrimage-route-terminal {
   left: var(--marker-pointer-x, 50%);
   top: calc(var(--marker-top, 0px) + 61px);
-  border-color: #fffdf6;
-  background: #fffdf6;
+  border-color: var(--color-echo-cream);
+  background: var(--color-echo-cream);
   color: #075650;
   font-size: 7px;
   letter-spacing: 0.04em;
@@ -595,7 +595,7 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, transparent 60%, rgba(38, 49, 58, 0.12)),
+    linear-gradient(180deg, transparent 60%, color-mix(in srgb, var(--color-echo-text) 12%, transparent)),
     radial-gradient(circle at 12% 10%, rgba(255, 255, 255, 0.2), transparent 34%);
   content: '';
   pointer-events: none;

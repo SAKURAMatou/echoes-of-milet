@@ -29,7 +29,7 @@
           <router-link
             v-if="item.shown"
             :to="buildMenuRoute(item)"
-            class="menu-link relative block rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#317f8d]"
+            class="menu-link relative block rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-echo-teal"
             :aria-current="isActiveRoute(item) ? 'page' : false"
             :class="{ 'is-active': isActiveRoute(item) }"
             @click="onMenuItemClick"
@@ -58,7 +58,7 @@
 
                 <div class="relative inline-flex items-baseline gap-2">
                   <span
-                    class="font-['Montserrat','sans-serif'] text-[14px] font-medium text-[#546e7a] uppercase"
+                    class="font-accent text-[14px] font-medium text-[#546e7a] uppercase"
                   >
                     {{ item.label }}
                   </span>
@@ -71,7 +71,7 @@
                   />
                 </div>
 
-                <span class="block mt-2 text-xs text-slate-500/80 font-['Montserrat','sans-serif']">
+                <span class="block mt-2 text-xs text-slate-500/80 font-accent">
                   {{ item.sub || 'explore' }}
                 </span>
               </div>
@@ -81,14 +81,14 @@
           <!-- Submenu chips -->
           <div
             v-if="isActiveRoute(item) && item.children?.length"
-            class="mt-3 flex flex-wrap gap-2 pl-2 font-['Montserrat','sans-serif']"
+            class="mt-3 flex flex-wrap gap-2 pl-2 font-accent"
             :aria-label="`${item.label} submenu`"
           >
             <a
               v-for="ch in item.children"
               :key="ch.key"
               :href="ch.href || '#'"
-              class="font-['Montserrat','sans-serif'] inline-flex h-7 items-center rounded-full border bg-white/90 px-3 text-xs text-slate-700 shadow-[0_1px_0_rgba(255,255,255,.7)_inset] transition hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+              class="font-accent inline-flex h-7 items-center rounded-full border bg-white/90 px-3 text-xs text-slate-700 shadow-[0_1px_0_rgba(255,255,255,.7)_inset] transition hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
               :class="[getColor(item.color).chip, getColor(item.color).focus]"
               @click="onSubmenuClick($event, ch.href)"
             >

@@ -12,7 +12,7 @@
       <div class="anniversary-copy">
         <p class="section-eyebrow">{{ chapter.eyebrow }}</p>
         <h2 class="section-title anniversary-heading" data-anniversary-heading tabindex="-1">{{ chapter.title }}</h2>
-        <p class="anniversary-body mt-5 max-w-md text-sm leading-7 text-[#60717b] sm:text-base">
+        <p class="anniversary-body mt-5 max-w-md text-sm leading-7 text-echo-muted sm:text-base">
           {{
             lang === 'ja'
               ? '数えるためではなく、もう一度うれしかった瞬間に会うための year notes。'
@@ -36,7 +36,7 @@
               :class="{ 'manual-echo': manualEchoActive }"
             >
               <div class="moment-heading">
-                <p class="text-xs font-semibold uppercase tracking-[0.22em] text-[#317f8d]">
+                <p class="text-xs font-semibold uppercase tracking-[0.22em] text-echo-teal">
                   {{ activeMoment.date }}
                 </p>
                 <div class="moment-title-row">
@@ -135,28 +135,28 @@ function handleFocusOut(event: FocusEvent) {
 </script>
 
 <style scoped>
-.section-eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: #317f8d; }
-.section-title { margin-top: 1rem; font-family: Cormorant Garamond, serif; font-size: 3rem; line-height: 1; color: #1d2b36; }
+.section-eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--color-echo-teal); }
+.section-title { margin-top: 1rem; font-family: var(--font-display); font-size: 3rem; line-height: 1; color: var(--color-echo-text-strong); }
 .year-panel { border-radius: 1.5rem; border: 1px solid rgba(255, 255, 255, 0.78); background: rgba(255, 255, 255, 0.68); padding: 1.5rem; box-shadow: 0 24px 70px -48px rgba(31, 43, 53, 0.85); backdrop-filter: blur(12px); }
 .moment-title-row { display: flex; min-width: 0; align-items: flex-start; justify-content: space-between; gap: 1.25rem; margin-top: 0.75rem; }
 .moment-title-row h3 { min-width: 0; }
 .moment-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 .moment-label { flex: 0 0 auto; white-space: nowrap; }
-.moment-toggle { min-height: 2.75rem; border: 1px solid rgba(49, 127, 141, 0.22); border-radius: 999px; background: rgba(255, 255, 255, 0.78); padding: 0 1rem; color: #276d7b; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; transition: background 160ms ease, color 160ms ease; }
-.moment-toggle:hover { background: rgba(39, 109, 123, 0.92); color: white; }
-.moment-toggle:focus-visible, .moment-progress:focus-visible { outline: 3px solid rgba(49, 127, 141, 0.38); outline-offset: 3px; }
+.moment-toggle { min-height: 2.75rem; border: 1px solid color-mix(in srgb, var(--color-echo-teal) 22%, transparent); border-radius: 999px; background: rgba(255, 255, 255, 0.78); padding: 0 1rem; color: var(--color-echo-teal-deep); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; transition: background 160ms ease, color 160ms ease; }
+.moment-toggle:hover { background: color-mix(in srgb, var(--color-echo-teal-deep) 92%, transparent); color: white; }
+.moment-toggle:focus-visible, .moment-progress:focus-visible { outline: 3px solid color-mix(in srgb, var(--color-echo-teal) 38%, transparent); outline-offset: 3px; }
 .moment-progress-list { position: relative; margin-top: 1.2rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
-.moment-progress-list::before { content: ''; position: absolute; top: 2.72rem; right: 5%; left: 5%; height: 1px; background: linear-gradient(90deg, rgba(49,127,141,.18), rgba(221,190,95,.45)); }
+.moment-progress-list::before { content: ''; position: absolute; top: 2.72rem; right: 5%; left: 5%; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--color-echo-teal) 18%, transparent), color-mix(in srgb, var(--color-echo-gold-bright) 45%, transparent)); }
 .moment-progress { position: relative; min-width: 0; min-height: 2.75rem; border: none; background: transparent; padding: 0; text-align: left; }
 .moment-progress span { display: block; margin-bottom: 0.45rem; overflow: hidden; color: #7a8a94; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-.moment-progress i { position: relative; z-index: 1; display: block; height: 0.42rem; overflow: hidden; border-radius: 999px; background: rgba(39, 109, 123, 0.12); }
-.moment-progress i::before { content: ''; display: block; width: var(--progress, 0%); height: 100%; border-radius: inherit; background: linear-gradient(90deg, #276d7b, rgba(221, 190, 95, 0.82)); transition: width 80ms linear; }
-.moment-progress.is-active span { color: #276d7b; }
-.moment-progress.is-active i { box-shadow: 0 0 0 4px rgba(221, 190, 95, 0.12); }
+.moment-progress i { position: relative; z-index: 1; display: block; height: 0.42rem; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--color-echo-teal-deep) 12%, transparent); }
+.moment-progress i::before { content: ''; display: block; width: var(--progress, 0%); height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--color-echo-teal-deep), color-mix(in srgb, var(--color-echo-gold-bright) 82%, transparent)); transition: width 80ms linear; }
+.moment-progress.is-active span { color: var(--color-echo-teal-deep); }
+.moment-progress.is-active i { box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-echo-gold-bright) 12%, transparent); }
 .moment-content { position: relative; }
-.moment-empty { display: grid; min-height: 12rem; place-items: center; color: #60717b; text-align: center; }
-.moment-content.manual-echo::before, .moment-content.manual-echo::after { content: ''; position: absolute; inset: -.6rem; pointer-events: none; border: 1px solid rgba(49,127,141,.28); border-radius: 1.1rem; animation: manual-moment-echo 460ms ease-out 1 both; }
-.moment-content.manual-echo::after { border-color: rgba(221,190,95,.35); animation-delay: 70ms; }
+.moment-empty { display: grid; min-height: 12rem; place-items: center; color: var(--color-echo-muted); text-align: center; }
+.moment-content.manual-echo::before, .moment-content.manual-echo::after { content: ''; position: absolute; inset: -.6rem; pointer-events: none; border: 1px solid color-mix(in srgb, var(--color-echo-teal) 28%, transparent); border-radius: 1.1rem; animation: manual-moment-echo 460ms ease-out 1 both; }
+.moment-content.manual-echo::after { border-color: color-mix(in srgb, var(--color-echo-gold-bright) 35%, transparent); animation-delay: 70ms; }
 .moment-echo-enter-active, .moment-echo-leave-active { transition: opacity 180ms ease, transform 180ms ease; }
 .moment-echo-enter-from, .moment-echo-leave-to { opacity: 0; transform: translateY(8px); }
 @keyframes manual-moment-echo { from { opacity: .72; transform: scale(.97); } to { opacity: 0; transform: scale(1.025); } }

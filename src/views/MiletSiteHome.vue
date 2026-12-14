@@ -2,7 +2,7 @@
   <Header :showHanbor="false" />
   <main
     id="main-content"
-    class="site-home-page min-h-screen overflow-x-hidden bg-[#f7fcff] font-montserrat text-[#20314a] md:flex md:h-[100svh] md:min-h-[760px] md:flex-col [@media(min-width:768px)_and_(max-height:760px)]:h-auto [@media(min-width:768px)_and_(max-height:760px)]:min-h-[100svh]"
+    class="site-home-page min-h-screen overflow-x-hidden bg-echo-mist font-accent text-[#20314a] md:flex md:h-[100svh] md:min-h-[760px] md:flex-col [@media(min-width:768px)_and_(max-height:760px)]:h-auto [@media(min-width:768px)_and_(max-height:760px)]:min-h-[100svh]"
   >
     <section
       class="site-home-hero relative isolate min-h-[92svh] overflow-hidden pt-20 md:min-h-0 md:flex-1 md:pt-0 [@media(min-width:768px)_and_(max-height:760px)]:min-h-[auto] [@media(min-width:768px)_and_(max-height:760px)]:flex-none [@media(min-width:768px)_and_(max-height:760px)]:overflow-visible"
@@ -14,10 +14,10 @@
         class="absolute inset-0 -z-30 h-full w-full object-cover object-[71%_50%] md:origin-right md:scale-[1.18] md:object-[78%_58%]"
       />
       <div
-        class="absolute inset-0 -z-20 bg-[linear-gradient(180deg,rgba(248,252,255,0.52)_0%,rgba(248,252,255,0.18)_34%,rgba(248,252,255,0.96)_78%,#f7fcff_100%)] md:bg-[linear-gradient(90deg,#f7fcff_0%,rgba(247,252,255,0.98)_30%,rgba(247,252,255,0.88)_46%,rgba(247,252,255,0.24)_70%,rgba(247,252,255,0)_100%)]"
+        class="absolute inset-0 -z-20 bg-[linear-gradient(180deg,rgba(248,252,255,0.52)_0%,rgba(248,252,255,0.18)_34%,rgba(248,252,255,0.96)_78%,var(--color-echo-mist)_100%)] md:bg-[linear-gradient(90deg,var(--color-echo-mist)_0%,color-mix(in_srgb,var(--color-echo-mist)_98%,transparent)_30%,color-mix(in_srgb,var(--color-echo-mist)_88%,transparent)_46%,color-mix(in_srgb,var(--color-echo-mist)_24%,transparent)_70%,color-mix(in_srgb,var(--color-echo-mist)_0%,transparent)_100%)]"
       ></div>
       <div
-        class="absolute inset-x-0 bottom-0 -z-10 h-44 bg-gradient-to-t from-[#f7fcff] via-[#f7fcff]/82 to-transparent"
+        class="absolute inset-x-0 bottom-0 -z-10 h-44 bg-gradient-to-t from-echo-mist via-echo-mist/82 to-transparent"
       ></div>
 
       <div
@@ -30,10 +30,10 @@
             {{ homeCopy.eyebrow }}
           </p>
           <h1
-            class="hero-title font-serif text-[clamp(3.1rem,7.8vw,6.4rem)] leading-[0.94] text-[#172b48] md:max-w-[720px]"
+            class="hero-title font-display text-[clamp(3.1rem,7.8vw,6.4rem)] leading-[0.94] text-echo-navy md:max-w-[720px]"
           >
             Where echoes
-            <span class="block italic text-[#4e9ac5]">remain</span>
+            <span class="block italic text-echo-blue">remain</span>
           </h1>
           <div
             class="hero-paragraphs mt-6 max-w-[590px] space-y-4 text-[0.95rem] leading-7 text-[#344b63] md:mt-5 md:space-y-3 md:text-base md:leading-8"
@@ -51,14 +51,14 @@
             <router-link
               v-echo-press
               :to="miletLink"
-              class="inline-flex min-h-12 items-center justify-center rounded-full bg-[#182c4a] px-7 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-[0_18px_40px_-22px_rgba(24,44,74,0.95)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#3f8fbd] focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-[#3f8fbd]"
+              class="inline-flex min-h-12 items-center justify-center rounded-full bg-echo-navy px-7 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-[0_18px_40px_-22px_color-mix(in_srgb,var(--color-echo-navy)_95%,transparent)] transition duration-300 hover:-translate-y-0.5 hover:bg-echo-blue-strong focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue-strong"
             >
               {{ homeCopy.primaryCta }}
             </router-link>
             <router-link
               v-echo-press
               :to="aboutLink"
-              class="inline-flex min-h-12 items-center justify-center rounded-full border border-[#8fc5df]/80 bg-white/68 px-7 text-sm font-semibold uppercase tracking-[0.18em] text-[#1e4569] shadow-[0_16px_36px_-28px_rgba(31,69,105,0.8)] transition duration-300 hover:-translate-y-0.5 hover:border-[#4e9ac5] hover:bg-white focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-[#4e9ac5]"
+              class="inline-flex min-h-12 items-center justify-center rounded-full border border-echo-sky/80 bg-white/68 px-7 text-sm font-semibold uppercase tracking-[0.18em] text-[#1e4569] shadow-[0_16px_36px_-28px_rgba(31,69,105,0.8)] transition duration-300 hover:-translate-y-0.5 hover:border-echo-blue hover:bg-white focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue"
             >
               {{ homeCopy.secondaryCta }}
             </router-link>
@@ -68,10 +68,10 @@
     </section>
 
     <section
-      class="site-home-recommend relative isolate z-[1] bg-[#f7fcff] px-5 pb-14 sm:px-7 md:px-10 md:pb-8 lg:px-8 [@media(min-width:768px)_and_(max-height:760px)]:pt-0"
+      class="site-home-recommend relative isolate z-[1] bg-echo-mist px-5 pb-14 sm:px-7 md:px-10 md:pb-8 lg:px-8 [@media(min-width:768px)_and_(max-height:760px)]:pt-0"
     >
       <div
-        class="site-home-recommend-grid relative z-[1] mx-auto grid max-w-[1180px] gap-5 border-t border-[#c8e5f2] bg-[#f7fcff] pt-7 md:grid-cols-4 md:gap-0 md:pt-5"
+        class="site-home-recommend-grid relative z-[1] mx-auto grid max-w-[1180px] gap-5 border-t border-[#c8e5f2] bg-echo-mist pt-7 md:grid-cols-4 md:gap-0 md:pt-5"
       >
         <router-link
           v-echo-press
@@ -84,7 +84,7 @@
             {{ item.label }}
           </span>
           <span
-            class="mt-2 block font-serif text-2xl leading-tight text-[#172b48] transition-colors duration-300 group-hover:text-[#3f8fbd]"
+            class="mt-2 block font-serif text-2xl leading-tight text-echo-navy transition-colors duration-300 group-hover:text-echo-blue-strong"
           >
             {{ item.title }}
           </span>
@@ -249,17 +249,17 @@ const homeCopy = computed(() => (global?.$lang?.lang === 'jp' ? copy.value.jp : 
     background:
       radial-gradient(
         ellipse at 30% 34%,
-        rgba(247, 252, 255, 0.98) 0%,
-        rgba(247, 252, 255, 0.92) 42%,
-        rgba(247, 252, 255, 0.62) 66%,
-        rgba(247, 252, 255, 0) 86%
+        color-mix(in srgb, var(--color-echo-mist) 98%, transparent) 0%,
+        color-mix(in srgb, var(--color-echo-mist) 92%, transparent) 42%,
+        color-mix(in srgb, var(--color-echo-mist) 62%, transparent) 66%,
+        color-mix(in srgb, var(--color-echo-mist) 0%, transparent) 86%
       ),
       linear-gradient(
         90deg,
-        rgba(247, 252, 255, 0.94) 0%,
-        rgba(247, 252, 255, 0.82) 58%,
-        rgba(247, 252, 255, 0.28) 78%,
-        rgba(247, 252, 255, 0) 100%
+        color-mix(in srgb, var(--color-echo-mist) 94%, transparent) 0%,
+        color-mix(in srgb, var(--color-echo-mist) 82%, transparent) 58%,
+        color-mix(in srgb, var(--color-echo-mist) 28%, transparent) 78%,
+        color-mix(in srgb, var(--color-echo-mist) 0%, transparent) 100%
       );
     backdrop-filter: blur(1px);
     mask-image: linear-gradient(90deg, #000 0%, #000 76%, transparent 100%);
@@ -305,7 +305,7 @@ const homeCopy = computed(() => (global?.$lang?.lang === 'jp' ? copy.value.jp : 
     inset: -3.5rem 0 auto;
     z-index: 0;
     height: 3.5rem;
-    background: linear-gradient(180deg, rgba(247, 252, 255, 0), #f7fcff 76%);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--color-echo-mist) 0%, transparent), var(--color-echo-mist) 76%);
   }
 }
 
@@ -319,17 +319,17 @@ const homeCopy = computed(() => (global?.$lang?.lang === 'jp' ? copy.value.jp : 
     background:
       radial-gradient(
         ellipse at 26% 42%,
-        rgba(247, 252, 255, 0.99) 0%,
-        rgba(247, 252, 255, 0.96) 36%,
-        rgba(247, 252, 255, 0.78) 58%,
-        rgba(247, 252, 255, 0.42) 72%,
-        rgba(247, 252, 255, 0) 88%
+        color-mix(in srgb, var(--color-echo-mist) 99%, transparent) 0%,
+        color-mix(in srgb, var(--color-echo-mist) 96%, transparent) 36%,
+        color-mix(in srgb, var(--color-echo-mist) 78%, transparent) 58%,
+        color-mix(in srgb, var(--color-echo-mist) 42%, transparent) 72%,
+        color-mix(in srgb, var(--color-echo-mist) 0%, transparent) 88%
       ),
       linear-gradient(
         90deg,
-        rgba(247, 252, 255, 0.78) 0%,
-        rgba(247, 252, 255, 0.44) 54%,
-        rgba(247, 252, 255, 0) 100%
+        color-mix(in srgb, var(--color-echo-mist) 78%, transparent) 0%,
+        color-mix(in srgb, var(--color-echo-mist) 44%, transparent) 54%,
+        color-mix(in srgb, var(--color-echo-mist) 0%, transparent) 100%
       );
     backdrop-filter: blur(1.5px);
   }

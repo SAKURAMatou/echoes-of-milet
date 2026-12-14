@@ -102,7 +102,7 @@
     <header class="anniversary-header z-40 flex min-h-16 items-center justify-between px-5 text-sm sm:px-8">
       <RouterLink
         :to="{ name: 'milet', params: { lang: routeLang } }"
-        class="brand-pill px-5 py-2.5 font-semibold text-[#276d7b] shadow-sm transition focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-[#317f8d]"
+        class="brand-pill px-5 py-2.5 font-semibold text-echo-teal-deep shadow-sm transition focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-teal"
       >
         echoes of milet
       </RouterLink>
@@ -217,10 +217,10 @@
     <section v-else class="anniversary-data-state relative z-10" :aria-busy="loadingAnniversary">
       <div class="anniversary-data-card" role="status">
         <p class="section-eyebrow">anniversary archive</p>
-        <h1 class="font-serif text-4xl text-[#1d2b36] sm:text-5xl">
+        <h1 class="font-serif text-4xl text-echo-text-strong sm:text-5xl">
           {{ loadingAnniversary ? dataStateCopy.loading : dataStateCopy.error }}
         </h1>
-        <p class="mt-4 max-w-lg text-sm leading-7 text-[#60717b] sm:text-base">
+        <p class="mt-4 max-w-lg text-sm leading-7 text-echo-muted sm:text-base">
           {{ loadingAnniversary ? dataStateCopy.loadingNote : dataStateCopy.errorNote }}
         </p>
         <button
@@ -1460,36 +1460,36 @@ onBeforeUnmount(() => {
 .is-archive .anniversary-header, .is-compact .anniversary-header { position: relative; }
 .anniversary-data-state { display: grid; min-height: 100dvh; place-items: center; padding: 7rem 1.25rem 3rem; }
 .anniversary-data-card { width: min(100%, 42rem); border: 1px solid rgba(255,255,255,.82); border-radius: 2rem; background: rgba(255,255,255,.72); padding: clamp(1.5rem,4vw,3rem); box-shadow: 0 30px 90px -58px rgba(31,43,53,.88); backdrop-filter: blur(12px); }
-.data-retry-button { min-height: 2.75rem; border: 1px solid rgba(39,109,123,.28); border-radius: 999px; background: rgba(39,109,123,.94); padding: 0 1.25rem; color: white; font-weight: 800; }
-.data-retry-button:focus-visible { outline: 3px solid rgba(49,127,141,.42); outline-offset: 4px; }
+.data-retry-button { min-height: 2.75rem; border: 1px solid color-mix(in srgb, var(--color-echo-teal-deep) 28%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--color-echo-teal-deep) 94%, transparent); padding: 0 1.25rem; color: white; font-weight: 800; }
+.data-retry-button:focus-visible { outline: 3px solid color-mix(in srgb, var(--color-echo-teal) 42%, transparent); outline-offset: 4px; }
 .anniversary-wash { z-index: 0; background: radial-gradient(circle at 28% 22%,rgba(255,255,255,.96),transparent 28%), linear-gradient(135deg,#fff 0%,#eef8ff 46%,#f9f1d8 100%); }
-.anniversary-beams { z-index: 1; background: linear-gradient(112deg,transparent 0%,transparent 22%,rgba(116,183,213,.2) 28%,transparent 44%), linear-gradient(64deg,transparent 0%,transparent 48%,rgba(221,190,95,.18) 58%,transparent 74%); opacity: .72; animation: beam-arrival 1600ms ease-out 1 both; }
+.anniversary-beams { z-index: 1; background: linear-gradient(112deg,transparent 0%,transparent 22%,rgba(116,183,213,.2) 28%,transparent 44%), linear-gradient(64deg,transparent 0%,transparent 48%,color-mix(in srgb, var(--color-echo-gold-bright) 18%, transparent) 58%,transparent 74%); opacity: .72; animation: beam-arrival 1600ms ease-out 1 both; }
 .anniversary-atmosphere { z-index: 2; contain: paint; overflow: hidden; pointer-events: none; }
 .ambient-orb { --orb-opacity: .48; --orb-from-x: -1.5%; --orb-from-y: 1%; position: absolute; display: block; width: clamp(20rem,36vw,36rem); aspect-ratio: 1; border-radius: 50%; opacity: var(--orb-opacity); transform: translate3d(0,0,0) scale(1); animation: ambient-orb-arrival 1800ms var(--anniversary-ease-out) 1 both; }
 .ambient-orb.is-blue { left: -9%; top: 7%; background: radial-gradient(circle,rgba(255,255,255,.72) 0%,rgba(116,183,213,.2) 34%,rgba(116,183,213,.08) 57%,transparent 72%); }
-.ambient-orb.is-gold { --orb-opacity: .44; --orb-from-x: 1.5%; right: -7%; top: 10%; background: radial-gradient(circle,rgba(255,255,255,.68) 0%,rgba(221,190,95,.18) 35%,rgba(221,190,95,.07) 58%,transparent 73%); animation-delay: 140ms; }
+.ambient-orb.is-gold { --orb-opacity: .44; --orb-from-x: 1.5%; right: -7%; top: 10%; background: radial-gradient(circle,rgba(255,255,255,.68) 0%,color-mix(in srgb, var(--color-echo-gold-bright) 18%, transparent) 35%,color-mix(in srgb, var(--color-echo-gold-bright) 7%, transparent) 58%,transparent 73%); animation-delay: 140ms; }
 .ambient-shared-echo { --ambient-shared-opacity: .28; --ambient-shared-peak: .48; position: absolute; inset: 0; display: block; opacity: var(--ambient-shared-opacity); transform: translate3d(0,0,0) scale(1); transform-origin: center; animation-duration: 2200ms; animation-timing-function: var(--anniversary-ease-out); animation-fill-mode: both; }
 .anniversary-atmosphere.is-cycle-even .ambient-shared-echo { animation-name: ambient-shared-echo-even; }
 .anniversary-atmosphere.is-cycle-odd .ambient-shared-echo { animation-name: ambient-shared-echo-odd; }
 .ambient-shared-echo svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
 .ambient-shared-echo-compact { display: none; }
 .ambient-shared-arc { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.ambient-shared-arc.is-primary { stroke: rgba(49,127,141,.22); stroke-width: 1.5; }
+.ambient-shared-arc.is-primary { stroke: color-mix(in srgb, var(--color-echo-teal) 22%, transparent); stroke-width: 1.5; }
 .ambient-shared-arc.is-secondary { stroke: rgba(116,183,213,.13); stroke-width: 1; }
 .ambient-shared-ticks path { fill: none; stroke: rgba(184,145,47,.42); stroke-width: 1.35; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .ambient-shared-glints circle { fill: rgba(236,213,137,.78); stroke: rgba(255,255,255,.92); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.anniversary-wave { z-index: 2; background: repeating-linear-gradient(90deg,rgba(49,127,141,.12) 0,rgba(49,127,141,.12) 1px,transparent 1px,transparent 16px), linear-gradient(180deg,rgba(255,255,255,0),rgba(49,127,141,.12)); mask-image: linear-gradient(180deg,transparent 0%,#000 28%,#000 100%); pointer-events: none; }
+.anniversary-wave { z-index: 2; background: repeating-linear-gradient(90deg,color-mix(in srgb, var(--color-echo-teal) 12%, transparent) 0,color-mix(in srgb, var(--color-echo-teal) 12%, transparent) 1px,transparent 1px,transparent 16px), linear-gradient(180deg,rgba(255,255,255,0),color-mix(in srgb, var(--color-echo-teal) 12%, transparent)); mask-image: linear-gradient(180deg,transparent 0%,#000 28%,#000 100%); pointer-events: none; }
 .celebration-layer { z-index: 3; contain: strict; overflow: hidden; pointer-events: none; }
-.celebration-layer span { position: absolute; top: 0; display: block; width: .72rem; height: 1.35rem; border-radius: .18rem; background: rgba(221,190,95,.5); box-shadow: 0 10px 24px -18px rgba(31,43,53,.8); opacity: 0; transform: translate3d(0,-3rem,0) rotate(0deg); animation: confetti-fall 4.8s linear 1 both; will-change: transform,opacity; }
-.celebration-layer span:nth-child(3n) { width: .9rem; height: .9rem; border-radius: .2rem; background: rgba(49,127,141,.34); transform: translate3d(0,-3rem,0) rotate(45deg); }
-.celebration-layer span:nth-child(4n) { width: 1.15rem; height: .22rem; border-radius: 999px; background: rgba(140,72,85,.24); }
-.celebration-layer span:nth-child(5n) { width: .48rem; height: .48rem; border: 1px solid rgba(49,127,141,.42); border-radius: 0; background: transparent; transform: translate3d(0,-3rem,0) rotate(45deg); }
+.celebration-layer span { position: absolute; top: 0; display: block; width: .72rem; height: 1.35rem; border-radius: .18rem; background: color-mix(in srgb, var(--color-echo-gold-bright) 50%, transparent); box-shadow: 0 10px 24px -18px rgba(31,43,53,.8); opacity: 0; transform: translate3d(0,-3rem,0) rotate(0deg); animation: confetti-fall 4.8s linear 1 both; will-change: transform,opacity; }
+.celebration-layer span:nth-child(3n) { width: .9rem; height: .9rem; border-radius: .2rem; background: color-mix(in srgb, var(--color-echo-teal) 34%, transparent); transform: translate3d(0,-3rem,0) rotate(45deg); }
+.celebration-layer span:nth-child(4n) { width: 1.15rem; height: .22rem; border-radius: 999px; background: color-mix(in srgb, var(--color-echo-rose) 24%, transparent); }
+.celebration-layer span:nth-child(5n) { width: .48rem; height: .48rem; border: 1px solid color-mix(in srgb, var(--color-echo-teal) 42%, transparent); border-radius: 0; background: transparent; transform: translate3d(0,-3rem,0) rotate(45deg); }
 .echo-fragments { z-index: 3; overflow: hidden; pointer-events: none; }
 .echo-fragments span { position: absolute; display: block; opacity: 0; transform: rotate(var(--fragment-rotation)); animation: fragment-echo 1700ms var(--anniversary-ease-out) var(--fragment-delay) 1 both; }
-.echo-fragments .is-wave { width: 1.7rem; height: .18rem; border-radius: 999px; background: rgba(49,127,141,.28); box-shadow: .45rem .32rem 0 rgba(49,127,141,.13); }
+.echo-fragments .is-wave { width: 1.7rem; height: .18rem; border-radius: 999px; background: color-mix(in srgb, var(--color-echo-teal) 28%, transparent); box-shadow: .45rem .32rem 0 color-mix(in srgb, var(--color-echo-teal) 13%, transparent); }
 .echo-fragments .is-tick { width: 1px; height: 1.4rem; background: rgba(184,145,47,.35); }
-.echo-fragments .is-ring { width: .85rem; height: .85rem; border: 1px solid rgba(49,127,141,.3); border-radius: 50%; }
-.echo-fragments .is-light { width: .42rem; height: .42rem; border-radius: 50%; background: rgba(255,255,255,.9); box-shadow: 0 0 12px rgba(221,190,95,.58); }
+.echo-fragments .is-ring { width: .85rem; height: .85rem; border: 1px solid color-mix(in srgb, var(--color-echo-teal) 30%, transparent); border-radius: 50%; }
+.echo-fragments .is-light { width: .42rem; height: .42rem; border-radius: 50%; background: rgba(255,255,255,.9); box-shadow: 0 0 12px color-mix(in srgb, var(--color-echo-gold-bright) 58%, transparent); }
 
 .anniversary-track.is-stage { width: 100%; height: 100%; flex-direction: row; transition: transform var(--anniversary-track-duration) var(--anniversary-ease-out); }
 .anniversary-track.no-track-transition { transition: none; }
@@ -1512,9 +1512,9 @@ onBeforeUnmount(() => {
 :deep(.anniversary-copy), :deep(.anniversary-body), :deep(.anniversary-actions) { transition: opacity var(--anniversary-enter-duration) ease, transform var(--anniversary-enter-duration) var(--anniversary-ease-out); }
 :deep(.anniversary-body) { transition-delay: 50ms; }
 :deep(.anniversary-actions) { transition-delay: 100ms; }
-.brand-pill { border: none; position: relative; display: inline-flex; min-height: 2.75rem; align-items: center; font-family: Montserrat,sans-serif; font-size: 1.1rem; background: linear-gradient(135deg,rgba(255,255,255,.94),rgba(236,247,250,.84)); clip-path: polygon(0 20%,86% 20%,100% 50%,86% 80%,0 80%,8% 50%); box-shadow: 0 14px 36px -28px rgba(31,43,53,.72); }
-.brand-pill::after { content: ''; position: absolute; right: .9rem; top: 50%; width: .42rem; height: .42rem; border-radius: 50%; background: rgba(39,109,123,.24); transform: translateY(-50%); }
-.navigation-hint { position: absolute; right: 50%; bottom: 1rem; z-index: 30; border-radius: 999px; background: rgba(255,255,255,.78); padding: .55rem 1rem; color: #60717b; font-size: .7rem; font-weight: 700; letter-spacing: .08em; transform: translateX(50%); animation: navigation-hint 2.4s ease-out 1 both; }
+.brand-pill { border: none; position: relative; display: inline-flex; min-height: 2.75rem; align-items: center; font-family: var(--font-accent); font-size: 1.1rem; background: linear-gradient(135deg,rgba(255,255,255,.94),rgba(236,247,250,.84)); clip-path: polygon(0 20%,86% 20%,100% 50%,86% 80%,0 80%,8% 50%); box-shadow: 0 14px 36px -28px rgba(31,43,53,.72); }
+.brand-pill::after { content: ''; position: absolute; right: .9rem; top: 50%; width: .42rem; height: .42rem; border-radius: 50%; background: color-mix(in srgb, var(--color-echo-teal-deep) 24%, transparent); transform: translateY(-50%); }
+.navigation-hint { position: absolute; right: 50%; bottom: 1rem; z-index: 30; border-radius: 999px; background: rgba(255,255,255,.78); padding: .55rem 1rem; color: var(--color-echo-muted); font-size: .7rem; font-weight: 700; letter-spacing: .08em; transform: translateX(50%); animation: navigation-hint 2.4s ease-out 1 both; }
 button, .brand-pill { cursor: pointer; }
 @keyframes beam-arrival { from { opacity: 0; transform: translateX(-1.2%); } to { opacity: .72; transform: translateX(0); } }
 @keyframes ambient-orb-arrival { from { opacity: .08; transform: translate3d(var(--orb-from-x),var(--orb-from-y),0) scale(.9); } 48% { opacity: .58; } to { opacity: var(--orb-opacity); transform: translate3d(0,0,0) scale(1); } }

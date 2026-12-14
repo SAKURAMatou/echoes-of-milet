@@ -1,0 +1,87 @@
+# 设计 token 与皮肤扩展约定
+
+最后更新：2026-12-14
+
+公开端的字体和颜色统一在 `src/assets/theme/tokens.css` 中定义，作为默认皮肤。之后新增的“皮肤切换”功能只需要覆盖这些变量，组件不需要再改。
+
+## 1. 文件结构
+
+| 文件 | 作用 |
+| --- | --- |
+| `src/assets/theme/tokens.css` | 默认皮肤：`@theme static` 定义字体和颜色变量，并按 `:lang(ja)` 调整日文页面的字体优先顺序 |
+| `src/assets/theme/fonts.ts` | 通过 `@fontsource/*` 自托管 Cormorant Garamond、Montserrat（替代原来的 Google Fonts 外链） |
+| `src/assets/main.css` | 导入 tailwind 和 tokens，保留全局 base / utilities / 动效变量 |
+
+使用 `@theme static` 而不是 `@theme`：保证所有变量始终输出到 `:root`。这样 `<style>` 块里的 `var(--color-echo-*)` 一定能取到值，皮肤也能在运行时覆盖。
+
+## 2. 字体 token
+
+| Tailwind 类 | 变量 | 用途 |
+| --- | --- | --- |
+| `font-sans`（默认） | `--font-sans` | 正文，系统无衬线；中文页中文字体优先，日文页日文字体优先 |
+| `font-serif` | `--font-serif` | 阅读型衬线：卡片标题、引文 |
+| `font-display` | `--font-display` | 展示型衬线（Cormorant Garamond）：logo、页面大标题、`.milet-page-title-font` |
+| `font-accent` | `--font-accent` | 强调字体（Montserrat）：英文小标签、菜单、数字 |
+
+规则：
+
+- 不要再写 `font-['Montserrat',...]`、`font-family: 'Cormorant Garamond'` 之类的字体名，用上面的类或 `var(--font-*)`。
+- 中日文 CJK 字体不做 webfont 自托管（体积太大），依赖系统字体栈；日文页面在 `:root:lang(ja)` 中把日文字体排在前面，避免汉字使用中文字形。
+- canvas 绘制（如 Song Guess 结果图）不能读取 CSS 变量，仍直接写字体名。
+
+## 3. 颜色 token
+
+Tailwind 类名形如 `text-echo-teal`、`bg-echo-paper/60`、`border-echo-line`；CSS 中使用 `var(--color-echo-teal)`，需要透明度时使用 `color-mix(in srgb, var(--color-echo-teal) 20%, transparent)`。
+
+| token | 默认值 | 语义 |
+| --- | --- | --- |
+| `echo-teal` / `echo-teal-deep` | `#317f8d` / `#276d7b` | 主强调色及其 hover/深色态 |
+| `echo-sky` | `#8fc5df` | 浅天蓝装饰、进度 |
+| `echo-blue` / `echo-blue-strong` / `echo-blue-deep` | `#4e9ac5` / `#3f8fbd` / `#356f98` | 明亮蓝、hover、深湖蓝 |
+| `echo-gold` / `echo-gold-bright` / `echo-gold-deep` / `echo-gold-soft` | `#d9b77c` / `#ddbe5f` / `#b89444` / `#f4d397` | 暖金系 |
+| `echo-rose` | `#8c4855` | 玫瑰红强调 |
+| `echo-navy` / `echo-ink` / `echo-body` | `#1a2c50` / `#143d63` / `#1f3a5f` | logo 与主按钮、页面标题、全站默认正文 |
+| `echo-text-strong` / `echo-text` / `echo-muted` | `#1e2a35` / `#26313a` / `#60717a` | 正文层级 |
+| `echo-mist` / `echo-cream` / `echo-paper` | `#f7fcff` / `#fffdf6` / `#f3eadf` | 底色 |
+| `echo-line` / `echo-line-soft` | `#b8c8d5` / `#d8e8f3` | 分隔线 |
+
+本次迁移中合并了肉眼无法区分的近似色：`#60707a`/`#60717b` → `echo-muted`，`#23313d`/`#24323a` → `echo-text`，`#1d2b36` → `echo-text-strong`，`#172b48`/`#182c4a` → `echo-navy`，`#5dade2`（logo 中的 “of”）→ `echo-blue`。
+
+新增颜色时先判断能否复用已有 token；确实需要新的语义色时，加到 `tokens.css` 并补充到本表。
+
+## 4. 新增皮肤的方式
+
+1. 在 `src/assets/theme/skins/<skin>.css` 中覆盖变量，例如：
+
+   ```css
+   :root[data-skin='sakura'] {
+     --color-echo-teal: #b5577a;
+     --color-echo-teal-deep: #94405f;
+     --color-echo-mist: #fff8fa;
+     /* 需要时也可以覆盖 --font-display 等字体变量 */
+   }
+   ```
+
+2. 在 `main.css` 中导入该文件。
+3. 皮肤值写在 `<html data-skin="...">` 上。为避免首屏闪烁和 hydration 不一致，皮肤应在服务端确定：
+   - 用 cookie 保存用户选择（不要只存 localStorage，服务端读不到）；
+   - `functions/[[path]].ts` 和 `src/server/render.ts` 读取 cookie，像现在注入 `__HTML_LANG__` 一样注入 `data-skin`；
+   - SSG 页面（`/`、`/milet/about`）预渲染时使用默认皮肤，客户端在 hydration 之前（`index.html` 内联脚本）根据 cookie 设置 `data-skin`。
+4. 切换皮肤 UI 只修改 `document.documentElement.dataset.skin` 并写 cookie，不需要重新渲染组件。
+
+Tailwind 的透明度修饰（如 `text-echo-teal/75`）编译为 `color-mix(in oklab, var(--color-echo-teal) 75%, transparent)`，同样会跟随皮肤变化。
+
+## 5. 当前覆盖范围与后续工作
+
+已迁移：全局样式、header、侧栏菜单、首页、MILET 综合页组件、Release、Timeline、News、Gallery、Articles、Live Archive 列表、Anniversary、Song Guess、巡礼页的界面部分，以及 `article-content.css`、`article-magazine.css` 中与 token 完全一致的色值（约 490 处引用）。
+
+不纳入站点皮肤：
+
+- Live 详情页：`src/config/liveDisplay.ts` 为每场演出定义了独立主题（`--live-detail-*`），属于内容主题；
+- 巡礼地图 marker 素材的配色。
+
+尚未迁移（下一轮处理）：
+
+- 仍有约 840 处出现频率较低的 hex 色值（其中约 130 处在 `liveDisplay.ts`，属于上面的 Live 内容主题），主要集中在巡礼相关组件、`article-content.css`、`mixed-media.css`；
+- 约 630 处 Tailwind 调色板类（`slate-*` 约 250 处，`sky-*` 约 190 处）。Tailwind 4 的调色板本身也是 CSS 变量（如 `--color-sky-50`），皮肤可以直接覆盖这些变量；更推荐的做法是逐步把这些类替换为语义 token；
+- 白色卡片底色（`bg-white/xx`、`rgba(255,255,255,…)`）尚未抽成 surface token，做深色皮肤之前需要先补上 `echo-surface` 系列。

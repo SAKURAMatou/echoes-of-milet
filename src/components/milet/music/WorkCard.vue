@@ -34,7 +34,7 @@
           </div>
           <div
             v-if="variant === 'featured'"
-            class="absolute left-0 top-0 bg-[#b89444] px-2.5 py-2 text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-white shadow-sm"
+            class="absolute left-0 top-0 bg-echo-gold-deep px-2.5 py-2 text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-white shadow-sm"
           >
             {{ releaseTypeLabel }}
           </div>
@@ -43,7 +43,7 @@
 
       <div class="min-w-0" :class="viewMode === 'shelf' ? 'px-1 pb-1' : 'flex flex-col xl:h-full'">
         <div
-          class="flex flex-wrap items-center gap-2 font-medium text-[#317f8d]"
+          class="flex flex-wrap items-center gap-2 font-medium text-echo-teal"
           :class="viewMode === 'shelf' ? 'text-[10px]' : 'text-[11px]'"
         >
           <span>{{ releaseTypeLabel }}</span>
@@ -52,7 +52,7 @@
         </div>
 
         <h3
-          class="mt-2 font-serif text-[#143d63]"
+          class="mt-2 font-serif text-echo-ink"
           :class="
             viewMode === 'shelf'
               ? 'line-clamp-2 text-xl leading-tight'
@@ -81,7 +81,7 @@
               {{ pageText.workCard.releaseDate }}
             </span>
             <strong
-              class="mt-1 block font-montserrat leading-[1.15] tabular-nums text-[#143d63]"
+              class="mt-1 block font-accent leading-[1.15] tabular-nums text-echo-ink"
               :class="viewMode === 'shelf' ? 'text-sm' : 'text-base'"
             >
               {{ activeReleaseDate }}
@@ -94,7 +94,7 @@
               {{ pageText.workCard.editionsLabel }}
             </span>
             <strong
-              class="mt-1 block font-montserrat leading-[1.15] tabular-nums text-[#143d63]"
+              class="mt-1 block font-accent leading-[1.15] tabular-nums text-echo-ink"
               :class="viewMode === 'shelf' ? 'text-sm' : 'text-base'"
             >
               {{ editions.length || 1 }}
@@ -107,7 +107,7 @@
               {{ pageText.workCard.tracksLabel }}
             </span>
             <strong
-              class="mt-1 block font-montserrat leading-[1.15] tabular-nums text-[#143d63]"
+              class="mt-1 block font-accent leading-[1.15] tabular-nums text-echo-ink"
               :class="viewMode === 'shelf' ? 'text-sm' : 'text-base'"
             >
               {{ activeTrackCount }}
@@ -136,7 +136,7 @@
                   ? 'max-w-[8.5rem] px-2 py-1.5 text-[11px] leading-4'
                   : 'max-w-full px-3 py-2 text-xs leading-5 sm:max-w-[11.5rem]',
                 index === activeEditionIndex
-                  ? 'border-[#317f8d] bg-[#317f8d] text-white shadow-[0_10px_24px_-18px_rgba(49,127,141,0.9)]'
+                  ? 'border-echo-teal bg-echo-teal text-white shadow-[0_10px_24px_-18px_color-mix(in_srgb,var(--color-echo-teal)_90%,transparent)]'
                   : 'border-slate-200 bg-white/82 text-slate-600 hover:border-sky-200 hover:bg-sky-50',
               ]"
               @click="activeEditionIndex = index"
@@ -171,7 +171,7 @@
           <button
             v-if="variant !== 'featured'"
             type="button"
-            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white/82 text-slate-500 transition hover:border-sky-200 hover:bg-sky-50 hover:text-[#317f8d]"
+            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white/82 text-slate-500 transition hover:border-sky-200 hover:bg-sky-50 hover:text-echo-teal"
             :aria-label="expanded ? pageText.workCard.collapseLabel : pageText.workCard.expandLabel"
             @click="emit('toggleExpand', work.id)"
           >
@@ -204,7 +204,7 @@
             class="max-w-[10rem] shrink-0 snap-start whitespace-nowrap rounded-md border px-2.5 py-1.5 text-[11px] font-semibold transition"
             :class="
               index === activeDiscIndex
-                ? 'border-[#317f8d] bg-[#317f8d] text-white'
+                ? 'border-echo-teal bg-echo-teal text-white'
                 : 'border-slate-200 bg-white/76 text-slate-500 hover:border-sky-200 hover:bg-sky-50'
             "
             @click="selectDisc(index)"
@@ -224,7 +224,7 @@
             v-for="track in previewTracks"
             :key="track.showId"
             type="button"
-            class="flex w-full items-center gap-3 py-2 text-left text-sm text-slate-700 transition hover:text-[#317f8d]"
+            class="flex w-full items-center gap-3 py-2 text-left text-sm text-slate-700 transition hover:text-echo-teal"
             @click="openTrack(track)"
           >
             <span class="w-7 shrink-0 text-xs text-slate-400">
@@ -243,7 +243,7 @@
         <button
           v-if="activeTrackCount > previewTracks.length"
           type="button"
-          class="mt-3 text-xs font-semibold text-[#317f8d] transition hover:text-[#143d63]"
+          class="mt-3 text-xs font-semibold text-echo-teal transition hover:text-echo-ink"
           @click="showAllTracks = true"
         >
           + {{ activeTrackCount - previewTracks.length }} {{ pageText.workCard.tracksLabel }}
@@ -251,7 +251,7 @@
         <button
           v-else-if="showAllTracks && activeTrackCount > compactTrackLimit"
           type="button"
-          class="mt-3 text-xs font-semibold text-slate-500 transition hover:text-[#143d63]"
+          class="mt-3 text-xs font-semibold text-slate-500 transition hover:text-echo-ink"
           @click="showAllTracks = false"
         >
           {{ pageText.workCard.collapseLabel }}

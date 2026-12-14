@@ -1,0 +1,74 @@
+/*
+ * Echoes of milet 设计 token（默认皮肤）
+ *
+ * - 颜色与字体统一在这里定义，Tailwind 会据此生成 text-echo-teal、bg-echo-paper/60、font-display 等工具类；
+ *   <style> 块和 .css 文件中请使用 var(--color-echo-*) / var(--font-*)，不要再写死色值或字体名。
+ * - 使用 `@theme static` 保证所有变量始终输出到 :root，便于 <style> 块引用和皮肤在运行时覆盖。
+ * - 皮肤切换：新增皮肤时在 src/assets/theme/skins/ 下按 `:root[data-skin='xxx'] { --color-echo-*: ... }`
+ *   覆盖同名变量即可，组件无需修改。详见 docs/design-tokens-and-skins.md。
+ * - Live 详情页（liveDisplay.ts 的 per-event theme）和巡礼地图 marker 配色属于内容自身的主题，不走站点皮肤。
+ */
+@theme static {
+  /* ---------- 字体 ---------- */
+  /* 正文：系统无衬线，按中文优先排列；日文页面在下方 :lang(ja) 中改为日文字体优先，避免汉字字形混用 */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', 'Hiragino Sans', 'Yu Gothic UI',
+    'Noto Sans JP', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  /* 阅读型衬线：卡片标题、引文等中小字号衬线文字 */
+  --font-serif:
+    ui-serif, Georgia, Cambria, 'Times New Roman', Times, 'Noto Serif', 'Noto Serif SC', 'Songti SC',
+    'Noto Serif JP', 'Yu Mincho', serif;
+  /* 展示型衬线：站点 logo、页面大标题 */
+  --font-display:
+    'Cormorant Garamond', Georgia, 'Times New Roman', 'Noto Serif', 'Noto Serif SC', 'Songti SC',
+    'Noto Serif JP', 'Yu Mincho', serif;
+  /* 强调字体：英文小标签、菜单、数字 */
+  --font-accent:
+    'Montserrat', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC',
+    'Microsoft YaHei', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+
+  /* ---------- 品牌色 ---------- */
+  --color-echo-teal: #317f8d; /* 主强调色：标签、链接、按钮 */
+  --color-echo-teal-deep: #276d7b; /* 主强调色 hover / 深色态 */
+  --color-echo-sky: #8fc5df; /* 浅天蓝：装饰线、进度、轻强调 */
+  --color-echo-blue: #4e9ac5; /* 明亮蓝：首页斜体、logo “of” */
+  --color-echo-blue-strong: #3f8fbd; /* 明亮蓝 hover */
+  --color-echo-blue-deep: #356f98; /* 深湖蓝：次级标题、信息强调 */
+  --color-echo-gold: #d9b77c; /* 暖金：分隔线、徽标、卡片描边 */
+  --color-echo-gold-bright: #ddbe5f; /* 亮金：滚动进度、归档类路由提示 */
+  --color-echo-gold-deep: #b89444; /* 深金：金色文字、强调边框 */
+  --color-echo-gold-soft: #f4d397; /* 浅金：高亮底色 */
+  --color-echo-rose: #8c4855; /* 玫瑰红：情绪类标题、少量强调 */
+
+  /* ---------- 文字 ---------- */
+  --color-echo-navy: #1a2c50; /* 最深海军蓝：logo、首页大标题、主按钮 */
+  --color-echo-ink: #143d63; /* 页面标题蓝 */
+  --color-echo-body: #1f3a5f; /* 全站默认正文色 */
+  --color-echo-text-strong: #1e2a35; /* 深色正文 / 标题 */
+  --color-echo-text: #26313a; /* 正文 */
+  --color-echo-muted: #60717a; /* 次要说明文字 */
+
+  /* ---------- 底色与线条 ---------- */
+  --color-echo-mist: #f7fcff; /* 冷白底色 */
+  --color-echo-cream: #fffdf6; /* 暖白底色 */
+  --color-echo-paper: #f3eadf; /* 纸张米色 */
+  --color-echo-line: #b8c8d5; /* 常规分隔线 */
+  --color-echo-line-soft: #d8e8f3; /* 浅分隔线 */
+}
+
+:root:lang(ja) {
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
+    'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', 'Noto Sans JP', 'PingFang SC', 'Microsoft YaHei',
+    sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-serif:
+    ui-serif, Georgia, Cambria, 'Times New Roman', Times, 'Noto Serif', 'Noto Serif JP', 'Yu Mincho',
+    'Hiragino Mincho ProN', 'Noto Serif SC', serif;
+  --font-display:
+    'Cormorant Garamond', Georgia, 'Times New Roman', 'Noto Serif', 'Noto Serif JP', 'Yu Mincho',
+    'Hiragino Mincho ProN', 'Noto Serif SC', serif;
+  --font-accent:
+    'Montserrat', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI',
+    'Meiryo', 'PingFang SC', sans-serif;
+}

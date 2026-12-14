@@ -32,7 +32,7 @@
     <div class="mt-5 text-center">
       <RouterLink
         :to="gallery.moreTo"
-        class="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-white/70 bg-white/75 px-5 text-sm font-semibold text-[#317f8d] shadow-sm transition hover:-translate-y-0.5 hover:bg-white sm:w-auto"
+        class="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-white/70 bg-white/75 px-5 text-sm font-semibold text-echo-teal shadow-sm transition hover:-translate-y-0.5 hover:bg-white sm:w-auto"
       >
         {{ gallery.moreLabel }}
       </RouterLink>

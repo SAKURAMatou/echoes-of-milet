@@ -1,5 +1,5 @@
 <template>
-  <article class="pilgrimage-page overflow-hidden rounded-lg text-[#24323a] lg:mb-6">
+  <article class="pilgrimage-page overflow-hidden rounded-lg text-echo-text lg:mb-6">
     <section
       class="pilgrimage-workspace relative z-[1] grid min-h-0 grid-rows-[auto_auto_auto] overflow-visible lg:h-[calc(100vh+2rem+var(--pilgrimage-about-height))] lg:min-h-[calc(1000px+var(--pilgrimage-about-height))] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_minmax(0,1fr)] lg:overflow-hidden 2xl:overflow-visible"
       :style="{ '--pilgrimage-about-height': `${aboutExpandedHeight}px` }"
@@ -10,7 +10,7 @@
         <div class="relative z-[1] grid gap-4 pr-0 lg:pr-48">
           <div class="min-w-0">
             <h1
-              class="milet-page-title-font text-[clamp(2.4rem,4.3vw,4.1rem)] leading-none text-[#26313a]"
+              class="milet-page-title-font text-[clamp(2.4rem,4.3vw,4.1rem)] leading-none text-echo-text"
             >
               {{ pageText.title }}
             </h1>
@@ -25,7 +25,7 @@
               <button
                 v-if="submissionConfig?.enabled"
                 type="button"
-                class="min-h-11 shrink-0 whitespace-nowrap rounded-lg border border-[#8bbddd] bg-[#eaf6fb] px-3 text-sm text-[#356f98] hover:bg-white sm:px-4"
+                class="min-h-11 shrink-0 whitespace-nowrap rounded-lg border border-[#8bbddd] bg-[#eaf6fb] px-3 text-sm text-echo-blue-deep hover:bg-white sm:px-4"
                 @click="openSubmission()"
               >
                 {{ currentLang === 'jp' ? '＋ 新しいスポットを投稿' : '＋ 提供新地点' }}
@@ -49,7 +49,7 @@
                 :placeholder="currentLang === 'jp' ? 'アクセスコード' : '测试访问码'"
               />
               <button
-                class="min-h-11 rounded-lg bg-[#eaf6fb] px-3 text-[#356f98]"
+                class="min-h-11 rounded-lg bg-[#eaf6fb] px-3 text-echo-blue-deep"
                 :disabled="submissionTestBusy"
               >
                 {{ currentLang === 'jp' ? '確認' : '验证' }}
@@ -63,14 +63,14 @@
               <div class="flex min-w-0 flex-wrap items-start gap-x-2">
                 <button
                   type="button"
-                  class="min-h-11 shrink-0 whitespace-nowrap rounded-lg px-2 text-sm font-medium text-[#317f8d] underline decoration-[#b8d9de] underline-offset-4 hover:bg-white/60 sm:px-3"
+                  class="min-h-11 shrink-0 whitespace-nowrap rounded-lg px-2 text-sm font-medium text-echo-teal underline decoration-[#b8d9de] underline-offset-4 hover:bg-white/60 sm:px-3"
                   @click="usageGuideOpen = true"
                 >
                   {{ currentLang === 'jp' ? '使い方を見る' : '查看使用说明' }}
                 </button>
                 <button
                   type="button"
-                  class="min-h-11 shrink-0 whitespace-nowrap rounded-lg px-2 text-sm font-medium text-[#317f8d] hover:bg-white/60 sm:px-3"
+                  class="min-h-11 shrink-0 whitespace-nowrap rounded-lg px-2 text-sm font-medium text-echo-teal hover:bg-white/60 sm:px-3"
                   :aria-expanded="aboutOpen"
                   aria-controls="pilgrimage-map-about"
                   @click="aboutOpen = !aboutOpen"

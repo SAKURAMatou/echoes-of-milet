@@ -25,7 +25,7 @@
         ✦
       </span>
       <span
-        class="relative z-[1] min-w-0 flex-1 truncate text-left text-sm font-semibold text-[#143d63]"
+        class="relative z-[1] min-w-0 flex-1 truncate text-left text-sm font-semibold text-echo-ink"
         :title="triggerLabel || items[0]?.title"
       >
         {{ triggerLabel || items[0]?.title }}
@@ -71,7 +71,7 @@
         >
           <div class="flex min-w-0 items-center gap-2">
             <span
-              class="h-1.5 w-1.5 rotate-45 border border-[#b89444]/70 bg-[#f7e9bf]"
+              class="h-1.5 w-1.5 rotate-45 border border-echo-gold-deep/70 bg-[#f7e9bf]"
               aria-hidden="true"
             ></span>
             <span
@@ -127,7 +127,7 @@
 
             <span class="flex h-[4.25rem] min-w-0 flex-col overflow-hidden">
               <span
-                class="block line-clamp-2 text-sm font-semibold leading-[1.125rem] text-[#143d63]"
+                class="block line-clamp-2 text-sm font-semibold leading-[1.125rem] text-echo-ink"
                 :title="item.title"
               >
                 {{ item.title }}
@@ -304,7 +304,7 @@ const triggerClass = computed(() => {
 
 const popoverClass = computed(() => {
   const base =
-    'z-[1200] overflow-hidden rounded-xl border border-[#d9b77c]/45 bg-white/96 shadow-[0_30px_90px_-38px_rgba(15,23,42,0.52)] ring-1 ring-white/80 backdrop-blur-xl'
+    'z-[1200] overflow-hidden rounded-xl border border-echo-gold/45 bg-white/96 shadow-[0_30px_90px_-38px_rgba(15,23,42,0.52)] ring-1 ring-white/80 backdrop-blur-xl'
   if (props.variant === 'modal' || props.variant === 'live') {
     return `${base} fixed w-[min(30rem,calc(100vw-1.5rem))]`
   }
@@ -342,19 +342,19 @@ function cardClass(type: ExtraInformationResourceType) {
     return 'border-violet-100 hover:border-violet-300 hover:bg-violet-50/55 focus-visible:ring-violet-100 text-violet-600'
   if (type === 'gallery')
     return 'border-emerald-100 hover:border-emerald-300 hover:bg-emerald-50/55 focus-visible:ring-emerald-100 text-emerald-600'
-  return 'border-sky-100 hover:border-sky-300 hover:bg-sky-50/55 focus-visible:ring-sky-100 text-[#317f8d]'
+  return 'border-sky-100 hover:border-sky-300 hover:bg-sky-50/55 focus-visible:ring-sky-100 text-echo-teal'
 }
 
 function placeholderClass(type: ExtraInformationResourceType) {
   if (type === 'article') return 'from-violet-50 to-fuchsia-100 text-violet-600'
   if (type === 'gallery') return 'from-emerald-50 to-teal-100 text-emerald-700'
-  return 'from-slate-50 to-sky-100 text-[#317f8d]'
+  return 'from-slate-50 to-sky-100 text-echo-teal'
 }
 
 function badgeClass(type: ExtraInformationResourceType) {
   if (type === 'article') return 'text-violet-600'
   if (type === 'gallery') return 'text-emerald-700'
-  return 'text-[#317f8d]'
+  return 'text-echo-teal'
 }
 
 function linkBindings(item: ExtraInformationItem) {

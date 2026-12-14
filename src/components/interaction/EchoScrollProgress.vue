@@ -45,10 +45,10 @@ const progressStyle = computed(() => ({
 }
 .echo-progress__track,
 .echo-progress__value { position: absolute; inset: 0; transform-origin: left center; }
-.echo-progress__track { background: rgba(143, 197, 223, .14); }
+.echo-progress__track { background: color-mix(in srgb, var(--color-echo-sky) 14%, transparent); }
 .echo-progress__value {
-  background: linear-gradient(90deg, var(--echo-color-sky), var(--echo-color-teal), var(--echo-color-gold));
-  box-shadow: 0 0 10px rgba(49, 127, 141, .22);
+  background: linear-gradient(90deg, var(--color-echo-sky), var(--color-echo-teal), var(--color-echo-gold-bright));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-echo-teal) 22%, transparent);
 }
 @media (prefers-reduced-motion: reduce) { .echo-progress__value { transition: none; } }
 </style>

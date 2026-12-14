@@ -5,7 +5,7 @@
         <div>
           <p class="section-eyebrow">anniversary archive</p>
           <h1
-            class="milet-page-title-font mt-4 text-5xl leading-[0.95] text-[#1d2b36] sm:text-6xl md:text-7xl"
+            class="milet-page-title-font mt-4 text-5xl leading-[0.95] text-echo-text-strong sm:text-6xl md:text-7xl"
           >
             {{ content.archiveTitle }}
           </h1>
@@ -54,7 +54,7 @@ defineProps<{
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: #317f8d;
+  color: var(--color-echo-teal);
 }
 
 .archive-list {
@@ -71,7 +71,7 @@ defineProps<{
   border-radius: 1.7rem;
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.82), rgba(236, 247, 250, 0.74)),
-    linear-gradient(90deg, rgba(49, 127, 141, 0.06), rgba(221, 190, 95, 0.08));
+    linear-gradient(90deg, color-mix(in srgb, var(--color-echo-teal) 6%, transparent), color-mix(in srgb, var(--color-echo-gold-bright) 8%, transparent));
   padding: 1.15rem 1.25rem;
   box-shadow: 0 24px 64px -50px rgba(31, 43, 53, 0.8);
   transition:
@@ -84,11 +84,11 @@ defineProps<{
   transform: translateY(-2px);
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(241, 250, 251, 0.88)),
-    linear-gradient(90deg, rgba(49, 127, 141, 0.1), rgba(221, 190, 95, 0.12));
+    linear-gradient(90deg, color-mix(in srgb, var(--color-echo-teal) 10%, transparent), color-mix(in srgb, var(--color-echo-gold-bright) 12%, transparent));
 }
 
 .archive-year-link:focus-visible {
-  outline: 3px solid rgba(39, 109, 123, 0.5);
+  outline: 3px solid color-mix(in srgb, var(--color-echo-teal-deep) 50%, transparent);
   outline-offset: 4px;
 }
 
@@ -99,11 +99,9 @@ defineProps<{
   align-items: center;
   justify-content: center;
   border-radius: 1.5rem;
-  background: rgba(39, 109, 123, 0.92);
+  background: color-mix(in srgb, var(--color-echo-teal-deep) 92%, transparent);
   color: white;
-  font-family:
-    Cormorant Garamond,
-    serif;
+  font-family: var(--font-display);
   font-size: 2rem;
   line-height: 1;
 }
@@ -120,7 +118,7 @@ defineProps<{
   margin-top: 0.35rem;
   font-size: 0.85rem;
   font-style: normal;
-  color: #60717b;
+  color: var(--color-echo-muted);
 }
 
 @media (max-width: 767px) {

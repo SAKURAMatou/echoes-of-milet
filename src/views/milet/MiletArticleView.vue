@@ -12,14 +12,14 @@
         ref="mobileTocButton"
         v-echo-press
         type="button"
-        class="pointer-events-auto mx-auto flex h-11 w-full max-w-md items-center justify-center gap-2 rounded-lg border border-[rgba(171,209,223,0.72)] bg-[linear-gradient(180deg,rgba(255,255,255,0.9),rgba(239,249,255,0.86)),radial-gradient(circle_at_92%_0,rgba(186,230,253,0.36),transparent_9rem)] text-[0.8rem] font-bold uppercase tracking-[0.12em] text-[#143d63] shadow-[0_16px_42px_-32px_rgba(20,61,99,0.72)] backdrop-blur-xl transition active:translate-y-px"
+        class="pointer-events-auto mx-auto flex h-11 w-full max-w-md items-center justify-center gap-2 rounded-lg border border-[rgba(171,209,223,0.72)] bg-[linear-gradient(180deg,rgba(255,255,255,0.9),rgba(239,249,255,0.86)),radial-gradient(circle_at_92%_0,rgba(186,230,253,0.36),transparent_9rem)] text-[0.8rem] font-bold uppercase tracking-[0.12em] text-echo-ink shadow-[0_16px_42px_-32px_color-mix(in_srgb,var(--color-echo-ink)_72%,transparent)] backdrop-blur-xl transition active:translate-y-px"
         aria-controls="article-mobile-toc-panel"
         :aria-expanded="mobileTocOpen"
         @click="mobileTocOpen = !mobileTocOpen"
       >
         <span>{{ routeLang === 'ja' ? 'Contents' : '目录' }}</span>
         <svg
-          class="h-4 w-4 text-[#317f8d] transition-transform duration-200"
+          class="h-4 w-4 text-echo-teal transition-transform duration-200"
           :class="{ 'rotate-180': mobileTocOpen }"
           viewBox="0 0 20 20"
           fill="none"
@@ -40,7 +40,7 @@
           v-if="mobileTocOpen"
           id="article-mobile-toc-panel"
           ref="mobileTocPanel"
-          class="pointer-events-auto mx-auto mt-2 w-full max-w-md rounded-lg border border-[rgba(171,209,223,0.72)] bg-[linear-gradient(180deg,rgba(255,255,255,0.94),rgba(241,250,255,0.9)),radial-gradient(circle_at_100%_0,rgba(186,230,253,0.28),transparent_10rem)] shadow-[0_24px_58px_-34px_rgba(20,61,99,0.72)] backdrop-blur-[18px]"
+          class="pointer-events-auto mx-auto mt-2 w-full max-w-md rounded-lg border border-[rgba(171,209,223,0.72)] bg-[linear-gradient(180deg,rgba(255,255,255,0.94),rgba(241,250,255,0.9)),radial-gradient(circle_at_100%_0,rgba(186,230,253,0.28),transparent_10rem)] shadow-[0_24px_58px_-34px_color-mix(in_srgb,var(--color-echo-ink)_72%,transparent)] backdrop-blur-[18px]"
           @click.capture="handleMobileTocClick"
           @keydown="handleMobileTocKeydown"
         >
@@ -63,7 +63,7 @@
       "
     >
       <article
-        class="min-h-[calc(100svh-5rem)] w-[min(100%,70.25rem)] min-w-0 overflow-hidden rounded-lg bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,253,255,0.9))] text-[#1e2a35] shadow-[0_28px_90px_-66px_rgba(15,23,42,0.65)]"
+        class="min-h-[calc(100svh-5rem)] w-[min(100%,70.25rem)] min-w-0 overflow-hidden rounded-lg bg-[linear-gradient(180deg,rgba(255,255,255,0.82),rgba(248,253,255,0.9))] text-echo-text-strong shadow-[0_28px_90px_-66px_rgba(15,23,42,0.65)]"
       >
         <div
           v-if="isPreview"
@@ -90,7 +90,7 @@
             <div class="mb-5 flex items-center justify-between gap-4">
               <RouterLink
                 :to="{ name: 'milet', params: { lang: routeLang } }"
-                class="inline-flex min-w-0 items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#317f8d] transition hover:text-[#143d63]"
+                class="inline-flex min-w-0 items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-echo-teal transition hover:text-echo-ink"
               >
                 ← Echoes of milet
               </RouterLink>
@@ -103,7 +103,7 @@
                 <span>Echoes journal</span>
                 <i v-for="index in 7" :key="index"></i>
               </div>
-              <h1 class="font-serif text-4xl leading-tight text-[#143d63] md:text-5xl">
+              <h1 class="font-serif text-4xl leading-tight text-echo-ink md:text-5xl">
                 {{ article?.title || fallbackTitle }}
               </h1>
               <p v-if="article?.summary" class="mt-4 max-w-3xl text-sm leading-7 text-slate-600">
@@ -114,11 +114,11 @@
               <span v-if="article?.publishedAt">{{ formatDate(article.publishedAt) }}</span>
               <span v-if="article?.createdBy" class="inline-flex items-center gap-1">
                 <span>{{ routeLang === 'ja' ? 'Author' : '创建人' }}</span>
-                <span class="font-semibold text-[#143d63]">{{ article.createdBy }}</span>
+                <span class="font-semibold text-echo-ink">{{ article.createdBy }}</span>
               </span>
               <span
                 v-if="article && article.lang !== routeLang"
-                class="rounded-full border border-sky-100 bg-sky-50 px-2.5 py-1 text-[#317f8d]"
+                class="rounded-full border border-sky-100 bg-sky-50 px-2.5 py-1 text-echo-teal"
               >
                 {{
                   routeLang === 'ja'
@@ -128,7 +128,7 @@
               </span>
               <RouterLink
                 :to="{ name: 'miletArticles', params: { lang: routeLang } }"
-                class="inline-flex min-h-11 items-center text-[#317f8d] underline underline-offset-4 hover:text-[#143d63]"
+                class="inline-flex min-h-11 items-center text-echo-teal underline underline-offset-4 hover:text-echo-ink"
                 >{{ routeLang === 'ja' ? 'すべての記事' : '全部文章' }}</RouterLink
               >
               <ArticleShareMenu
@@ -428,11 +428,11 @@ onBeforeUnmount(() => {
   bottom: -5.5rem;
   width: 13rem;
   height: 13rem;
-  border: 1px solid rgba(49, 127, 141, 0.11);
+  border: 1px solid color-mix(in srgb, var(--color-echo-teal) 11%, transparent);
   border-radius: 999px;
   box-shadow:
-    0 0 0 1.75rem rgba(49, 127, 141, 0.035),
-    0 0 0 3.5rem rgba(49, 127, 141, 0.025);
+    0 0 0 1.75rem color-mix(in srgb, var(--color-echo-teal) 3.5%, transparent),
+    0 0 0 3.5rem color-mix(in srgb, var(--color-echo-teal) 2.5%, transparent);
   content: '';
   pointer-events: none;
 }
@@ -453,7 +453,7 @@ onBeforeUnmount(() => {
   inset: 0;
   background:
     linear-gradient(180deg, rgba(240, 249, 255, 0.2), rgba(248, 253, 255, 0.48)),
-    linear-gradient(90deg, transparent 54%, rgba(20, 61, 99, 0.08));
+    linear-gradient(90deg, transparent 54%, color-mix(in srgb, var(--color-echo-ink) 8%, transparent));
   content: '';
 }
 
@@ -481,7 +481,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.18rem;
   margin-bottom: 0.85rem;
-  color: #317f8d;
+  color: var(--color-echo-teal);
   font-size: 0.62rem;
   font-weight: 750;
   letter-spacing: 0.19em;

@@ -3,7 +3,7 @@
     <section class="pt-3">
       <div class="min-w-0">
         <p
-          class="font-['Montserrat','sans-serif'] text-xs font-semibold uppercase tracking-[0.18em] text-[var(--live-detail-accent)]"
+          class="font-accent text-xs font-semibold uppercase tracking-[0.18em] text-[var(--live-detail-accent)]"
         >
           Live Archive
         </p>

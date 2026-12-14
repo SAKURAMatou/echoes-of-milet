@@ -1,4 +1,5 @@
 import './assets/main.css'
+import './assets/theme/fonts'
 
 import { createApp as createClientApp, createSSRApp, reactive, type DirectiveBinding } from 'vue'
 import VueLazyLoad from 'vue3-lazyload'

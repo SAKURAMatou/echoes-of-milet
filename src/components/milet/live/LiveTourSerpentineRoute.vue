@@ -3,7 +3,7 @@
     <section class="pt-2">
       <div class="min-w-0">
         <p
-          class="font-['Montserrat','sans-serif'] text-xs font-semibold uppercase tracking-[0.18em] text-[var(--live-detail-accent)]"
+          class="font-accent text-xs font-semibold uppercase tracking-[0.18em] text-[var(--live-detail-accent)]"
         >
           {{ formatLiveType(event.type) }}
         </p>
@@ -141,7 +141,7 @@
             @click="selectPerformance(stop.performance.id)"
           >
             <span
-              class="grid size-12 place-items-center rounded-full border border-[var(--live-detail-accent-border)] font-['Montserrat','sans-serif'] text-sm font-semibold text-[var(--live-detail-accent-strong)] transition"
+              class="grid size-12 place-items-center rounded-full border border-[var(--live-detail-accent-border)] font-accent text-sm font-semibold text-[var(--live-detail-accent-strong)] transition"
             >
               {{ stop.number }}
             </span>
@@ -212,7 +212,7 @@
                 @click="selectPerformance(stop.performance.id)"
               >
                 <span
-                  class="grid size-11 place-items-center rounded-full border font-['Montserrat','sans-serif'] text-sm font-semibold transition"
+                  class="grid size-11 place-items-center rounded-full border font-accent text-sm font-semibold transition"
                   :class="
                     selectedPerformanceId === String(stop.performance.id)
                       ? 'border-[var(--live-detail-accent-strong)] bg-[var(--live-detail-accent-strong)] text-[#031322] shadow-[0_0_34px_var(--live-detail-glow)]'
@@ -283,7 +283,7 @@
         class="overflow-hidden rounded-lg border border-[var(--live-detail-accent-border)] bg-[var(--live-detail-panel-bg)] p-5"
       >
         <p
-          class="inline-flex items-center gap-2 font-['Montserrat','sans-serif'] text-xs font-semibold uppercase tracking-[0.14em] text-[var(--live-detail-accent)]"
+          class="inline-flex items-center gap-2 font-accent text-xs font-semibold uppercase tracking-[0.14em] text-[var(--live-detail-accent)]"
         >
           <svg
             class="size-4 shrink-0"

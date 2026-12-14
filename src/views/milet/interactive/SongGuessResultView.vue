@@ -1,33 +1,33 @@
 <template>
   <article
-    class="min-h-screen bg-[linear-gradient(180deg,rgba(255,255,255,0.5),rgba(246,250,249,0.86)),radial-gradient(circle_at_90%_10%,rgba(155,216,210,0.28),transparent_34%)] px-6 py-9 text-[#26313a] max-md:px-[18px] max-md:py-[30px]"
+    class="min-h-screen bg-[linear-gradient(180deg,rgba(255,255,255,0.5),rgba(246,250,249,0.86)),radial-gradient(circle_at_90%_10%,rgba(155,216,210,0.28),transparent_34%)] px-6 py-9 text-echo-text max-md:px-[18px] max-md:py-[30px]"
   >
-    <div v-if="loading" class="grid min-h-[360px] place-items-center font-bold text-[#60707a]">
+    <div v-if="loading" class="grid min-h-[360px] place-items-center font-bold text-echo-muted">
       {{ text.loadingResult }}
     </div>
-    <div v-else-if="error" class="grid min-h-[360px] place-items-center font-bold text-[#8c4855]">
+    <div v-else-if="error" class="grid min-h-[360px] place-items-center font-bold text-echo-rose">
       {{ error }}
     </div>
 
     <section v-else-if="result" class="grid gap-6">
       <header
-        class="flex items-end justify-between gap-6 border-b border-[#317f8d]/15 pb-6 max-md:grid"
+        class="flex items-end justify-between gap-6 border-b border-echo-teal/15 pb-6 max-md:grid"
       >
         <div>
-          <div class="text-[0.78rem] font-extrabold uppercase tracking-[0.16em] text-[#317f8d]">
+          <div class="text-[0.78rem] font-extrabold uppercase tracking-[0.16em] text-echo-teal">
             {{ text.resultEyebrow }}
           </div>
           <h1
-            class="mt-2.5 font-serif text-[clamp(4rem,12vw,7.4rem)] leading-[0.86] text-[#1e2a35]"
+            class="mt-2.5 font-serif text-[clamp(4rem,12vw,7.4rem)] leading-[0.86] text-echo-text-strong"
           >
             {{ result.score }} / {{ result.total }}
           </h1>
-          <p class="mt-[18px] text-base font-extrabold text-[#60707a]">{{ resultLabel }}</p>
+          <p class="mt-[18px] text-base font-extrabold text-echo-muted">{{ resultLabel }}</p>
         </div>
         <div
-          class="grid min-w-[132px] gap-2 rounded-[18px] border border-[#317f8d]/20 bg-white/75 p-[18px] text-right max-md:text-left"
+          class="grid min-w-[132px] gap-2 rounded-[18px] border border-echo-teal/20 bg-white/75 p-[18px] text-right max-md:text-left"
         >
-          <span class="text-[0.78rem] font-black uppercase text-[#317f8d]">{{
+          <span class="text-[0.78rem] font-black uppercase text-echo-teal">{{
             result.difficulty
           }}</span>
           <strong class="text-[2rem]"
@@ -39,19 +39,19 @@
       <footer class="flex flex-wrap gap-2.5 max-md:grid">
         <button
           type="button"
-          class="inline-flex min-h-11 items-center justify-center rounded-full border border-[#23313d]/20 bg-[#26313a] px-5 font-extrabold text-white hover:bg-[#317f8d]"
+          class="inline-flex min-h-11 items-center justify-center rounded-full border border-echo-text/20 bg-echo-text px-5 font-extrabold text-white hover:bg-echo-teal"
           @click="shareResult"
         >
           {{ copied ? text.copied : text.share }}
         </button>
         <RouterLink
-          class="inline-flex min-h-11 items-center justify-center rounded-full border border-[#23313d]/20 bg-white/75 px-5 font-extrabold text-[#26313a] no-underline hover:bg-[#317f8d] hover:text-white"
+          class="inline-flex min-h-11 items-center justify-center rounded-full border border-echo-text/20 bg-white/75 px-5 font-extrabold text-echo-text no-underline hover:bg-echo-teal hover:text-white"
           :to="{ name: 'miletSongGuess', params: { lang: route.params.lang } }"
         >
           {{ text.retry }}
         </RouterLink>
         <RouterLink
-          class="inline-flex min-h-11 items-center justify-center rounded-full border border-[#23313d]/20 bg-white/75 px-5 font-extrabold text-[#26313a] no-underline hover:bg-[#317f8d] hover:text-white"
+          class="inline-flex min-h-11 items-center justify-center rounded-full border border-echo-text/20 bg-white/75 px-5 font-extrabold text-echo-text no-underline hover:bg-echo-teal hover:text-white"
           :to="{ name: 'milet', params: { lang: route.params.lang } }"
         >
           {{ text.home }}
@@ -65,14 +65,14 @@
           class="grid grid-cols-[46px_minmax(0,1fr)_58px] items-center gap-3.5 rounded-2xl border p-3.5 max-md:grid-cols-[38px_minmax(0,1fr)]"
           :class="
             item.isCorrect
-              ? 'border-[#317f8d]/15 bg-white/70'
-              : 'border-[#8c4855]/25 bg-[rgba(252,232,236,0.62)]'
+              ? 'border-echo-teal/15 bg-white/70'
+              : 'border-echo-rose/25 bg-[rgba(252,232,236,0.62)]'
           "
         >
-          <span class="font-black text-[#317f8d]">{{ String(item.no).padStart(2, '0') }}</span>
+          <span class="font-black text-echo-teal">{{ String(item.no).padStart(2, '0') }}</span>
           <div>
-            <strong class="block leading-snug text-[#26313a]">{{ item.correctTitle }}</strong>
-            <p class="m-0 mt-1 text-[0.86rem] text-[#60707a]">
+            <strong class="block leading-snug text-echo-text">{{ item.correctTitle }}</strong>
+            <p class="m-0 mt-1 text-[0.86rem] text-echo-muted">
               {{
                 item.isCorrect
                   ? text.correct
@@ -82,7 +82,7 @@
           </div>
           <span
             class="text-right text-[0.76rem] font-black max-md:col-start-2 max-md:text-left"
-            :class="item.isCorrect ? 'text-[#317f8d]' : 'text-[#8c4855]'"
+            :class="item.isCorrect ? 'text-echo-teal' : 'text-echo-rose'"
           >
             {{ item.isCorrect ? 'OK' : 'MISS' }}
           </span>

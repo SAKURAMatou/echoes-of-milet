@@ -12,7 +12,7 @@
       <div class="mobile-scroll-region anniversary-copy order-2 md:order-1">
         <p class="section-eyebrow">{{ chapter.eyebrow }}</p>
         <h1
-          class="milet-page-title-font anniversary-heading mt-4 text-5xl leading-[0.95] text-[#1d2b36] sm:text-6xl md:text-7xl"
+          class="milet-page-title-font anniversary-heading mt-4 text-5xl leading-[0.95] text-echo-text-strong sm:text-6xl md:text-7xl"
           data-anniversary-heading
           tabindex="-1"
         >
@@ -90,7 +90,7 @@ function ringStyle(index: number) {
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: #317f8d;
+  color: var(--color-echo-teal);
 }
 
 .primary-action {
@@ -101,7 +101,7 @@ function ringStyle(index: number) {
   padding: 0 1.9rem 0 1.55rem;
   font-size: 0.875rem;
   font-weight: 700;
-  color: #276d7b;
+  color: var(--color-echo-teal-deep);
   box-shadow: 0 18px 48px -36px rgba(31, 43, 53, 0.9);
   transition: transform var(--anniversary-micro-duration, 180ms) ease, color var(--anniversary-micro-duration, 180ms) ease;
 }
@@ -112,7 +112,7 @@ function ringStyle(index: number) {
 }
 
 .primary-action:focus-visible {
-  outline: 3px solid rgba(39, 109, 123, 0.55);
+  outline: 3px solid color-mix(in srgb, var(--color-echo-teal-deep) 55%, transparent);
   outline-offset: 4px;
 }
 
@@ -127,15 +127,15 @@ function ringStyle(index: number) {
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.86);
   background:
-    radial-gradient(circle at 48% 42%, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.6) 54%, rgba(221, 190, 95, 0.18)),
+    radial-gradient(circle at 48% 42%, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.6) 54%, color-mix(in srgb, var(--color-echo-gold-bright) 18%, transparent)),
     linear-gradient(145deg, rgba(255, 255, 255, 0.76), rgba(203, 232, 238, 0.42));
-  color: #276d7b;
+  color: var(--color-echo-teal-deep);
   box-shadow: 0 34px 80px -50px rgba(31, 43, 53, 0.9);
 }
 
 .echo-ring {
   position: absolute;
-  border: 1px solid rgba(49, 127, 141, 0.18);
+  border: 1px solid color-mix(in srgb, var(--color-echo-teal) 18%, transparent);
   border-radius: 50%;
   opacity: 0.72;
   transform: rotate(var(--ring-rotation));

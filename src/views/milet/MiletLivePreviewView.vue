@@ -3,7 +3,7 @@
     <div
       class="relative z-20 mx-auto max-w-7xl px-4 pt-4 sm:px-7"
     >
-      <div class="rounded-lg border border-[#d9b77c]/32 bg-[#d9b77c]/10 px-4 py-3 text-sm text-[#f3eadf]">
+      <div class="rounded-lg border border-echo-gold/32 bg-echo-gold/10 px-4 py-3 text-sm text-echo-paper">
         {{ routeLang === 'ja' ? 'Live Archive preview' : 'Live Archive 预览' }}
       </div>
     </div>

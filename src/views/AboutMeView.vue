@@ -51,7 +51,7 @@
             <div class="flex items-start justify-between gap-4">
               <div>
                 <p class="text-xs tracking-[0.24em] text-slate-500">{{ copy.feedback.eyebrow }}</p>
-                <h2 class="mt-3 font-['Cormorant_Garamond',serif] text-4xl text-slate-800">
+                <h2 class="mt-3 font-display text-4xl text-slate-800">
                   {{ copy.feedback.title }}
                 </h2>
               </div>
@@ -230,7 +230,7 @@
             @keydown="handleConfirmKeydown"
           >
             <p class="text-xs tracking-[0.24em] text-slate-500">{{ copy.confirm.eyebrow }}</p>
-            <h3 class="mt-3 font-['Cormorant_Garamond',serif] text-4xl text-slate-800">
+            <h3 class="mt-3 font-display text-4xl text-slate-800">
               {{ copy.confirm.title }}
             </h3>
             <p class="mt-3 text-sm leading-6 text-slate-500">{{ copy.confirm.desc }}</p>

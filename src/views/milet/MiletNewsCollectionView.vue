@@ -13,12 +13,12 @@
       <div class="relative min-h-[15rem]">
         <div class="relative z-10 max-w-3xl">
           <p
-            class="font-['Montserrat','sans-serif'] text-[12px] font-semibold uppercase tracking-[.18em] text-[#317f8d]"
+            class="font-accent text-[12px] font-semibold uppercase tracking-[.18em] text-echo-teal"
           >
             CURRENT: News
           </p>
           <h1
-            class="milet-page-title-font mt-5 text-5xl leading-none text-[#143d63] sm:text-6xl md:text-7xl"
+            class="milet-page-title-font mt-5 text-5xl leading-none text-echo-ink sm:text-6xl md:text-7xl"
           >
             News Collection
           </h1>
@@ -38,17 +38,17 @@
         >
           <div class="absolute right-0 top-3 flex w-64 items-center gap-4">
             <span
-              class="h-px flex-1 bg-[linear-gradient(90deg,rgba(184,148,68,0.16),rgba(184,148,68,0.76))]"
+              class="h-px flex-1 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_16%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_76%,transparent))]"
             ></span>
             <span
-              class="h-2.5 w-2.5 rotate-45 border border-[#b89444]/60 bg-white/82 shadow-[0_0_0_5px_rgba(255,255,255,0.38)]"
+              class="h-2.5 w-2.5 rotate-45 border border-echo-gold-deep/60 bg-white/82 shadow-[0_0_0_5px_rgba(255,255,255,0.38)]"
             ></span>
           </div>
           <div class="absolute bottom-2 right-4 h-24 w-72 overflow-hidden opacity-65">
             <span
               v-for="line in 10"
               :key="line"
-              class="news-hero-signal absolute bottom-0 h-[18px] w-px origin-bottom bg-[#317f8d]/30"
+              class="news-hero-signal absolute bottom-0 h-[18px] w-px origin-bottom bg-echo-teal/30"
               :style="{
                 left: `${line * 9}%`,
                 transform: `scaleY(${0.35 + (line % 4) * 0.22})`,
@@ -73,8 +73,8 @@
         class="min-h-11 rounded-full border px-4 text-sm font-semibold"
         :class="
           viewMode === mode
-            ? 'border-[#317f8d] bg-[#317f8d] text-white'
-            : 'border-sky-200 bg-white text-[#317f8d]'
+            ? 'border-echo-teal bg-echo-teal text-white'
+            : 'border-sky-200 bg-white text-echo-teal'
         "
         :aria-pressed="viewMode === mode"
         @click="setViewMode(mode)"
@@ -237,7 +237,7 @@
         <div v-if="viewMode === 'topic'" class="mb-4 flex items-center gap-4">
           <button
             type="button"
-            class="shrink-0 font-['Montserrat','sans-serif'] text-[15px] font-semibold uppercase text-[#546e7a] transition hover:text-sky-700"
+            class="shrink-0 font-accent text-[15px] font-semibold uppercase text-[#546e7a] transition hover:text-sky-700"
             :title="pageText.filterByTopic"
             @click="selectTag(group.topic)"
           >
@@ -275,7 +275,7 @@
                 class="grid h-full min-h-[164px] place-items-center bg-gradient-to-br from-sky-50 to-pink-50 px-3 text-center"
               >
                 <span
-                  class="font-['Montserrat','sans-serif'] text-[11px] font-semibold uppercase tracking-[.18em] text-slate-400"
+                  class="font-accent text-[11px] font-semibold uppercase tracking-[.18em] text-slate-400"
                 >
                   news
                 </span>
@@ -305,7 +305,7 @@
               >
                 {{ item.title }}
               </a>
-              <p class="mt-2 truncate text-xs text-[#317f8d]" :title="sourceHost(item.url)">
+              <p class="mt-2 truncate text-xs text-echo-teal" :title="sourceHost(item.url)">
                 {{ sourceHost(item.url) }}
               </p>
               <p class="mt-2 line-clamp-3 text-[13px] leading-6 text-slate-500">
@@ -829,8 +829,8 @@ onBeforeUnmount(() => {
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(184, 148, 68, 0.48),
-    rgba(184, 148, 68, 0.12),
+    color-mix(in srgb, var(--color-echo-gold-deep) 48%, transparent),
+    color-mix(in srgb, var(--color-echo-gold-deep) 12%, transparent),
     transparent
   );
 }
@@ -884,7 +884,7 @@ onBeforeUnmount(() => {
   place-items: center;
   border: 0;
   background: transparent;
-  color: rgba(49, 127, 141, 0.78);
+  color: color-mix(in srgb, var(--color-echo-teal) 78%, transparent);
   cursor: pointer;
   padding: 0;
 }
@@ -901,7 +901,7 @@ onBeforeUnmount(() => {
   z-index: 1;
   width: 1.28rem;
   height: 1.28rem;
-  filter: drop-shadow(0 2px 7px rgba(49, 127, 141, 0.26));
+  filter: drop-shadow(0 2px 7px color-mix(in srgb, var(--color-echo-teal) 26%, transparent));
   transition:
     color 160ms ease,
     transform 160ms ease;

@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
   place-items: center;
   border: 0;
   background: transparent;
-  color: rgba(49, 127, 141, 0.78);
+  color: color-mix(in srgb, var(--color-echo-teal) 78%, transparent);
   cursor: pointer;
   padding: 0;
 }
@@ -173,7 +173,7 @@ onBeforeUnmount(() => {
   z-index: 1;
   height: 1.18rem;
   width: 1.18rem;
-  filter: drop-shadow(0 2px 7px rgba(49, 127, 141, 0.24));
+  filter: drop-shadow(0 2px 7px color-mix(in srgb, var(--color-echo-teal) 24%, transparent));
   transition:
     color 160ms ease,
     transform 160ms ease;

@@ -53,13 +53,13 @@
     <div class="relative z-10 mx-auto flex w-full max-w-[620px] flex-col items-center text-center">
       <div class="relative">
         <span
-          class="pointer-events-none absolute left-1/2 top-0 -z-10 w-max -translate-x-1/2 -translate-y-[88%] font-serif text-[clamp(2.5rem,7vw,4.7rem)] leading-none text-[#317f8d]/12"
+          class="pointer-events-none absolute left-1/2 top-0 -z-10 w-max -translate-x-1/2 -translate-y-[88%] font-serif text-[clamp(2.5rem,7vw,4.7rem)] leading-none text-echo-teal/12"
           aria-hidden="true"
         >
           {{ currentYear }} archive
         </span>
         <h1
-          class="hero-title-glow milet-page-title-font text-[clamp(2.85rem,7.6vw,4.7rem)] leading-none text-[#1e2a35]"
+          class="hero-title-glow milet-page-title-font text-[clamp(2.85rem,7.6vw,4.7rem)] leading-none text-echo-text-strong"
         >
           echoes of milet
         </h1>
@@ -68,14 +68,14 @@
       <p class="mt-2 text-sm leading-7 text-[#6a7a85]">{{ sublead }}</p>
       <button
         type="button"
-        class="mt-8 inline-flex min-h-11 items-center rounded-full border border-[#7b8a95]/55 bg-white/40 px-6 text-sm font-semibold text-[#23313d] shadow-[0_18px_44px_-34px_rgba(35,49,61,0.9)] transition hover:-translate-y-0.5 hover:border-[#23313d] hover:bg-[#23313d] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#317f8d]"
+        class="mt-8 inline-flex min-h-11 items-center rounded-full border border-[#7b8a95]/55 bg-white/40 px-6 text-sm font-semibold text-echo-text shadow-[0_18px_44px_-34px_color-mix(in_srgb,var(--color-echo-text)_90%,transparent)] transition hover:-translate-y-0.5 hover:border-echo-text hover:bg-echo-text hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-echo-teal"
         @click="$emit('scrollToHighlight')"
       >
         {{ buttonLabel }}
       </button>
       <button
         type="button"
-        class="hero-scroll-indicator mt-9 rounded-full px-4 py-2 text-2xl leading-none text-[#317f8d]"
+        class="hero-scroll-indicator mt-9 rounded-full px-4 py-2 text-2xl leading-none text-echo-teal"
         :aria-label="scrollLabel"
         @click="$emit('scrollToHighlight')"
       >
@@ -187,8 +187,8 @@ onBeforeUnmount(() => {
     ),
     repeating-linear-gradient(
       90deg,
-      rgba(30, 42, 53, 0.05) 0,
-      rgba(30, 42, 53, 0.05) 1px,
+      color-mix(in srgb, var(--color-echo-text-strong) 5%, transparent) 0,
+      color-mix(in srgb, var(--color-echo-text-strong) 5%, transparent) 1px,
       transparent 1px,
       transparent 64px
     );
@@ -203,13 +203,13 @@ onBeforeUnmount(() => {
     linear-gradient(
       180deg,
       rgba(255, 255, 255, 0) 0%,
-      rgba(49, 127, 141, 0.08) 62%,
+      color-mix(in srgb, var(--color-echo-teal) 8%, transparent) 62%,
       rgba(255, 255, 255, 0.18) 100%
     ),
     repeating-linear-gradient(
       90deg,
-      rgba(49, 127, 141, 0.08) 0,
-      rgba(49, 127, 141, 0.08) 1px,
+      color-mix(in srgb, var(--color-echo-teal) 8%, transparent) 0,
+      color-mix(in srgb, var(--color-echo-teal) 8%, transparent) 1px,
       transparent 1px,
       transparent 14px
     );
@@ -231,26 +231,26 @@ onBeforeUnmount(() => {
 }
 
 .hero-sine-primary {
-  stroke: rgba(49, 127, 141, 0.24);
+  stroke: color-mix(in srgb, var(--color-echo-teal) 24%, transparent);
   stroke-width: 4;
-  filter: drop-shadow(0 12px 22px rgba(49, 127, 141, 0.12));
+  filter: drop-shadow(0 12px 22px color-mix(in srgb, var(--color-echo-teal) 12%, transparent));
   animation: sine-primary-flow var(--echo-duration-hero) var(--echo-ease-out) 1 both;
 }
 
 .hero-sine-secondary {
-  stroke: rgba(140, 72, 85, 0.14);
+  stroke: color-mix(in srgb, var(--color-echo-rose) 14%, transparent);
   stroke-width: 2;
   animation: sine-secondary-flow var(--echo-duration-hero) var(--echo-ease-out) 1 both;
 }
 
 .hero-sine-tertiary {
-  stroke: rgba(49, 127, 141, 0.11);
+  stroke: color-mix(in srgb, var(--color-echo-teal) 11%, transparent);
   stroke-width: 1.5;
   animation: sine-tertiary-flow var(--echo-duration-hero) var(--echo-ease-out) 1 both;
 }
 
 .hero-waveform-line {
-  background: linear-gradient(90deg, transparent, rgba(49, 127, 141, 0.38), transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-echo-teal) 38%, transparent), transparent);
   opacity: 0.58;
 }
 
@@ -262,7 +262,7 @@ onBeforeUnmount(() => {
 
 .hero-scroll-indicator {
   background: radial-gradient(circle, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0) 72%);
-  box-shadow: 0 14px 36px -26px rgba(49, 127, 141, 0.9);
+  box-shadow: 0 14px 36px -26px color-mix(in srgb, var(--color-echo-teal) 90%, transparent);
   animation: hero-scroll-pulse 680ms ease-out 2;
 }
 

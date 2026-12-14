@@ -54,7 +54,7 @@ const nextLabel = computed(() => (props.lang === 'ja' ? '次の章' : '下一章
   gap: 0.35rem;
   border: 1px solid rgba(255, 255, 255, 0.78);
   background: rgba(255, 255, 255, 0.38);
-  color: rgba(39, 109, 123, 0.9);
+  color: color-mix(in srgb, var(--color-echo-teal-deep) 90%, transparent);
   text-transform: uppercase;
   backdrop-filter: blur(12px);
   box-shadow: 0 24px 70px -54px rgba(31, 43, 53, 0.95);
@@ -103,7 +103,7 @@ const nextLabel = computed(() => (props.lang === 'ja' ? '次の章' : '下一章
 }
 
 .chapter-control:focus-visible {
-  outline: 3px solid rgba(39, 109, 123, 0.55);
+  outline: 3px solid color-mix(in srgb, var(--color-echo-teal-deep) 55%, transparent);
   outline-offset: 4px;
 }
 

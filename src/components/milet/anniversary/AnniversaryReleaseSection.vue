@@ -14,7 +14,7 @@
       <div class="anniversary-copy">
         <p class="section-eyebrow">{{ chapter.eyebrow }}</p>
         <h2 class="section-title anniversary-heading" data-anniversary-heading tabindex="-1">{{ chapter.title }}</h2>
-        <p class="anniversary-body mt-5 max-w-md text-sm leading-7 text-[#60717b] sm:text-base">
+        <p class="anniversary-body mt-5 max-w-md text-sm leading-7 text-echo-muted sm:text-base">
           {{
             lang === 'ja'
               ? '作品ごとの光を、ひとつずつ spotlight に。'
@@ -53,13 +53,13 @@
         </button>
         <Transition v-if="activeRelease" name="release-copy" mode="out-in">
           <div :key="activeRelease.id" class="release-copy">
-            <p class="text-xs font-semibold uppercase tracking-[0.22em] text-[#317f8d]">
+            <p class="text-xs font-semibold uppercase tracking-[0.22em] text-echo-teal">
               {{ activeRelease.type }} / {{ activeRelease.date }}
             </p>
             <h3 class="release-title mt-2 font-serif text-4xl leading-tight text-[#1f2b35]">
               {{ activeRelease.title }}
             </h3>
-            <p class="release-note mt-3 text-sm leading-7 text-[#60717b]">{{ activeRelease.note }}</p>
+            <p class="release-note mt-3 text-sm leading-7 text-echo-muted">{{ activeRelease.note }}</p>
           </div>
         </Transition>
         <p v-else class="release-empty" role="status">
@@ -150,8 +150,8 @@ defineExpose({ measureStageOverflow })
 </script>
 
 <style scoped>
-.section-eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: #317f8d; }
-.section-title { margin-top: 1rem; font-family: Cormorant Garamond, serif; font-size: 3rem; line-height: 1; color: #1d2b36; }
+.section-eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--color-echo-teal); }
+.section-title { margin-top: 1rem; font-family: var(--font-display); font-size: 3rem; line-height: 1; color: var(--color-echo-text-strong); }
 .release-stage { position: relative; min-height: min(680px, calc(100dvh - 8.5rem)); }
 .release-glow { position: absolute; inset: 2rem 12% 6.5rem; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.96), var(--release-glow) 54%, transparent 72%); transition: background 260ms ease; }
 .release-light-cycle { position: absolute; inset: 1rem 7% 7.5rem; z-index: 2; border-radius: 50%; background: radial-gradient(circle at 24% 44%,rgba(255,255,255,.72),transparent 18%),linear-gradient(112deg,transparent 28%,color-mix(in srgb,var(--release-accent),transparent 66%) 48%,transparent 65%); opacity: 0; pointer-events: none; transform: translate3d(-7%,2%,0); animation: release-light-arrival 1500ms var(--anniversary-ease-out,ease-out) 1 both; }
@@ -165,7 +165,7 @@ defineExpose({ measureStageOverflow })
 .release-cover::after { content: ''; position: absolute; inset: -25%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.42), transparent 28%); opacity: 0; transform: translate3d(-8%, 8%, 0); transition: opacity 180ms ease, transform 260ms ease; }
 .release-cover:hover::after, .release-cover:focus-visible::after { opacity: 1; transform: translate3d(4%, -3%, 0); }
 .release-copy { position: absolute; right: 4%; top: 21rem; left: 4%; z-index: 4; border-top: 1px solid color-mix(in srgb, var(--release-accent), transparent 82%); padding-top: 1.1rem; }
-.release-empty { position: absolute; inset: 0; display: grid; place-items: center; color: #60717b; text-align: center; }
+.release-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-echo-muted); text-align: center; }
 .release-title, .release-note { overflow-wrap: anywhere; }
 .release-stage-fit-shell { position: fixed; top: 0; left: 50%; z-index: -1; display: grid; box-sizing: border-box; width: 100vw; max-width: 72rem; grid-template-columns: .9fr 1.1fr; gap: 3rem; padding-inline: 2rem; visibility: hidden; pointer-events: none; transform: translateX(-50%); }
 .release-stage-fit-probe { position: relative; min-width: 0; height: min(680px, calc(100dvh - 8.5rem)); }
