@@ -1,6 +1,6 @@
 # Echoes of milet 网站功能文档
 
-最后更新：2026-12-14
+最后更新：2026-12-15
 
 ## 1. 项目概要
 
@@ -97,7 +97,7 @@ flowchart TD
 
 宽页面模块可设置 `widePage`（目前是 Live Archive、Release、圣地巡礼地图），主面板更宽，背景人物只在超宽屏上显示。
 
-菜单、背景舞台、海报边栏和公告栏的实现细节见《public-ui-rebuild-two.md》；字体与颜色 token 见《design-tokens-and-skins.md》。
+菜单、背景舞台、海报边栏、公告栏和 /milet 首屏的实现细节见《public-ui-rebuild-two.md》；字体与颜色 token 见《design-tokens-and-skins.md》。
 
 ### 4.4 首页 `/:lang`
 
@@ -114,7 +114,7 @@ flowchart TD
 
 MILET 页面是公开端核心介绍页，当前使用 SSR。页面内容包括：
 
-- Hero 区和 milet 简要介绍。
+- 首屏“专辑封面”：把网站当成一张 CD，在网站主题曲 TRACK 00 与 highlight 选曲之间轮播，唱片旋转，封面环形律动由离线分析的片段数据驱动（实现细节见《public-ui-rebuild-two.md》第 8 节）。
 - Why milet 文案区。
 - 官方 SNS / 官方站点链接。
 - 精选时间线预览。
@@ -775,6 +775,7 @@ API 白名单来自 `api-proxy.config.json`，生产环境 upstream 为 `https:/
 - 侧栏菜单改为“曲目单”风格，新增 6 个曲目色 token。
 - 背景改为“舞台”布局（裁切人物照片 + 渐变墙面），宽屏内容区随屏宽加宽，新增海报边栏。
 - 公告栏（milet 动态）：复用时间线与新闻接口，桌面悬浮卡片 / 页眉按钮，手机底部弹出面板。
+- /milet 首屏改为“专辑封面”：网站主题曲与选曲轮播、唱片旋转、封面环形律动（暂用占位数据），支持暂停与减弱动效。
 
 ## 11. 后续待完善
 
@@ -788,6 +789,7 @@ API 白名单来自 `api-proxy.config.json`，生产环境 upstream 为 `https:/
 - 公告栏服务端聚合接口（一次返回最近日程与最新新闻），替代公开端翻页查找。
 - 公开端皮肤切换，以及剩余写死色值的第二轮 token 迁移；Jean 快捷菜单改用曲目色。
 - `article-magazine.css` 的字体 token 化同步到管理端文章预览。
+- /milet 首屏片段可视化的离线分析脚本（音频片段 → 帧数据 JSON），以及 TRACK 00 所用音乐片段的选定。
 
 ## 12. 重要功能点技术概要
 
