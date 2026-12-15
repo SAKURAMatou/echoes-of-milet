@@ -4,8 +4,8 @@ import type { MiletLang } from '@/components/milet/home/types'
  * /milet 首屏「专辑封面」的固定文案与动效参数。
  *
  * 首屏在 TRACK 00（网站主题曲，前端内置）与 highlight 里的 music / release 条目之间循环；
- * 封面上的环形律动由每首曲目的「片段可视化数据」驱动，真实数据由离线脚本生成后放到 public 下，
- * 在 heroClipSources 里登记路径即可；没有登记的曲目使用确定性的占位数据。
+ * 封面上的环形律动由每首曲目的「片段可视化数据」驱动。数据由管理端「特殊操作 → 首屏律动数据」生成，
+ * 放进 src/assets/visual/hero/ 后自动生效；没有数据文件的曲目使用确定性的占位数据。
  */
 
 /** 唱片印刷层转一圈的时间 */
@@ -26,20 +26,33 @@ export const HERO_MOBILE_QUERY = '(max-width: 767px)'
 /** 唱片目录号，同时用作侧标与压制 CD 内圈刻字 */
 export const HERO_CATALOG_NO = 'EOM-0001'
 
-/** TRACK 00 片段数据在 heroClipSources 里的键 */
+/** TRACK 00 片段数据的 id（文件名） */
 export const HERO_SITE_CLIP_KEY = 'site-theme'
 
 /**
- * 片段可视化数据的登记表：键为 HERO_SITE_CLIP_KEY 或 highlight 的 id，值为 public 下的路径，
- * 例如 `'us-inside-you': '/visual/hero/us-inside-you.json'`。
+ * 片段可视化数据：`src/assets/visual/hero/<id>.json`，文件名即 id
+ * （TRACK 00 为 HERO_SITE_CLIP_KEY，选曲为 highlight 的 id）。
+ * 构建时自动收集，输出为带内容 hash 的静态文件，替换文件后浏览器不会读到旧缓存。
  *
- * 文件格式（离线脚本输出）：
+ * 文件格式（管理端生成）：
  * `{ "id": string, "clip": string, "fps": 20, "bands": 48,
  *    "frames": base64(Uint8Array(帧数 × bands), 0–255),
- *    "average": number[bands] (0–255) }`
- * 文件缺失、格式不符或请求失败时退回占位数据，不影响首屏。
+ *    "average": number[bands] (0–255), "source"?, "params"?, "version"? }`
+ * 格式不符或请求失败时退回占位数据，不影响首屏。
  */
-export const heroClipSources: Record<string, string> = {}
+const heroClipFiles = import.meta.glob<string>('../assets/visual/hero/*.json', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+
+/** id → 数据文件地址 */
+export const heroClipSources: Record<string, string> = Object.fromEntries(
+  Object.entries(heroClipFiles).map(([path, url]) => [
+    path.slice(path.lastIndexOf('/') + 1).replace(/\.json$/, ''),
+    url,
+  ]),
+)
 
 export interface HeroPlaceholderClipOptions {
   bpm: number
