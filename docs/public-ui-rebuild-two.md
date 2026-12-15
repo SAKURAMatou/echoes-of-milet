@@ -18,6 +18,7 @@
 | `31bc613` | 侧栏菜单改为“曲目单”风格，并重新设计菜单配色 |
 | `863db0a` | 背景改为“舞台”布局，新增海报边栏与公告栏 |
 | `f45e4b0` | /milet 首屏改为“专辑封面”：网站主题曲与选曲轮播、唱片旋转与环形律动 |
+| `49e52be` | /milet 首屏律动数据改为自动收集，数据由管理端生成 |
 
 ## 2. 问题修复（9f3868c）
 
@@ -261,7 +262,7 @@ TIMELINE
 | `src/views/LayoutApp.vue` | 挂载 `SiteBulletin`，把位置（`@rect`）传给 `SiteStage` |
 | `src/components/TWHeader.vue` | 手机端有公告按钮时，标题区左侧留出按钮宽度，保证标题仍然居中 |
 
-## 8. /milet 首屏：专辑封面（f45e4b0）
+## 8. /milet 首屏：专辑封面（f45e4b0、49e52be）
 
 ### 8.1 设计思路
 
@@ -314,7 +315,25 @@ canvas 帧率上限：桌面 30fps，手机 20fps。动效等浏览器空闲时�
 
 ### 8.4 片段可视化数据
 
-环形律动读的是离线分析好的数据，页面不播放音频。离线分析脚本是下一步的工作，格式已经固定：
+环形律动读的是事先分析好的数据，页面不播放音频。
+
+**生成**：管理端（data-admin）「特殊操作 → 首屏律动数据」。在浏览器里选择本地音频，在波形上选取片段（可以按 BPM 和小节数定长度、循环试听），生成后预览环形律动，再下载 `<id>.json`。音频只在浏览器里解码和计算，不会上传。分析方法：
+
+- 统一为 44.1 kHz 单声道，Hann 窗、4096 点 FFT，每秒 20 帧。
+- 40 Hz–16 kHz 按对数分成 48 段，每倍频程加 3 dB 补偿高频。
+- 以整段的 98% 分位为上限，向下取 42 dB 作为显示范围。
+- “起音快、回落慢”平滑后归一化到 0–255。帧以片段内循环取样，首尾可以无缝衔接。
+
+显示范围、高频补偿和平滑系数可以在“高级参数”里调整，参数会写进文件。
+
+**提交**：把下载的文件放进公开端 `src/assets/visual/hero/`，提交并部署，不需要改代码。
+
+- 文件名就是 id。TRACK 00 是 `site-theme.json`，选曲用 highlight 的 id。
+- 构建时用 `import.meta.glob` 收集这个目录下的 JSON，输出为带内容哈希的静态文件（如 `/assets/site-theme-<hash>.json`）。替换文件后地址随之变化，不会读到旧缓存。
+- 没有数据文件的曲目不发请求，直接使用占位数据。
+- 文件缺失、格式不对或请求失败时，同样退回占位数据，不影响首屏。
+
+**格式**：
 
 ```json
 {
@@ -327,10 +346,9 @@ canvas 帧率上限：桌面 30fps，手机 20fps。动效等浏览器空闲时�
 }
 ```
 
-- 文件放在 `public/visual/hero/<id>.json`。TRACK 00 的 id 是 `site-theme`，选曲用 highlight 的 id。
-- 在 `src/config/miletHero.ts` 的 `heroClipSources` 里登记路径后才会请求。没有登记的曲目不发请求，直接使用占位数据。
-- 文件缺失、格式不对或请求失败时，同样退回占位数据，不影响首屏。
+- 管理端还会写入 `source`（起点、时长、采样率）、`params`（分析参数）和 `version`，便于以后按同样参数重新生成。公开端不读这些字段。
 - 频段数不是 48 时，读取时会重采样到 48，保证切换时可以逐段混合。
+- 一段 8 秒的片段约 11KB（gzip 后约 7.5KB）。动效在浏览器空闲时启动，这时才一次请求首屏各曲目的数据。
 - 带扩展名的路径由 Pages 静态资源直接返回（`functions/[[path]].ts` 的 `isAssetRequest`），不经过 API 白名单和 Worker。
 
 占位数据是确定性的合成节奏：鼓点、军鼓、镲片，加上一条缓慢游走的旋律，再做“起音快、回落慢”的平滑。TRACK 00 为 76 BPM、6.32 秒、偏柔和；选曲按 id 在 92–132 BPM 中取值，长度 4 小节。
@@ -366,7 +384,8 @@ canvas 帧率上限：桌面 30fps，手机 20fps。动效等浏览器空闲时�
 
 | 文件 | 内容 |
 | --- | --- |
-| `src/config/miletHero.ts` | 文案、时长与帧率、片段数据登记表、占位参数 |
+| `src/config/miletHero.ts` | 文案、时长与帧率、片段数据收集（`heroClipSources`）、占位参数 |
+| `src/assets/visual/hero/` | 片段数据文件，附 README 说明 |
 | `src/composables/miletHeroVisual.ts` | 静态环、片段解析与占位合成、canvas 绘制 |
 | `src/composables/useMiletHeroPlayer.ts` | 播放与暂停、可见性、切换动画、减弱动效 |
 | `src/components/milet/home/MiletHomeHero.vue` | 首屏结构、唱片、曲目信息、曲目编号 |
@@ -438,13 +457,13 @@ npm run test:pet
 | 工程 | 是否需要修改 | 原因 |
 | --- | --- | --- |
 | echoes-of-milet | 已修改 | 本文全部内容 |
-| data-admin | 暂不需要；文章样式需同步 | 菜单、背景、公告栏和 /milet 首屏只属于公开端的布局。首屏沿用 `homeV2` 的 hero、highlights、timeline 字段，结构未改；只是 `hero.sublead` 不再显示（目前线上 hero 为空，使用默认文案）。`article-magazine.css` 的字体 token 化（c10f6ac）需要同步到管理端的文章预览，作为后续工作 |
+| data-admin | 新增律动数据工具；文章样式需同步 | 「特殊操作」页新增“首屏律动数据”面板（分支 `feature/hero-visual-clip`），用来生成第 8.4 节的 JSON，只新增文件，不改接口和权限。菜单、背景、公告栏只属于公开端的布局。首屏沿用 `homeV2` 的 hero、highlights、timeline 字段，结构未改；只是 `hero.sublead` 不再显示（目前线上 hero 为空，使用默认文案）。`article-magazine.css` 的字体 token 化（c10f6ac）需要同步到管理端的文章预览，作为后续工作 |
 | milet-worker-ts | 不需要 | 公告栏复用现有的时间线、新闻公开接口，没有新增接口、参数或缓存 key；首屏的片段可视化数据是 Pages 静态文件，不经过 Worker；BFF 白名单 `api-proxy.config.json` 也无需改动 |
 
 ## 12. 后续工作
 
-- /milet 首屏的离线分析脚本：把音频片段转成第 8.4 节的 JSON，并确定 TRACK 00 用哪段音乐。
-- 真实片段数据就位后，在 `heroClipSources` 登记，并考虑让静态 SVG 环使用 TRACK 00 的平均形状。
+- 确定 TRACK 00 和各选曲用哪段音乐，用管理端生成真实片段数据并提交（第 8.4 节）。
+- 真实数据就位后，考虑让静态 SVG 环使用 TRACK 00 的平均形状。
 - 公告栏服务端聚合接口：一次返回最近日程和最新新闻，替代现在最多 3 页的时间线翻页。
 - Jean 快捷菜单（PetQuickMenu）改用曲目色 token。
 - 皮肤切换功能，以及剩余写死色值的第二轮迁移（见《design-tokens-and-skins.md》第 5 节）。
