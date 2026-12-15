@@ -292,6 +292,7 @@ TIMELINE
 - TRACK 00 · INTRO：“余韵 / 余韻”，按钮“读读 Liner Notes / Liner Notes を読む”，跳转 About。
 - TRACK 01 起：highlight 中 kind 为 `music` 或 `release` 的条目，按优先级排列。按钮行为和下方 music selected 相同：打开曲目弹窗，找不到曲目时跳转条目链接。
 - 用鼠标点封面，等同于点当前曲目的按钮；键盘用户使用右侧的按钮。
+- 鼠标悬停在封面或曲目按钮上时，唱片会多滑出一点，提示可以点击。
 
 ### 8.3 动效规则
 
@@ -391,6 +392,14 @@ canvas 帧率上限：桌面 30fps，手机 20fps。动效等浏览器空闲时�
 | `src/components/milet/home/MiletHomeHero.vue` | 首屏结构、唱片、曲目信息、曲目编号 |
 | `src/components/milet/home/MiletHomeHeroSleeve.vue` | 封套 |
 | `src/views/milet/MiletHomeView.vue` | 传入选曲和时间线第一条，处理选曲按钮 |
+
+### 8.9 修改时注意
+
+- 首屏曲目跟随 highlight：增删 kind 为 `music` 或 `release` 的条目，曲目就随之增减。条目的 `id` 也是律动数据的文件名，修改 `id` 时要同时重命名 `src/assets/visual/hero/` 里的文件。
+- TRACK 00 的标题、简介、按钮，腰封和贴纸上的小字，以及暂停按钮的标签，都在 `src/config/miletHero.ts` 的 `miletHeroCopy`，中日文成对修改。
+- 侧栏曲目单增删曲目时，封面环的分段数和颜色、编目行的曲目号、`10 tracks` 都会自动跟随，不需要改首屏。
+- 唱片和曲目信息的切换由脚本控制，不要给它们另加 CSS animation。组件与播放逻辑通过 `data-hero-*` 属性对接，切换的实现方式和需要保留的属性见《echoes of milet网站.md》第 12.13 节。
+- 管理端有一份环形律动的绘制代码用于预览（`src/lib/hero-visual/ring.ts`），修改绘制规则时两边一起改。
 
 ## 9. 固定层级一览
 

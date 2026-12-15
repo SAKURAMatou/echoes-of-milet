@@ -114,7 +114,7 @@ flowchart TD
 
 MILET 页面是公开端核心介绍页，当前使用 SSR。页面内容包括：
 
-- 首屏“专辑封面”：把网站当成一张 CD，在网站主题曲 TRACK 00 与 highlight 选曲之间轮播，唱片旋转，封面环形律动由片段数据驱动。片段数据在管理端「特殊操作 → 首屏律动数据」中由本地音频生成，下载后放进 `src/assets/visual/hero/` 提交（实现细节见《public-ui-rebuild-two.md》第 8 节）。
+- 首屏“专辑封面”：把网站当成一张 CD，在网站主题曲 TRACK 00 与 highlight 选曲之间轮播，唱片旋转，封面环形律动由片段数据驱动。片段数据在管理端「特殊操作 → 首屏律动数据」中由本地音频生成，下载后放进 `src/assets/visual/hero/` 提交（设计与动效见《public-ui-rebuild-two.md》第 8 节，实现链路见本文第 12.13 节）。
 - Why milet 文案区。
 - 官方 SNS / 官方站点链接。
 - 精选时间线预览。
@@ -777,7 +777,7 @@ API 白名单来自 `api-proxy.config.json`，生产环境 upstream 为 `https:/
 - 侧栏菜单改为“曲目单”风格，新增 6 个曲目色 token。
 - 背景改为“舞台”布局（裁切人物照片 + 渐变墙面），宽屏内容区随屏宽加宽，新增海报边栏。
 - 公告栏（milet 动态）：复用时间线与新闻接口，桌面悬浮卡片 / 页眉按钮，手机底部弹出面板。
-- /milet 首屏改为“专辑封面”：网站主题曲与选曲轮播、唱片旋转、封面环形律动（暂用占位数据），支持暂停与减弱动效。
+- /milet 首屏改为“专辑封面”：网站主题曲与选曲轮播、唱片旋转、封面环形律动，支持暂停与减弱动效；律动数据由管理端「特殊操作 → 首屏律动数据」生成（真实片段提交前使用占位数据）。
 
 ## 11. 后续待完善
 
@@ -1203,3 +1203,96 @@ d1backup/my-db-2026-05-25T03-00-00-000Z.sql
 5. 若数据高频读取，设计 KV key 和管理端缓存清理入口。
 6. 如果新增表，写 migration 并同步更新数据库文档。
 7. 如果管理端要维护数据，新增路由、API、权限模块和帮助文档。
+
+### 12.13 /milet 首屏专辑封面与律动数据
+
+/milet 首屏是“服务端静态结构 + 客户端空闲后启动的播放逻辑”。服务端只输出 TRACK 00 的完整内容，旋转、律动和自动切换都在客户端补上；脚本没有加载时，首屏仍然完整可读。设计、动效规则和无障碍要求见《public-ui-rebuild-two.md》第 8 节，本节只记录实现链路。
+
+数据链路：
+
+```text
+本地音频
+  → 管理端「特殊操作 → 首屏律动数据」：浏览器内解码、FFT，下载 <id>.json
+  → 手动放进公开端 src/assets/visual/hero/，提交并部署
+  → 构建时 import.meta.glob 收集，输出 /assets/<id>-<hash>.json
+  → 客户端空闲时 loadHeroClip(id) 读取；缺失或出错时退回占位数据
+  → canvas 逐帧绘制环形律动
+```
+
+曲目组成：TRACK 00 固定为网站主题曲，文案在 `src/config/miletHero.ts`，数据 id 为 `site-theme`；TRACK 01 起是 `homeV2.highlights` 中 kind 为 `music` 或 `release` 的条目，按优先级排列，数据 id 就是 highlight 的 `id`。没有新增接口和数据字段。
+
+数据文件按 id 自动收集，文件名去掉 `.json` 就是 id：
+
+```ts
+const heroClipFiles = import.meta.glob<string>('../assets/visual/hero/*.json', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+```
+
+不到 4KB 的文件（约 3 秒以内的片段）会被 Vite 内联成 data URL，打进页面脚本，不单独请求，读取方式不变。站点目前没有 CSP；以后加 CSP 时，`connect-src` 需要允许 `data:`。
+
+SSR 一致性：首屏装饰不能用 `Math.random()` 或当前时间。静态环用固定种子生成（FNV-1a 哈希 + mulberry32），服务端和客户端结果相同：
+
+```ts
+const random = seededRandom(hashString('echoes of milet'))
+```
+
+客户端启动：放到浏览器空闲时，不和首屏内容抢资源。卸载时要分别取消两种句柄：
+
+```ts
+onMounted(() => {
+  if ('requestIdleCallback' in window) {
+    idleHandle = window.requestIdleCallback(start, { timeout: 1500 })
+  } else {
+    idleTimer = setTimeout(start, 300)
+  }
+})
+```
+
+`start()` 读取 `prefers-reduced-motion` 和手机断点，注册 `visibilitychange`、IntersectionObserver 和 ResizeObserver，然后一次读取所有曲目的数据。曲目列表变化时会重新读取，用 token 丢弃过期结果：
+
+```ts
+async function loadClips() {
+  const token = (loadToken += 1)
+  const loaded = await Promise.all(list.map((track) => loadHeroClip(track.clipKey, track.kind)))
+  if (disposed || token !== loadToken) return
+  clips = loaded
+  // ...
+}
+```
+
+主循环只在满足条件时运行，帧率上限为桌面 30fps、手机 20fps：
+
+```ts
+function canRun() {
+  return live.value && inView && pageVisible && (current !== null || motion > 0 || !paused.value)
+}
+```
+
+`motion` 是 0–1 的播放强度，暂停或继续时在 700ms 内平滑变化，同时控制唱片旋转速度（WAAPI `playbackRate`）和律动幅度。所以暂停是“减速停下、律动回落”，不是突然定格。减速完成后主循环停止，不再占用 rAF。
+
+切换动画用 Web Animations，`fill: 'both'`，时长 1.3 秒：
+
+1. 切换开始时给首屏加 `is-switching`，关掉唱片的 CSS transition（悬停时唱片会多滑出一点），避免和 WAAPI 同时作用。
+2. 动画结束时才修改 `activeIndex`，等 `nextTick` 后 DOM 上的 `is-active` 已经换好，再撤掉动画。最后一帧和静态样式一致，不会闪。
+3. 切换中又点了别的曲目时，先用 `finish()` 把上一次切换收尾，再开始新的切换。
+
+组件和播放逻辑通过 `data-hero-*` 属性对接，修改模板时要保留：
+
+| 属性 | 元素 | 用途 |
+| --- | --- | --- |
+| `data-hero-disc="序号"` | 唱片 | 切换时收回、滑出 |
+| `data-hero-print` | 唱片印刷层 | 旋转（反光层不转） |
+| `data-hero-panel="序号"` | 曲目信息 | 切换时淡出、淡入 |
+| `data-hero-num="序号"` | 曲目编号 | 切换时换色 |
+| `data-hero-sleeve` | 封套 | 唱片收回时轻轻一顿 |
+| `data-hero-canvas` | 律动 canvas | 逐帧绘制 |
+
+修改时注意：
+
+- 时长、帧率和自动切换的最短播放时间集中在 `src/config/miletHero.ts`。切换动画各阶段的时间点在 `useMiletHeroPlayer.ts` 的 `buildSwitchAnimations`，改动后同步《public-ui-rebuild-two.md》第 8.3 节。
+- 管理端 `src/lib/hero-visual/ring.ts` 有一份环形律动的绘制代码，用于生成数据时预览。修改 `drawHeroRing`、`heroRingLayout` 或曲目色时，两边一起改。
+- 频段数固定为 48。读取时会把其他频段数重采样到 48；如果要改这个数，管理端的分析代码和公开端的 `HERO_BANDS` 要一起改。
+- 首屏律动数据是 Pages 静态文件，不经过 BFF 白名单和 Worker，也没有 KV 缓存；更新数据只需要重新部署公开端。

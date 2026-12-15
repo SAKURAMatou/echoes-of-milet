@@ -341,6 +341,8 @@ type EchoAsyncState = 'loading' | 'empty' | 'error'
 
 ### 9.2 milet 首页 `MiletHomeView.vue` 与 home components
 
+> 2026-12 更新：/milet 首屏已改为“专辑封面”（见《public-ui-rebuild-two.md》第 8 节）。原来的无限波形、光束和雾层已移除，底部提示也不再有动画，下面关于 Hero 和 scroll cue 的前两条不再适用。新首屏的唱片旋转和环形律动是持续动画，按第 12 节的规则处理：有暂停按钮，离开视口或页面隐藏时停止，减弱动效时关闭。
+
 - Hero 中 8–14 秒无限波形改为一次到达后静止。
 - scroll cue 最多播放两次，用户滚动后永久停止当前会话提示。
 - Highlight 卡片进入详情时使用全站 route echo，不额外叠加整卡淡出。
@@ -495,7 +497,7 @@ interface VisitedEchoRecord {
 
 - `HorizontalScrollHint.vue` 左右箭头。
 - `SideMenuLeft.vue` MORE 箭头。
-- `MiletHomeHero.vue` 波形、光束、雾层和 scroll cue。
+- `MiletHomeHero.vue` 波形、光束、雾层和 scroll cue：已随 2026-12 的首屏重构移除。
 - `MiletLiveArchiveView.vue` signal pulse。
 - `MiletNewsCollectionView.vue` signal 与 topic hint。
 - `RelatedArticleList.vue` border glow、sweep、pulse、chevron。
