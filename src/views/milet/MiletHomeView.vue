@@ -3,12 +3,15 @@
     class="milet-home min-h-screen w-full max-w-full overflow-x-clip rounded-lg text-[#202632]"
   >
     <MiletHomeHero
-      :current-year="currentYear"
+      :lang="currentLang"
+      :route-lang="routeLang"
       :lead="heroText.lead"
-      :sublead="heroText.sublead"
       :button-label="heroText.buttonLabel"
       :scroll-label="heroText.scrollLabel"
+      :featured="heroFeatured"
+      :latest="timeline.items[0] ?? null"
       @scroll-to-highlight="scrollToHighlight"
+      @select-featured="openHighlightTrack"
     />
 
     <div class="px-5 py-12 sm:px-8 md:px-10">
@@ -106,7 +109,6 @@ const MiletHomeTimelinePreview = defineAsyncComponent(
   () => import('@/components/milet/home/MiletHomeTimelinePreview.vue'),
 )
 const TrackModal = defineAsyncComponent(() => import('@/components/milet/music/TrackModal.vue'))
-const currentYear = new Date().getFullYear()
 const miletDatas = ref<Record<string, any> | null>(appState.miletHomeData)
 const loading = ref(false)
 const trackModalOpen = ref(false)
@@ -159,7 +161,6 @@ const homeV2 = computed(() => {
 
 const heroText = computed(() => ({
   lead: textOf(homeV2.value?.hero.lead, currentLang.value),
-  sublead: textOf(homeV2.value?.hero.sublead, currentLang.value),
   buttonLabel: textOf(homeV2.value?.hero.buttonLabel, currentLang.value),
   scrollLabel: textOf(homeV2.value?.hero.scrollLabel, currentLang.value),
 }))
@@ -170,6 +171,10 @@ const sectionTitles = computed(() => {
 const whyCards = computed(() => whyViewItems(homeV2.value, currentLang.value))
 const highlights = computed(() =>
   highlightViewItems(homeV2.value, currentLang.value, routeLang.value),
+)
+/** 首屏专辑封面在 TRACK 00 之后循环的选曲 */
+const heroFeatured = computed(() =>
+  highlights.value.filter((item) => item.kind === 'music' || item.kind === 'release'),
 )
 const timeline = computed(() =>
   timelineViewSection(homeV2.value, currentLang.value, routeLang.value),
