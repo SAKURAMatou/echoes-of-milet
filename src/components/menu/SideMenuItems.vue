@@ -99,9 +99,9 @@ withDefaults(defineProps<{ animateEntrance?: boolean }>(), {
 const route = useRoute()
 const { scrollToPageAnchor } = usePageAnchorScroll()
 
-/** 逐条滑入：每首间隔 34ms；翻到 B 面前多停 60ms，10 首约 0.57 秒全部停稳 */
-const STAGGER_STEP_MS = 34
-const SIDE_B_PAUSE_MS = 60
+/** 逐条滑入：每首间隔 45ms，翻到 B 面前多停 80ms；每首用 280ms 从左侧 28px 处滑到位，10 首约 0.77 秒全部停稳 */
+const STAGGER_STEP_MS = 45
+const SIDE_B_PAUSE_MS = 80
 
 function entranceDelay(track: { index: number; item: MenuItem }) {
   return track.index * STAGGER_STEP_MS + (track.item.side === 'B' ? SIDE_B_PAUSE_MS : 0)
@@ -434,18 +434,19 @@ function onSubmenuClick(event: MouseEvent, href?: string) {
 }
 
 /* ---------- 进场（仅手机菜单面板，见 animateEntrance） ---------- */
+/* 位移要大于曲目号那一列（约 28px），滑动才看得出是一首一首进来的 */
 .menu-stagger-enter-active,
 .menu-stagger-appear-active {
   transition:
-    transform var(--echo-duration-micro) var(--echo-ease-out),
-    opacity var(--echo-duration-micro) var(--echo-ease-out);
+    transform var(--echo-duration-route) var(--echo-ease-out),
+    opacity var(--echo-duration-route) var(--echo-ease-out);
   transition-delay: var(--d, 0ms);
 }
 
 .menu-stagger-enter-from,
 .menu-stagger-appear-from {
   opacity: 0;
-  transform: translateX(-12px);
+  transform: translateX(-28px);
 }
 
 .menu-stagger-enter-to,

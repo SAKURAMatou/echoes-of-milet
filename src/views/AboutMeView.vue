@@ -182,16 +182,16 @@
 
             <div class="flex flex-wrap items-center justify-between gap-4 pt-2">
               <p class="text-sm leading-6 text-slate-500">{{ copy.form.submitHint }}</p>
-              <button
+              <EchoButton
                 ref="submitTriggerRef"
-                v-echo-press
                 type="submit"
-                class="echo-obi inline-flex w-full items-center justify-center gap-2.5 rounded-control bg-slate-800 px-6 py-3 text-sm font-medium text-white transition [--obi-track:var(--color-echo-track-sage)] hover:-translate-y-0.5 hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-[170px]"
+                track="sage"
+                :icon="isSubmitting ? undefined : 'arrow'"
                 :disabled="isSubmitting"
+                class="w-full sm:w-auto sm:min-w-[170px]"
               >
                 {{ isSubmitting ? copy.form.submitting : copy.form.submit }}
-                <span v-if="!isSubmitting" class="echo-cta-arrow" aria-hidden="true">→</span>
-              </button>
+              </EchoButton>
             </div>
           </form>
         </div>
@@ -260,24 +260,17 @@
             </dl>
 
             <div class="mt-8 flex flex-wrap justify-end gap-3">
-              <button
+              <EchoButton
                 ref="confirmBackRef"
-                type="button"
-                class="rounded-control border border-slate-200 px-5 py-2.5 text-sm text-slate-600 transition hover:bg-slate-50"
+                variant="outline"
                 :disabled="isSubmitting"
                 @click="closeConfirm"
               >
                 {{ copy.confirm.back }}
-              </button>
-              <button
-                v-echo-press
-                type="button"
-                class="echo-obi rounded-control bg-slate-800 px-5 py-2.5 text-sm text-white transition [--obi-track:var(--color-echo-track-sage)] hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
-                :disabled="isSubmitting"
-                @click="submitForm"
-              >
+              </EchoButton>
+              <EchoButton track="sage" :disabled="isSubmitting" @click="submitForm">
                 {{ isSubmitting ? copy.form.submitting : copy.confirm.submit }}
-              </button>
+              </EchoButton>
             </div>
           </div>
         </div>
@@ -312,6 +305,7 @@ import {
 
 import axiosInstance from '@/AxiosUtil'
 import LinkedText from '@/components/LinkedText.vue'
+import EchoButton from '@/components/interaction/EchoButton.vue'
 import { ABOUT_COPY } from '@/composables/lang/AboutMedata'
 import { apiRoutes } from '@/config/api'
 import { useSiteInteraction } from '@/composables/site-interaction'

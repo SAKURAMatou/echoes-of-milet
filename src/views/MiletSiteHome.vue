@@ -52,22 +52,12 @@
             </div>
 
             <div data-pet-avoid class="hero-actions mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 md:mt-6">
-              <router-link
-                v-echo-press
-                :to="miletLink"
-                class="echo-obi inline-flex min-h-12 items-center justify-center gap-2.5 rounded-control bg-echo-navy px-7 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-[0_18px_40px_-22px_color-mix(in_srgb,var(--color-echo-navy)_95%,transparent)] transition duration-300 [--obi-track:var(--color-echo-track-rose)] hover:-translate-y-0.5 hover:bg-echo-blue-strong focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue-strong"
-              >
+              <EchoButton size="lg" track="rose" icon="arrow" :to="miletLink">
                 {{ homeCopy.primaryCta }}
-                <span class="echo-cta-arrow" aria-hidden="true">→</span>
-              </router-link>
-              <router-link
-                v-echo-press
-                :to="aboutLink"
-                class="echo-text-link inline-flex min-h-12 items-center gap-2.5 text-sm font-semibold uppercase tracking-[0.18em] text-[#1e4569] [--obi-track:var(--color-echo-track-sage)] hover:text-echo-blue-strong focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue"
-              >
+              </EchoButton>
+              <EchoButton variant="link" size="lg" track="sage" icon="arrow" :to="aboutLink">
                 {{ homeCopy.secondaryCta }}
-                <span class="echo-cta-arrow" aria-hidden="true">→</span>
-              </router-link>
+              </EchoButton>
             </div>
           </div>
         </div>
@@ -122,6 +112,7 @@ import { computed, getCurrentInstance } from 'vue'
 import { useRoute } from 'vue-router'
 
 import Header from '@/components/TWHeader.vue'
+import EchoButton from '@/components/interaction/EchoButton.vue'
 import SiteHomeFooter from '@/components/site-home/SiteHomeFooter.vue'
 import SiteHomeLinerNotes from '@/components/site-home/SiteHomeLinerNotes.vue'
 import SiteHomeOnAir from '@/components/site-home/SiteHomeOnAir.vue'

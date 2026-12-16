@@ -34,14 +34,18 @@
           }}
         </p>
         <div class="anniversary-actions photos-actions">
-          <button v-if="canReplay" class="anniv-primary echo-obi" type="button" @click="$emit('replay')">
+          <EchoButton v-if="canReplay" class="anniv-primary" @click="$emit('replay')">
             <span aria-hidden="true">✦</span>
             {{ lang === 'ja' ? 'もう一度花火を' : '再放一次烟花' }}
-          </button>
-          <RouterLink class="anniv-secondary" :to="{ name: 'miletAnniversary', params: { lang: routeLang } }">
+          </EchoButton>
+          <EchoButton
+            variant="outline"
+            class="anniv-secondary"
+            icon="arrow"
+            :to="{ name: 'miletAnniversary', params: { lang: routeLang } }"
+          >
             {{ lang === 'ja' ? 'アーカイブへ戻る' : '返回周年归档' }}
-            <span class="echo-cta-arrow" aria-hidden="true">→</span>
-          </RouterLink>
+          </EchoButton>
         </div>
         <p v-if="photos.length" class="anniversary-body photos-hint">
           {{ lang === 'ja' ? '写真を選ぶと、その日のひとことが見られます。' : '点一张照片，看看那一天留下的话。' }}
@@ -124,8 +128,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { RouterLink } from 'vue-router'
 
+import EchoButton from '@/components/interaction/EchoButton.vue'
 import type { AnniversaryChapter, AnniversaryLang, AnniversaryPhoto } from '@/composables/miletAnniversary'
 import AnniversaryChapterHeading from './AnniversaryChapterHeading.vue'
 import {

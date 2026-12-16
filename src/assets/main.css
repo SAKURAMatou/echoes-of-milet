@@ -137,54 +137,126 @@
     letter-spacing: 0;
   }
 
-  /* ---------- 操作按钮 ----------
-   * 主要操作：rounded-control + .echo-obi，左侧一条曲目色竖条，像 CD 盒的侧标（obi）。
-   * 次要操作：首页这类入口区用 .echo-text-link（文字 + 曲目色下划线）；
-   *           表单、听歌挑战、周年页等需要明确点击区域的地方用 rounded-control 描边按钮。
-   * 颜色用 --obi-track 指定，取目标页在菜单里的曲目色，例如 [--obi-track:var(--color-echo-track-rose)]。
+  /* ---------- 操作按钮：src/components/interaction/EchoButton.vue ----------
+   * 样式放在这里而不是组件的 scoped 样式：服务端渲染的 HTML 只引用 index.css，
+   * 写在组件里会被拆成单独的 CSS 文件，首屏在 JS 加载前按钮会没有样式。
+   * 处在 components 层，调用处传的 mt-*、w-full 等布局类可以正常生效。
+   * 颜色都从变量读，默认值写在 var() 的回退里；这里只声明内部用的 --btn-fill-now，
+   * 页面样式表给按钮设置的 --btn-* 变量因此不用和这里比先后。
    */
-
-  /* 竖条画在透明的左边框里、背景铺到 border-box，不占内边距，文字仍在按钮主体里居中。
-     同一元素上不要再加 Tailwind 的 border / border-l 等边框宽度类，否则左边框会被覆盖。
-     已经用渐变做底色的按钮，把渐变放进 --obi-under，不要直接写 background。 */
-  .echo-obi {
-    --obi-width: 5px;
-    border-left: var(--obi-width) solid transparent;
-    background-image:
-      linear-gradient(
-        90deg,
-        var(--obi-track, var(--color-echo-track-sky)) 0 var(--obi-width),
-        transparent var(--obi-width)
-      ),
-      var(--obi-under, none);
-    background-origin: border-box;
+  .echo-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65em;
+    border-radius: var(--radius-control);
+    padding-block: 0.5rem;
+    font-family: var(--font-accent);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.12em;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color var(--echo-duration-micro) var(--echo-ease-out),
+      background-size var(--echo-duration-micro) var(--echo-ease-out),
+      border-color var(--echo-duration-micro) var(--echo-ease-out),
+      color var(--echo-duration-micro) var(--echo-ease-out),
+      box-shadow var(--echo-duration-micro) var(--echo-ease-out),
+      translate var(--echo-duration-micro) var(--echo-ease-out);
   }
 
-  /* 下划线用背景绘制，能连续地画到箭头下面；悬停时加粗。不要再叠加 transition-* 工具类 */
-  .echo-text-link {
+  .echo-btn--lg {
+    min-height: 3rem;
+    padding-inline: 1.75rem;
+    font-size: 0.875rem;
+  }
+
+  .echo-btn--md {
+    min-height: 2.75rem;
+    padding-inline: 1.375rem;
+    font-size: 0.8125rem;
+  }
+
+  /* 主按钮：竖条画在透明的左边框里，背景铺到 border-box，不占内边距 */
+  .echo-btn--primary {
+    --btn-fill-now: var(--btn-fill, var(--color-echo-navy));
+    border: 0;
+    border-left: 5px solid transparent;
+    color: var(--btn-fg, #fff);
+    background:
+      linear-gradient(90deg, var(--obi-track, var(--color-echo-track-sky)) 0 5px, transparent 5px)
+        border-box,
+      var(--btn-fill-now) border-box;
+    box-shadow: 0 14px 30px -18px
+      color-mix(in srgb, var(--btn-shadow, var(--color-echo-navy)) 85%, transparent);
+  }
+
+  .echo-btn--outline {
+    border: 1px solid color-mix(in srgb, var(--btn-ink, var(--color-echo-navy)) 26%, transparent);
+    background: var(--btn-outline-fill, color-mix(in srgb, #fff 72%, transparent));
+    color: var(--btn-ink, var(--color-echo-navy));
+  }
+
+  /* 文字链接：下划线用背景绘制，能连续地画到箭头下面 */
+  .echo-btn--link {
+    border: 0;
+    padding-inline: 0;
+    color: var(--btn-ink, var(--color-echo-navy));
     background: linear-gradient(var(--obi-track, currentColor), var(--obi-track, currentColor)) 0
       calc(50% + 0.95em) / 100% 1px no-repeat;
-    transition:
-      background-size var(--echo-duration-micro) var(--echo-ease-out),
-      color var(--echo-duration-micro) var(--echo-ease-out);
-  }
-  .echo-text-link:hover,
-  .echo-text-link:focus-visible {
-    background-size: 100% 2px;
   }
 
-  /* 按钮末尾的 →：悬停 / 键盘聚焦时向前移 3px */
-  .echo-cta-arrow {
+  /* 悬停只在有指针的设备上生效，避免触屏点完后一直停在悬停态 */
+  @media (hover: hover) {
+    .echo-btn--primary:hover:not(:disabled) {
+      --btn-fill-now: var(--btn-fill-hover, var(--color-echo-blue-deep));
+      translate: 0 -2px;
+    }
+
+    .echo-btn--outline:hover:not(:disabled) {
+      border-color: color-mix(in srgb, var(--btn-ink, var(--color-echo-navy)) 55%, transparent);
+      background: var(--btn-outline-fill-hover, #fff);
+      translate: 0 -2px;
+    }
+
+    .echo-btn--link:hover:not(:disabled) {
+      background-size: 100% 2px;
+      color: var(--btn-ink-hover, var(--color-echo-blue-deep));
+    }
+
+    .echo-btn:hover:not(:disabled) .echo-btn__arrow {
+      translate: 3px 0;
+    }
+  }
+
+  .echo-btn--link:focus-visible {
+    background-size: 100% 2px;
+    color: var(--btn-ink-hover, var(--color-echo-blue-deep));
+  }
+
+  .echo-btn:focus-visible {
+    outline: 2px solid var(--btn-focus, var(--obi-track, var(--color-echo-track-sky)));
+    outline-offset: 3px;
+  }
+
+  .echo-btn:focus-visible .echo-btn__arrow {
+    translate: 3px 0;
+  }
+
+  .echo-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .echo-btn__arrow {
     display: inline-block;
     letter-spacing: 0;
     transition: translate var(--echo-duration-micro) var(--echo-ease-out);
   }
-  :is(a, button):is(:hover, :focus-visible) > .echo-cta-arrow {
-    translate: 3px 0;
-  }
 
-  /* 播放类动作放在文字前面的 ▶ */
-  .echo-cta-play {
+  .echo-btn__play {
     display: inline-block;
     font-size: 0.72em;
     letter-spacing: 0;

@@ -24,22 +24,12 @@
           <p class="notes-quote">{{ copy.notes.quote }}</p>
           <p class="notes-sign">{{ copy.notes.sign }}</p>
           <div class="mt-[26px] flex flex-wrap items-center gap-x-5 gap-y-2.5">
-            <router-link
-              v-echo-press
-              :to="aboutLink"
-              class="echo-obi inline-flex min-h-11 items-center gap-2.5 rounded-control bg-echo-navy px-[22px] font-accent text-[12.5px] font-semibold tracking-[0.14em] text-white transition duration-300 [--obi-track:var(--color-echo-track-sage)] hover:-translate-y-0.5 hover:bg-echo-blue-strong focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue-strong"
-            >
+            <EchoButton track="sage" icon="arrow" :to="aboutLink">
               {{ copy.notes.read }}
-              <span class="echo-cta-arrow" aria-hidden="true">→</span>
-            </router-link>
-            <router-link
-              v-echo-press
-              :to="feedbackLink"
-              class="echo-text-link inline-flex min-h-11 items-center gap-2.5 font-accent text-[12.5px] font-semibold tracking-[0.14em] text-echo-ink [--obi-track:var(--color-echo-track-sage)] hover:text-echo-blue-strong focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue"
-            >
+            </EchoButton>
+            <EchoButton variant="link" track="sage" icon="arrow" :to="feedbackLink">
               {{ copy.notes.feedback }}
-              <span class="echo-cta-arrow" aria-hidden="true">→</span>
-            </router-link>
+            </EchoButton>
           </div>
         </div>
 
@@ -63,6 +53,7 @@
 import { computed } from 'vue'
 
 import SiteHomeSectionHead from './SiteHomeSectionHead.vue'
+import EchoButton from '@/components/interaction/EchoButton.vue'
 import { withLangParam } from '@/composables/useLangRoute'
 import type { MiletLang } from '@/components/milet/home/types'
 import { siteHomeCopy } from '@/config/siteHome'

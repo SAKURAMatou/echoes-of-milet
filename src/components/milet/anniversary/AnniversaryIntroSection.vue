@@ -23,10 +23,12 @@
         <div v-if="content.giftNote" class="anniversary-body intro-note">
           <p>{{ content.giftNote }}</p>
         </div>
-        <button class="anniv-primary echo-obi anniversary-actions intro-action" type="button" @click="$emit('next')">
-          {{ lang === 'ja' ? 'この一年をひらく' : '打开这一年的回声' }}
-          <span class="echo-cta-arrow" aria-hidden="true">→</span>
-        </button>
+        <!-- 章节切换的淡入淡出写在外层的 .anniversary-actions 上，按钮自己的过渡只管悬停 -->
+        <div class="anniversary-actions intro-action">
+          <EchoButton class="anniv-primary" icon="arrow" @click="$emit('next')">
+            {{ lang === 'ja' ? 'この一年をひらく' : '打开这一年的回声' }}
+          </EchoButton>
+        </div>
       </div>
 
       <div class="intro-disc-column" aria-hidden="true">
@@ -64,6 +66,7 @@ import type {
   AnniversaryRecordContent,
 } from '@/composables/miletAnniversary'
 import { ordinalSuffix, seededRandom, splitDisplayTitle } from './anniversaryDisplay'
+import EchoButton from '@/components/interaction/EchoButton.vue'
 
 const props = defineProps<{
   chapter: AnniversaryChapter

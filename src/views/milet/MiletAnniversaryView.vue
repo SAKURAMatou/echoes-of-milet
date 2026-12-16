@@ -142,14 +142,13 @@
         <p class="mt-4 max-w-lg text-sm leading-7 text-echo-muted sm:text-base">
           {{ loadingAnniversary ? dataStateCopy.loadingNote : dataStateCopy.errorNote }}
         </p>
-        <button
+        <EchoButton
           v-if="!loadingAnniversary"
-          type="button"
-          class="data-retry-button echo-obi mt-7"
+          class="anniv-primary mt-7"
           @click="loadAnniversaryData(true)"
         >
           {{ dataStateCopy.retry }}
-        </button>
+        </EchoButton>
       </div>
     </section>
   </main>
@@ -160,6 +159,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onServerPrefetch, ref, 
 import { RouterLink, useRoute } from 'vue-router'
 
 import axiosInstance from '@/AxiosUtil'
+import EchoButton from '@/components/interaction/EchoButton.vue'
 import AnniversaryArchiveIndex from '@/components/milet/anniversary/AnniversaryArchiveIndex.vue'
 import AnniversaryChapterControls from '@/components/milet/anniversary/AnniversaryChapterControls.vue'
 import AnniversaryChapterNav from '@/components/milet/anniversary/AnniversaryChapterNav.vue'
@@ -1490,43 +1490,29 @@ onBeforeUnmount(() => {
   line-height: 1.95;
 }
 
-:deep(.anniv-primary),
-:deep(.anniv-secondary) {
-  display: inline-flex;
-  min-height: 2.75rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: var(--radius-control);
-  padding: 0 1.5rem;
-  font-size: 0.875rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  transition: transform var(--anniversary-micro-duration) ease, box-shadow var(--anniversary-micro-duration) ease, background var(--anniversary-micro-duration) ease;
-}
-
-/* 主按钮沿用藤紫渐变，侧标用周年的金色（见 main.css 的 .echo-obi） */
+/* 周年页的按钮用 EchoButton，这里只换颜色：主按钮藤紫渐变 + 金色竖条，
+   描边按钮的线条和文字跟随章节时段的 --anniv-ink，夜色里自动变浅；聚焦环同样用 --anniv-ink，清晨和夜晚都看得清 */
 :deep(.anniv-primary) {
+  --btn-fill: linear-gradient(
+    135deg,
+    var(--color-echo-lavender-light),
+    var(--color-echo-lavender-button)
+  );
+  --btn-fill-hover: linear-gradient(
+    135deg,
+    var(--color-echo-lavender-light),
+    var(--color-echo-lavender-deep)
+  );
+  --btn-shadow: var(--color-echo-lavender-button);
+  --btn-focus: var(--anniv-ink);
   --obi-track: var(--color-echo-gold);
-  --obi-under: linear-gradient(135deg, var(--color-echo-lavender-light), var(--color-echo-lavender-button));
-  color: #fff;
-  box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--color-echo-lavender-button) 90%, transparent);
 }
 
 :deep(.anniv-secondary) {
-  border: 1px solid color-mix(in srgb, var(--anniv-ink) 28%, transparent);
-  background: transparent;
-  color: var(--anniv-ink);
-}
-
-:deep(.anniv-primary:hover),
-:deep(.anniv-secondary:hover) { transform: translateY(-2px); }
-:deep(.anniv-secondary:hover) { background: color-mix(in srgb, var(--anniv-ink) 8%, transparent); }
-
-:deep(.anniv-primary:focus-visible),
-:deep(.anniv-secondary:focus-visible) {
-  outline: 3px solid color-mix(in srgb, var(--color-echo-lavender-soft) 80%, transparent);
-  outline-offset: 3px;
+  --btn-ink: var(--anniv-ink);
+  --btn-outline-fill: transparent;
+  --btn-outline-fill-hover: color-mix(in srgb, var(--anniv-ink) 8%, transparent);
+  --btn-focus: var(--anniv-ink);
 }
 
 /* 播放中的均衡器：导航当前章、曲目单当前曲 */
@@ -1585,21 +1571,6 @@ onBeforeUnmount(() => {
   color: var(--color-echo-lavender-deep);
   font: 600 0.75rem/1.4 var(--font-accent);
   letter-spacing: 0.26em;
-}
-
-.data-retry-button {
-  --obi-track: var(--color-echo-gold);
-  --obi-under: linear-gradient(135deg, var(--color-echo-lavender-light), var(--color-echo-lavender-button));
-  min-height: 2.75rem;
-  border-radius: var(--radius-control);
-  padding: 0 1.25rem;
-  color: #fff;
-  font-weight: 700;
-}
-
-.data-retry-button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-echo-lavender-soft) 80%, transparent);
-  outline-offset: 4px;
 }
 
 button { cursor: pointer; }

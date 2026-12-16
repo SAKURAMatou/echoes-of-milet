@@ -12,20 +12,22 @@
       <p class="font-medium text-slate-700">{{ title }}</p>
       <p v-if="description" class="mt-1 text-sm leading-6 text-slate-500">{{ description }}</p>
     </div>
-    <button
+    <EchoButton
       v-if="state !== 'loading' && actionLabel"
-      type="button"
-      class="echo-focus min-h-11 shrink-0 whitespace-nowrap rounded-control border border-sky-200 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:border-sky-400 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50"
+      variant="outline"
       :disabled="disabled"
+      class="shrink-0 whitespace-nowrap"
       @click="$emit('action')"
     >
       {{ actionLabel }}
-    </button>
+    </EchoButton>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+
+import EchoButton from './EchoButton.vue'
 
 const props = withDefaults(
   defineProps<{

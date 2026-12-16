@@ -70,14 +70,14 @@
           {{ text.playHint }}
         </p>
         <div class="flex min-w-[180px] justify-end max-md:w-full">
-          <button
-            type="button"
-            class="echo-obi min-h-11 w-[180px] rounded-control bg-echo-text px-6 font-extrabold text-white [--obi-track:var(--color-echo-track-sky)] hover:bg-echo-teal disabled:cursor-not-allowed disabled:opacity-45 max-md:w-full"
+          <EchoButton
+            track="sky"
             :disabled="submitting || (!answerResult && !selectedOptionId)"
+            class="w-[180px] max-md:w-full"
             @click="answerResult ? goNext(true) : submitAnswer()"
           >
             {{ actionButtonText }}
-          </button>
+          </EchoButton>
         </div>
       </div>
     </section>
@@ -88,6 +88,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import EchoButton from '@/components/interaction/EchoButton.vue'
 import SongGuessWaveform from '@/components/milet/interactive/SongGuessWaveform.vue'
 import { useSongGuessText } from '@/composables/interactive/songGuessText'
 import {
