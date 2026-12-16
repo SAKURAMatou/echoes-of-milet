@@ -6,7 +6,11 @@
     :class="{ 'is-live': live, 'is-switching': switching }"
     :style="{ '--track': `var(--color-echo-track-${catalog.color})` }"
   >
-    <div class="hero-cover__backdrop absolute inset-0 -z-10 rounded-lg" aria-hidden="true"></div>
+    <!-- 背景与 Timeline / News / Live Archive 等页头相同：右上角一团浅天蓝光，向下淡到白，不留底边 -->
+    <div
+      class="pointer-events-none absolute inset-0 -z-10 rounded-t-lg bg-[radial-gradient(circle_at_76%_7%,rgba(186,230,253,0.64),transparent_30%),linear-gradient(135deg,rgba(255,255,255,0.94),rgba(240,249,255,0.5))]"
+      aria-hidden="true"
+    ></div>
 
     <!-- 顶部编目行：像 CD 侧标 -->
     <p class="hero-cover__catalog" aria-hidden="true">
@@ -299,15 +303,36 @@ function onCreditsPointer(event: PointerEvent, inside: boolean) {
   container: hero-cover / inline-size;
 }
 
-.hero-cover__backdrop {
-  background:
-    radial-gradient(ellipse 48% 58% at 30% 52%, rgb(255 255 255 / 0.95), transparent 72%),
-    linear-gradient(
-      180deg,
-      transparent 70%,
-      color-mix(in srgb, var(--color-echo-sky) 18%, transparent) 100%
-    ),
-    linear-gradient(135deg, #ffffff 0%, #eef8ff 46%, #d9ecfb 100%);
+/* 底部收尾线：与顶部编目行一上一下，两端淡出，左右与内边距对齐 */
+.hero-cover::after {
+  content: '';
+  position: absolute;
+  right: 1.25rem;
+  bottom: 0;
+  left: 1.25rem;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-echo-line-soft) 16%,
+    var(--color-echo-line-soft) 84%,
+    transparent
+  );
+}
+
+@media (min-width: 640px) {
+  .hero-cover::after {
+    right: 2rem;
+    left: 2rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .hero-cover::after {
+    right: 2.5rem;
+    left: 2.5rem;
+  }
 }
 
 /* ---------- 编目行 ---------- */

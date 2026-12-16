@@ -287,6 +287,7 @@ TIMELINE
 | 曲目编号 | 暂停按钮、`TRACK 00 / 01 …`，点编号可切换 | — |
 | TIMELINE | 时间线的第一条，链接到对应页面 | `timeline.items[0]`（按优先级） |
 | 底部提示 | `hero.buttonLabel ↓`，点击滚动到 highlight | `hero.buttonLabel`；`hero.scrollLabel` 作为读屏补充 |
+| 背景 | 与 Timeline、News、Live Archive、Discography 的页头相同：只有顶部两角圆角，右上角一团浅天蓝光，整体铺一层几乎透明的浅色，向下淡到白；底部一条两端淡出的细线，与顶部编目行一上一下 | — |
 
 曲目与按钮：
 
@@ -294,6 +295,8 @@ TIMELINE
 - TRACK 01 起：highlight 中 kind 为 `music` 或 `release` 的条目，按优先级排列。按钮行为和下方 music selected 相同：打开曲目弹窗，找不到曲目时跳转条目链接。
 - 用鼠标点封面，等同于点当前曲目的按钮；键盘用户使用右侧的按钮。
 - 鼠标悬停在封面或曲目按钮上时，唱片会多滑出一点，提示可以点击。
+
+背景原来是一整块不透明的天蓝渐变，四角圆角，越往下越深，和下方没有底色的各段之间有明显的切口，也和其他模块的页头不一致。现在改用其他模块页头的写法（见上表），首屏和下方内容之间看不出交界。
 
 ### 8.3 动效规则
 
@@ -401,6 +404,7 @@ canvas 帧率上限：桌面 30fps，手机 20fps。动效等浏览器空闲时�
 - 侧栏曲目单增删曲目时，封面环的分段数和颜色、编目行的曲目号、`10 tracks` 都会自动跟随，不需要改首屏。
 - 唱片和曲目信息的切换由脚本控制，不要给它们另加 CSS animation。组件与播放逻辑通过 `data-hero-*` 属性对接，切换的实现方式和需要保留的属性见《echoes of milet网站.md》第 12.13 节。
 - 管理端有一份环形律动的绘制代码用于预览（`src/lib/hero-visual/ring.ts`），修改绘制规则时两边一起改。
+- 首屏背景的渐变和 Timeline、News、Live Archive 页头是同一套数值，写在各自模板的 Tailwind 类里。调整其中一处时其他页一起改；以后做皮肤切换时，可以把它收成一个公共 token。
 
 ## 9. 首页：向下滚动的曲目单、Liner Notes 与 On Air（c2b20fc）
 
@@ -568,6 +572,7 @@ npm run test:pet
 - 公告栏服务端聚合接口：一次返回最近日程和最新新闻，替代现在最多 3 页的时间线翻页。
 - Jean 快捷菜单（PetQuickMenu）改用曲目色 token。
 - 皮肤切换功能，以及剩余写死色值的第二轮迁移（见《design-tokens-and-skins.md》第 5 节）。
+- 模块页头的背景渐变（Timeline、News、Live Archive、Discography、/milet 首屏）目前在各页模板里各写一遍，皮肤切换时收成公共 token。
 - `article-magazine.css` 同步到 data-admin。
 - 320px 宽度下 logo 与公告按钮之间只剩约 2px，必要时缩小 logo。
 - `defaultMiletHomeV2.official` 的日文默认文字是 “milet official site” 和 “miles”，与接口里的“公式サイト / 公式FC”不一致，首页页脚在数据到达前、以及 /milet 读取失败时会显示这组默认值。可以把默认值改成和接口一致。
