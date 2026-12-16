@@ -4,7 +4,7 @@
 
 分支：`feature/rebuild-two`
 
-本文记录这一轮公开端（echoes-of-milet）界面优化中已经落地的内容：问题修复、字体与颜色 token、“曲目单”侧栏菜单、背景“舞台”布局、海报边栏、公告栏，/milet 首屏的“专辑封面”，首页向下滚动的曲目单、Liner Notes、On Air 和页脚，周年纪念页，以及全站操作按钮的形状。字体和颜色的使用规则写在《design-tokens-and-skins.md》，本文只记录改了什么、为什么这样改、代码在哪里，以及以后修改时要注意的地方。
+本文记录这一轮公开端（echoes-of-milet）界面优化中已经落地的内容：问题修复、字体与颜色 token、“曲目单”侧栏菜单、背景“舞台”布局、海报边栏、公告栏，/milet 首屏的“专辑封面”，首页向下滚动的曲目单、Liner Notes、On Air 和页脚，周年纪念页，全站操作按钮的形状，About 页，以及这一轮发现的全站问题（页面样式、接口失败时的 hydration、标题字体）。字体和颜色的使用规则写在《design-tokens-and-skins.md》，本文只记录改了什么、为什么这样改、代码在哪里，以及以后修改时要注意的地方。
 
 “背景音频律动可视化”还在讨论阶段，没有实现，不在本文范围。/milet 首屏封面上的环形律动是另一件事，见第 8 节。
 
@@ -41,11 +41,11 @@
 - Live 详情页按演出区分的主题色、巡礼地图 marker 配色属于“内容主题”，不纳入站点皮肤。
 - 拉丁字体 Cormorant Garamond / Montserrat 改为 `@fontsource` 自托管，去掉了 Google Fonts 外链。
 - 字体分工：**网站用「手记」风格，文章用「书页」风格 + 手写体正文**。
-  - 站点标题：站酷小薇（中文）/ しっぽり明朝（日文）。
+  - 站点标题：思源宋体（中文）/ しっぽり明朝（日文）。最初中文用站酷小薇，因字形问题已换掉，见第 13.4 节。
   - 手写体：霞鹜文楷（中文）/ Klee One（日文），用于首页独白、/milet 首屏导语、why 卡片、Jean 气泡和文章正文。
   - 文章标题与导语：思源宋体 / しっぽり明朝。
 - 中日文字体单独打包为 `cjk-fonts.css`，由 SSR 在 `<head>` 中非阻塞加载，全局 CSS 体积不变。构建时去掉 woff 回退，并禁止字体内联。
-- `src/assets/article-magazine.css` 的字体部分改用了 token。管理端预览复用这套文章样式，**需要同步到 data-admin**（见第 14 节）。
+- `src/assets/article-magazine.css` 的字体部分改用了 token。管理端预览复用这套文章样式，**需要同步到 data-admin**（见第 16 节）。
 
 ## 4. 侧栏菜单：曲目单（31bc613）
 
@@ -444,7 +444,7 @@ canvas 帧率上限：桌面 30fps，手机 20fps。动效等浏览器空闲时�
 - 每首的一句话说明是菜单数据新增的可选属性 `description: [中文, 日文]`（`SideMenueData.ts`）。`getMenuTracks` 会按当前语言取出放在 `MenuTrack.description`，侧栏不使用它。隐藏的曲目（相册等）没有说明。
 - 周年一项在纪念月会指向当年的页面（路由带 `year`）。首页是 SSG，构建日和访问日可能不在同一个月，所以首页固定指向档案页 `miletAnniversary`，侧栏仍按当天判断。
 - 编号、标签、NOW PLAYING 等小字用 `--track-text`（曲目色与海军蓝调和），和侧栏一致；色条、均衡器等图形用原曲目色。
-- 小字和接口文字使用 `--font-accent` / `--font-sans`。`--font-serif` 里的站酷小薇在小字号下“本”像“朩”，只用于 17px 以上的副标题和说明标题。
+- 小字和接口文字使用 `--font-accent` / `--font-sans`，`--font-serif` 只用于副标题和说明标题。（最初的站酷小薇在小字号下“本”像“朩”，现在中文已改用思源宋体，见第 13.4 节。）
 
 ### 9.3 条码
 
@@ -700,7 +700,9 @@ canvas 帧率上限：桌面 30fps，手机 20fps。动效等浏览器空闲时�
 
 ### 11.3 样式放在哪里
 
-按钮的样式在 `main.css` 的 `@layer components` 里（`.echo-btn`、`.echo-btn--primary` 等），组件文件只有模板和脚本。原因是服务端渲染的 HTML 只引用 `index.css`：样式写在组件的 `<style>` 里会被拆成单独的 CSS 文件，跟着页面的 JS 才加载，首页首屏的按钮在 JS 到达前会没有样式。
+按钮的样式在 `main.css` 的 `@layer components` 里（`.echo-btn`、`.echo-btn--primary` 等），组件文件只有模板和脚本。按钮几乎每个页面都用，放在全局 `index.css` 里，和其他全局样式一起到达，也不受各页面样式表先后的影响。
+
+最初这样放还有一个原因：当时服务端渲染的 HTML 只引用 `index.css`，组件 `<style>` 要等页面的 JS 才加载。第 13.1 节修复后，页面用到的组件样式也会写进 HTML，但按钮的样式仍然留在 `main.css`。
 
 样式里的颜色都写成 `var(--btn-fill, 默认值)` 这样的回退，组件自己只声明内部用的 `--btn-fill-now`，所以页面样式表设置的变量不用和组件比先后。
 
@@ -725,7 +727,117 @@ canvas 帧率上限：桌面 30fps，手机 20fps。动效等浏览器空闲时�
 | 首页首屏按钮 | 大写、字距 0.18em | 不转大写、字距 0.12em（中日文本来不受大写影响） |
 | 主按钮悬停 | 亮蓝 `blue-strong`（3.6:1） | 深湖蓝 `blue-deep`（5.4:1） |
 
-## 12. 固定层级一览
+## 12. About 页：Liner Notes 与回函明信片
+
+### 12.1 结构
+
+About 做成 CD 内页的说明书（Liner Notes），反馈表单做成随 CD 附带的回函明信片。页面仍是 SSG。
+
+| 部分 | 锚点 | 内容 |
+| --- | --- | --- |
+| 页头 | `#about-intro` | 腰封侧标（EOM-0001）、标题 Liner Notes、副标题、导语、署名与修订日期、四节目录 |
+| i. 写在前面 | `#about-letter` | 贴着胶带的信纸：几段正文、P.S.、署名 |
+| ii. 「echoes」的由来 | `#about-name` | 歌词本样式的分节文字，中间一句放大引用 |
+| iii. 制作名单 | `#about-credits` | 职务、虚线引导、名字；外链在新窗口打开 |
+| iv. 回函 | `#about-feedback` | 明信片：邮编格、邮票与邮戳，TO / FROM / RE / MESSAGE 四栏，安全验证与提交 |
+| 页脚 | — | 版权与固定说明、所用字体 |
+
+目录链接用 `scrollToPageAnchor` 滚动，并替换地址栏的 hash。侧栏菜单的子项和首页“写回函”的链接仍指向 `#about-intro` / `#about-feedback`，这两个锚点保留，不用改。
+
+### 12.2 文案数据
+
+`AboutMedata.ts` 按页面分段重写，中日文各一份（`ABOUT_COPY.zh` / `ABOUT_COPY.jp`）：
+
+| 字段 | 对应 |
+| --- | --- |
+| `header` | 页头：腰封、编号、标题、导语、署名、目录标题 |
+| `sections` | 四节的英文标签和标题 |
+| `letter` / `name` / `credits` | 第 i–iii 节的正文 |
+| `reply` | 明信片的各栏、快捷主题、安全验证状态、提示和按钮 |
+| `confirm` / `toast` | 确认框与寄出后的提示 |
+| `fine` | 页脚说明 |
+| `validation` | 表单校验提示 |
+
+这些只是页面文案，不经过接口。首页的 About 入口文案在 `src/config/siteHome.ts`，改 About 的标题或说法时一起改。
+
+### 12.3 回函表单
+
+- RE 栏下方有三个快捷主题（资料勘误 / 页面建议 / 打个招呼）：点一下在标题前加上“主题：”，再点一次取消，点另一个则替换前缀。按钮有 `aria-pressed`，点完焦点回到标题输入框。
+- 点“寄出前确认”时一次显示所有错误，焦点移到第一个有错的输入框，并通过读屏提示读出。
+- 确认框（`role="dialog"`）列出 TO / FROM / RE / MESSAGE。打开时焦点在“返回修改”，Tab 在框内循环，Esc 关闭并把焦点还给提交按钮；打开期间锁定页面滚动，Jean 让位（`usePetOverlay`）。
+- 寄出成功后清空表单并显示“已寄出”；失败时关闭确认框、保留已填内容，显示红色提示。
+- Turnstile：配置了站点 key 时显示验证区域，状态为加载中、就绪或失败；失败时提示刷新页面，提交会被拦下。没有 key 时（本地开发）不显示验证区域，只在开发环境的控制台提示。
+- 隐藏的 honeypot 字段 `#about-website` 被填写时，按验证未通过处理。
+- 表单字段、接口地址和提交的数据结构都没有变。
+
+### 12.4 SSG 与布局
+
+- 首屏不依赖当前时间、随机数、视口和本机存储。确认框和提示用 Teleport 渲染，只在客户端挂载后出现。
+- Teleport 出去的确认框和提示不在 `.ln` 里面，所以用到的局部变量（`--ln-rule` 等）在 `.ln-overlay`、`.ln-toast` 上再声明一次。
+- 宽屏时明信片分两栏：左边是 MESSAGE 横线信纸，右边是地址栏。767px 以下上下排列，顺序为地址栏、正文、验证、提交；腰封侧标改为一行横条，小节标题放不下时英文标签换到下一行。400px 以下缩小邮编格，邮戳压到邮票上，320px 宽时不横向滚动。
+- 标题用 `--font-serif`，手写的部分用 `--font-hand`；颜色全部来自 token，错误提示用 `--color-echo-rose`。
+- 悬停效果写在 `@media (hover: hover)` 里；减弱动效时去掉过渡和加载旋转。
+
+### 12.5 代码位置
+
+| 文件 | 内容 |
+| --- | --- |
+| `src/views/AboutMeView.vue` | 页面模板、表单逻辑和样式 |
+| `src/composables/lang/AboutMedata.ts` | 中日文文案 |
+| `src/config/siteHome.ts` | 首页的 About 入口文案（需同步） |
+
+### 12.6 修改时注意
+
+- 新增一节时，在 `sections` 和页头目录里一起加，锚点用 `about-` 前缀；不要删 `#about-intro` 和 `#about-feedback`。
+- 修改表单字段时，要和 Worker 的反馈接口、管理端的反馈列表一起改。
+- 不要在 SSG 输出里放与构建配置有关的提示文字（例如“未配置站点 key”），这类提示只写到开发环境的控制台。
+
+## 13. 全站修复：页面样式、接口失败时的 hydration、标题字体
+
+### 13.1 服务端渲染的 HTML 缺少页面样式
+
+现象：SSR / SSG 输出的 HTML 只引用入口的 `index.css`。页面和组件的 `<style>` 被拆成单独的 CSS 文件（如 `AboutMeView-*.css`、`TWHeader-*.css`），要等 JS 加载路由后才插入。关闭 JS 或 JS 较慢时，页眉、菜单和正文先以无样式出现，随后跳动。
+
+处理：
+
+- 客户端构建时，`vite.config.js` 里的插件 `route-styles-manifest` 从 `ssr-manifest.json` 中取出每个 `.vue` 文件对应的 CSS，写成 `dist/route-styles.json`（约 6 KB，不在 `dist/client` 下，不会被发布）。
+- `src/server/render.ts` 构建时把这份文件内联进服务端代码。`renderToString` 会收集本次渲染用到的组件，`renderRouteStyleTags` 据此输出 `<link rel="stylesheet">`，放在 `RenderResult.styleTags`。
+- 四处 `injectHtml`（`functions/[[path]].ts`、`src/server/runtime.ts`、`scripts/prerender.mjs`、`scripts/verify-ssr-local.mjs`）把 `styleTags` 插在 `</head>` 前，排在 `index.css` 之后，层叠顺序和客户端一致。
+- 开发模式和 type-check 时没有这份文件，`styleTags` 为空，行为和以前一样。
+- 没有直接内联完整的 `ssr-manifest.json`：它约 6 MB，会让服务端代码从 170 KB 涨到 5.5 MB。
+
+### 13.2 接口失败时的 hydration 不一致
+
+现象：服务端取数据失败时，SSR 输出的是错误提示；客户端 hydrate 时 `error` 初始为空，渲染的是加载中，两边结构不一致，控制台出现 hydration mismatch 和 `insertBefore` / `nextSibling` 错误（Live 列表等）。相册列表还会把失败缓存成空列表，客户端一直显示“暂无相册数据”。
+
+处理：
+
+- `AppState` 新增 `ssrLoadErrors`，按缓存 key 记录服务端的加载错误，随 initial state 传到客户端。
+- Live 列表、Live 详情、Live 预览和相册列表的 `error` 从这里初始化，客户端第一次渲染与服务端一致；重新请求开始时删除对应的记录。
+- 相册列表失败时不再缓存空列表，显示错误提示和重试。
+- 这是公开端客户端的内部状态，接口和数据结构没有变。
+
+### 13.3 未处理的请求错误（“ne”）
+
+现象：Live 详情等页面请求失败时，出现 pageerror `ne`（压缩后的 AxiosError）。
+
+原因：`AxiosUtil.ts` 为合并重复请求创建的 deferred promise，在没有重复请求等待时也会被 reject，成为未处理的 Promise 拒绝。
+
+处理：在 `createDeferredResponse` 里给这个 promise 加一个空的 `catch`。等待它的重复请求仍然拿到同一个错误。拦截器原有的 `console.error` 保持不变。
+
+### 13.4 中文标题字体：站酷小薇改为思源宋体
+
+现象：站酷小薇里“回”显示成实心方块，“本”少一笔（像“朩”）。About 页的“回函”和多处标题受影响。
+
+处理：中文的 `--font-serif` / `--font-display` 改用思源宋体（500 / 700 字重，`cjk-fonts.css` 原本就为文章标题加载了它），移除 `@fontsource/zcool-xiaowei` 依赖。日文仍是しっぽり明朝，手写体不变。拉取这次改动后需要重新执行 `npm install`。
+
+### 13.5 SSG 里的 Turnstile 开发提示
+
+现象：没有配置站点 key 时，About 页 SSG 的 HTML 里会出现给开发者看的提示文字。
+
+处理：没有 key 时不渲染验证区域，只在开发环境输出 `console.warn`。有 key 时，SSG 输出中性的“安全验证加载中…”，客户端加载成功或失败后再切换状态，不会造成 hydration 不一致。
+
+## 14. 固定层级一览
 
 以后新增固定定位的元素时，参照下表选择层级：
 
@@ -739,7 +851,7 @@ canvas 帧率上限：桌面 30fps，手机 20fps。动效等浏览器空闲时�
 | 公告栏页眉按钮 | 51 | 叠在页眉上 |
 | 手机面板遮罩 / 面板 | 60 / 61 | 最上层 |
 
-## 13. 验证方式
+## 15. 验证方式
 
 命令：
 
@@ -823,9 +935,24 @@ npm run test:pet
 | 手机菜单面板 | 10 首从左侧 28px 处依次滑入，B 面前有停顿，约 0.77 秒全部停稳；动画中点任意一行都能跳转；减弱动效时直接显示 |
 | 桌面侧栏 | 水合时没有 `menu-stagger-*` 进场类名，刷新不闪 |
 
+About 页（`/zh/milet/about`、`/ja/milet/about`）与全站修复检查：
+
+| 视口 / 条件 | 检查点 |
+| --- | --- |
+| 1440 / 1280 | 腰封侧标竖排在左；明信片两栏，MESSAGE 在左、地址栏在右 |
+| 390 / 320 | 腰封为一行横条；小节标题过长时英文标签换行；明信片的邮票不超出卡片；无横向滚动 |
+| 关闭 JS | 页眉、菜单和 About 页都已经有样式（第 13.1 节） |
+| 构建产物 | `dist/client/{zh,ja}/milet/about/index.html` 在 `index.css` 之后引用 `AboutMeView-*.css` 等页面样式；不含与配置有关的提示文字 |
+| 空提交 | 三条错误同时出现，焦点在邮箱 |
+| 快捷主题 | 添加、替换、取消标题前缀，`aria-pressed` 跟着变 |
+| 确认框 | 焦点在“返回修改”，Tab 在框内循环，Esc 关闭后焦点回到提交按钮；打开时页面不能滚动 |
+| 寄出成功 / 失败 | 成功时提示并清空表单；失败时提示为红色，已填内容保留 |
+| 配置站点 key 后 | SSG 显示“安全验证加载中…”；脚本被拦时变为失败并拦下提交；脚本正常时为就绪，提交带上 token；都没有 hydration 警告 |
+| 接口失败时的 SSR（Live 列表、Live 详情、相册） | 没有 hydration 警告和 pageerror；相册显示错误提示和重试，而不是“暂无相册数据” |
+
 公告栏交互检查：展开 / 收起与刷新后保持、拖动与超出边界时的限制、方向键移动、复位、Esc、焦点去向、切换页面时海报文字更新、手机面板的滚动锁定与解除。各尺寸下控制台不应出现 hydration 警告。
 
-## 14. 跨工程影响
+## 16. 跨工程影响
 
 | 工程 | 是否需要修改 | 原因 |
 | --- | --- | --- |
@@ -833,9 +960,10 @@ npm run test:pet
 | data-admin | 新增律动数据工具；文章样式需同步 | 「特殊操作」页新增“首屏律动数据”面板（分支 `feature/hero-visual-clip`），用来生成第 8.4 节的 JSON，只新增文件，不改接口和权限。菜单、背景、公告栏只属于公开端的布局；首页曲目单的一句话说明写在公开端的菜单数据里，不经过管理端。首屏沿用 `homeV2` 的 hero、highlights、timeline 字段，结构未改；只是 `hero.sublead` 不再显示（目前线上 hero 为空，使用默认文案）。`article-magazine.css` 的字体 token 化（c10f6ac）需要同步到管理端的文章预览，作为后续工作 |
 | 周年纪念页（第 10 节） | 只在公开端修改 | 接口、字段和数量要求都没变，data-admin 与 milet-worker-ts 不需要改。建议在管理端把照片的 `caption` 从文件名改成真实的一句话（目前部分 2026 照片是 `2025-08-30-2.jpg` 这样的值，页面会退回显示 `alt`） |
 | 操作按钮与菜单滑入（第 4.6、11 节） | 只在公开端修改 | 新增的 `EchoButton` 和样式都在公开端，没有新增或修改接口、字段、配置；管理端有自己的界面和组件库，不使用这套按钮 |
+| About 页与全站修复（第 12、13 节） | 只在公开端修改 | 反馈表单的字段、接口地址和提交的数据结构都没变，Worker 的反馈接口和管理端的反馈列表不受影响；`ssrLoadErrors` 是公开端客户端的内部状态；页面样式的注入只改了公开端的构建和 Pages Function 输出的 HTML（`functions/[[path]].ts` 多注入一段 `styleTags`），不经过 Worker；字体替换只在公开端，管理端没有使用站酷小薇 |
 | milet-worker-ts | 不需要 | 公告栏和首页 On Air 复用现有的时间线、新闻公开接口，首页页脚复用 /milet 的 homedata 接口，没有新增接口、参数或缓存 key；首屏的片段可视化数据是 Pages 静态文件，不经过 Worker；BFF 白名单 `api-proxy.config.json` 也无需改动 |
 
-## 15. 后续工作
+## 17. 后续工作
 
 - 确定 TRACK 00 和各选曲用哪段音乐，用管理端生成真实片段数据并提交（第 8.4 节）。
 - 真实数据就位后，考虑让静态 SVG 环使用 TRACK 00 的平均形状。
@@ -849,3 +977,4 @@ npm run test:pet
 - 背景音频律动可视化：方案讨论中，未实现。
 - 周年页：在管理端把照片 `caption` 填成真实文字。
 - 周年页照片：需要看大图时，可以接入现有的 Fancyapps 灯箱（只在客户端加载）。
+- About 页回函：在 Pages 预览环境用真实的 Turnstile 站点 key 走一遍寄出流程（本地只用模拟脚本验证了加载中、就绪、失败三种状态）。

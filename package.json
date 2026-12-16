@@ -28,7 +28,6 @@
     "@fontsource/montserrat": "^5.3.1",
     "@fontsource/noto-serif-sc": "^5.3.2",
     "@fontsource/shippori-mincho": "^5.3.1",
-    "@fontsource/zcool-xiaowei": "^5.3.1",
     "@jsquash/webp": "1.5.0",
     "@tailwindcss/vite": "^4.1.8",
     "axios": "^1.10.0",

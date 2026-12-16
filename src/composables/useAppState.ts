@@ -26,6 +26,12 @@ export interface AppState {
   miletLiveListData: CachedPayload<LiveEventListResponse> | null
   miletLiveDetailData: CachedPayload<LiveEventDetailPayload> | null
   miletLivePreviewData: CachedPayload<LiveEventDetailPayload> | null
+  /**
+   * 服务端取数失败时的提示，按页面各自的缓存 key 记录（目前用于 Live 列表 / 详情 / 预览、相册列表）。
+   * 客户端水合时据此还原同样的错误状态，首屏结构才会和服务端 HTML 一致；
+   * 挂载后照常重新请求，开始请求时删除对应记录。
+   */
+  ssrLoadErrors: Record<string, string>
   miletGalleryListData: CachedPayload<Record<string, any>> | null
 }
 
@@ -47,6 +53,7 @@ export function createInitialState(initialState?: Partial<AppState>): AppState {
     miletLiveListData: initialState?.miletLiveListData ?? null,
     miletLiveDetailData: initialState?.miletLiveDetailData ?? null,
     miletLivePreviewData: initialState?.miletLivePreviewData ?? null,
+    ssrLoadErrors: initialState?.ssrLoadErrors ?? {},
     miletGalleryListData: initialState?.miletGalleryListData ?? null,
   }
 }

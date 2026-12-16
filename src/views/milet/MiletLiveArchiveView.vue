@@ -313,7 +313,6 @@ const selectedType = ref(normalizeLiveEventListType(route.query.type))
 const selectedYear = ref(String(route.query.year || ''))
 const keywordDraft = ref(String(route.query.keyword || ''))
 const loading = ref(false)
-const error = ref('')
 const pageSize = 12
 const hasFilters = computed(() =>
   Boolean(selectedType.value !== 'all' || selectedYear.value || keywordDraft.value),
@@ -342,6 +341,8 @@ const queryKey = computed(() =>
 const data = ref<LiveEventListResponse | null>(
   appState.miletLiveListData?.key === queryKey.value ? appState.miletLiveListData.payload : null,
 )
+// 服务端取数失败时，用记录下来的错误还原同一个错误状态，避免水合时首屏结构不一致
+const error = ref(appState.ssrLoadErrors[queryKey.value] ?? '')
 const items = computed(() => data.value?.items || [])
 // 已见过的最大年份：服务端在 onServerPrefetch 之后才有数据，watch 不会在 SSR 阶段触发，
 // 所以年份选项必须由 computed 直接从当前 items 推导，保证服务端与客户端首屏一致。
@@ -384,6 +385,7 @@ async function loadList(page = 1, append = false) {
 
   loading.value = true
   error.value = ''
+  delete appState.ssrLoadErrors[key]
   try {
     const payload = await fetchLiveEventList({
       lang: lang.value,
@@ -409,6 +411,7 @@ async function loadList(page = 1, append = false) {
   } catch (err) {
     if (generation !== listRequestGeneration) return
     error.value = err instanceof Error ? err.message : 'Live archive load failed.'
+    if (import.meta.env.SSR && !append) appState.ssrLoadErrors[key] = error.value
     interaction.announce(routeLang.value === 'ja' ? '読み込みに失敗しました' : '加载失败，可以重试')
   } finally {
     if (generation === listRequestGeneration) loading.value = false

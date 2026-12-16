@@ -10,7 +10,7 @@
 | --- | --- |
 | `src/assets/theme/tokens.css` | 默认皮肤：`@theme static` 定义字体、颜色和按钮圆角变量，并按 `:lang(ja)` 调整日文页面的字体优先顺序 |
 | `src/assets/theme/fonts.ts` | 自托管拉丁字体（Cormorant Garamond、Montserrat，随全局 CSS 加载）；导出中日文字体样式表的 URL 和 SSR `<head>` 标签 |
-| `src/assets/theme/cjk-fonts.css` | 中日文字体的 `@font-face` 集合（站酷小薇、霞鹜文楷屏幕阅读版、思源宋体、しっぽり明朝、Klee One），单独打包、非阻塞加载 |
+| `src/assets/theme/cjk-fonts.css` | 中日文字体的 `@font-face` 集合（霞鹜文楷屏幕阅读版、思源宋体、しっぽり明朝、Klee One），单独打包、非阻塞加载 |
 | `src/assets/main.css` | 导入 tailwind 和 tokens，保留全局 base / utilities / 动效变量，以及操作按钮组件 `EchoButton` 的样式（`.echo-btn`） |
 
 使用 `@theme static` 而不是 `@theme`：保证所有变量始终输出到 `:root`。这样 `<style>` 块里的 `var(--color-echo-*)` 一定能取到值，皮肤也能在运行时覆盖。
@@ -22,8 +22,8 @@
 | Tailwind 类 | 变量 | 中文页 | 日文页 | 用途 |
 | --- | --- | --- | --- | --- |
 | `font-sans`（默认） | `--font-sans` | 系统黑体 | 系统ゴシック | 界面正文、按钮、说明文字 |
-| `font-serif` | `--font-serif` | 站酷小薇 | しっぽり明朝 | 站点标题：栏目标题、卡片标题（拉丁字符走系统衬线） |
-| `font-display` | `--font-display` | Cormorant Garamond + 站酷小薇 | Cormorant Garamond + しっぽり明朝 | logo、页面大标题、`.milet-page-title-font` |
+| `font-serif` | `--font-serif` | 思源宋体 | しっぽり明朝 | 站点标题：栏目标题、卡片标题（拉丁字符走系统衬线） |
+| `font-display` | `--font-display` | Cormorant Garamond + 思源宋体 | Cormorant Garamond + しっぽり明朝 | logo、页面大标题、`.milet-page-title-font` |
 | `font-accent` | `--font-accent` | Montserrat | Montserrat | 英文小标签、菜单、数字 |
 | `font-hand` | `--font-hand` | 霞鹜文楷屏幕阅读版 | Klee One | 手写体：首页独白、/milet 首屏导语、why 卡片、Jean 气泡、文章摘要与引语 |
 | `font-article` | `--font-article` | 同 `--font-hand` | 同 `--font-hand` | 文章正文（`.article-magazine`），单独成 token 便于皮肤替换 |
@@ -37,6 +37,7 @@
 - Cormorant Garamond 默认是旧式数字（高低不齐），标题里有日期、场次编号时加 `lining-nums`。
 - 霞鹜文楷只有 400 字重，用在需要半粗体的地方时（如 Jean 气泡、文章引语）只对 `:lang(ja)`（Klee One 有 600）加粗，避免浏览器合成粗体。
 - canvas 绘制（如 Song Guess 结果图）不能读取 CSS 变量，仍直接写字体名。
+- 中文站点标题最初用站酷小薇，它的“回”会显示成实心方块、“本”少一笔，已改为思源宋体（见《public-ui-rebuild-two.md》第 13.4 节）。新换中文显示字体时，先检查“回”“本”“函”等常用字的字形。
 
 ### 中日文字体的加载方式
 

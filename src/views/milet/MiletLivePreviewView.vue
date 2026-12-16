@@ -46,7 +46,8 @@ const payload = ref<LiveEventDetailPayload | null>(
     : null,
 )
 const loading = ref(false)
-const error = ref('')
+// 服务端取数失败时，用记录下来的错误还原同一个错误状态，避免水合时首屏结构不一致
+const error = ref(appState.ssrLoadErrors[previewKey.value] ?? '')
 
 async function loadPreview() {
   if (!previewId.value || !token.value) {
@@ -54,6 +55,7 @@ async function loadPreview() {
       routeLang.value === 'ja'
         ? 'Preview link is missing token. Please generate a new preview link in admin.'
         : '预览链接缺少 token，请在管理端重新生成预览链接。'
+    if (import.meta.env.SSR) appState.ssrLoadErrors[previewKey.value] = error.value
     return
   }
 
@@ -62,8 +64,10 @@ async function loadPreview() {
     return
   }
 
+  const requestedKey = previewKey.value
   loading.value = true
   error.value = ''
+  delete appState.ssrLoadErrors[requestedKey]
   try {
     const nextPayload = await fetchLiveEventPreview(previewId.value, token.value, lang.value)
     payload.value = nextPayload
@@ -75,6 +79,7 @@ async function loadPreview() {
         : routeLang.value === 'ja'
           ? 'Preview has expired. Please generate a new preview link.'
           : '预览已失效，请在管理端重新生成预览链接。'
+    if (import.meta.env.SSR) appState.ssrLoadErrors[requestedKey] = error.value
     payload.value = null
   } finally {
     loading.value = false

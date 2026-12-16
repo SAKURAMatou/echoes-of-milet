@@ -15,14 +15,15 @@
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
     'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', 'Hiragino Sans', 'Yu Gothic UI',
     'Noto Sans JP', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
-  /* 站点衬线：卡片标题、栏目标题等。拉丁字符走系统衬线，中文用站酷小薇（自托管，见 fonts.ts） */
+  /* 站点衬线：卡片标题、栏目标题等。拉丁字符走系统衬线，中文用思源宋体（自托管，见 fonts.ts）。
+     原先的站酷小薇把“回”画成实心方块、“本”缺一横，读起来像错字，已不再使用。 */
   --font-serif:
-    ui-serif, Georgia, Cambria, 'Times New Roman', Times, 'Noto Serif', 'ZCOOL XiaoWei',
-    'Noto Serif SC', 'Songti SC', serif;
+    ui-serif, Georgia, Cambria, 'Times New Roman', Times, 'Noto Serif', 'Noto Serif SC', 'Songti SC',
+    serif;
   /* 展示型衬线：站点 logo、页面大标题 */
   --font-display:
-    'Cormorant Garamond', Georgia, 'Times New Roman', 'Noto Serif', 'ZCOOL XiaoWei', 'Noto Serif SC',
-    'Songti SC', serif;
+    'Cormorant Garamond', Georgia, 'Times New Roman', 'Noto Serif', 'Noto Serif SC', 'Songti SC',
+    serif;
   /* 手写体：首页独白、Jean 气泡、文章正文与引语 */
   --font-hand:
     'LXGW WenKai Screen', 'Kaiti SC', 'STKaiti', 'KaiTi', 'Kaiti', serif;

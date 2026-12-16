@@ -6,12 +6,10 @@
  * （见 src/assets/theme/fonts.ts 与 src/server/render.ts）。字体本身都是 font-display: swap，
  * 加载完成前先用 tokens.css 字体栈中的系统字体显示。
  *
- * - 站酷小薇：中文站点标题（--font-serif / --font-display）
+ * - 思源宋体：中文站点标题与文章标题、导语、章节（--font-serif / --font-display / --font-article-*，500 / 700）
  * - しっぽり明朝：日文站点标题与文章标题（500 / 700）
  * - 霞鹜文楷屏幕阅读版 / Klee One：手写体（--font-hand / --font-article）
- * - 思源宋体：中文文章标题、导语、章节（500 / 700）
  */
-@import '@fontsource/zcool-xiaowei/400.css';
 @import 'lxgw-wenkai-screen-webfont/lxgwwenkaigbscreen.css';
 @import '@fontsource/noto-serif-sc/500.css';
 @import '@fontsource/noto-serif-sc/700.css';

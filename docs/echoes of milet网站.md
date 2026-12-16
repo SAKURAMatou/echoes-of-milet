@@ -252,11 +252,14 @@ SSR 阶段会请求首页数据并注入 initial state，客户端 hydrate 后�
 
 ### 4.13 About `/:lang/milet/about`
 
-关于本站页面为 SSG，包含：
+关于本站页面为 SSG，版式是 CD 内页的说明书（Liner Notes），包含：
 
-- 站点介绍。
-- 内容反馈表单。
+- 页头与目录。
+- 写在前面、「echoes」的由来、制作名单。
+- 回函明信片（内容反馈表单）。
 - 版权和固定说明。
+
+文案在 `src/composables/lang/AboutMedata.ts`，按页面分段。设计与交互见《public-ui-rebuild-two.md》第 12 节。
 
 反馈表单安全措施：
 
@@ -852,6 +855,7 @@ export const onRequest = async (context: FunctionContext) => {
 - 静态资源判断依赖路径扩展名，不能让 CSS/JS/图片进入 SSR。
 - `/api/*` 只能代理白名单路径，不能做全量透明代理。
 - SSR 模板必须包含 `<!--app-html-->`、`<!--app-head-->`、`<!--app-state-->` 等占位。
+- `rendered.styleTags` 是本次渲染用到的页面组件样式（`<link rel="stylesheet">`），`injectHtml` 把它插在 `</head>` 前。没有它，关闭 JS 或 JS 较慢时页面会先以无样式出现（见《public-ui-rebuild-two.md》第 13.1 节）。
 - preview host 可以返回错误堆栈，生产域名只返回 `Internal Server Error`。
 
 ### 12.2 BFF 白名单代理与来源校验

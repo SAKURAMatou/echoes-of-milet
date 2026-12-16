@@ -350,8 +350,10 @@ let releaseNoticeLock = null
 // 数据相关
 const topAlbumList = ref(cachedGalleryList?.topAlbums || [])
 const normalAlbumList = ref(cachedGalleryList?.normalAlbums || [])
-const loading = ref(!cachedGalleryList)
-const loadError = ref('')
+// 服务端取数失败时记录的错误：客户端水合时先还原同一个错误状态，挂载后再重新请求
+const ssrLoadError = appState.ssrLoadErrors[GALLERY_LIST_CACHE_KEY] ?? ''
+const loading = ref(!cachedGalleryList && !ssrLoadError)
+const loadError = ref(ssrLoadError)
 const isLoadingMore = ref(false)
 const currentPage = ref(1)
 const totalPages = ref(cachedGalleryList?.maxPage || 1)
@@ -473,6 +475,7 @@ const initLoad = async () => {
   currentPage.value = 1
   topAlbumList.value = []
   normalAlbumList.value = []
+  delete appState.ssrLoadErrors[GALLERY_LIST_CACHE_KEY]
 
   try {
     // 加载置顶相册
@@ -481,13 +484,18 @@ const initLoad = async () => {
     const maxPage = await loadAlbums(0, 1)
     totalPages.value = maxPage
     isLastPage.value = currentPage.value >= maxPage
-    appState.miletGalleryListData = {
-      key: GALLERY_LIST_CACHE_KEY,
-      payload: {
-        topAlbums: topAlbumList.value,
-        normalAlbums: normalAlbumList.value,
-        maxPage,
-      },
+    if (loadError.value) {
+      // 失败时不缓存空列表，否则客户端会把它当成“暂无相册”且不再重试
+      if (import.meta.env.SSR) appState.ssrLoadErrors[GALLERY_LIST_CACHE_KEY] = loadError.value
+    } else {
+      appState.miletGalleryListData = {
+        key: GALLERY_LIST_CACHE_KEY,
+        payload: {
+          topAlbums: topAlbumList.value,
+          normalAlbums: normalAlbumList.value,
+          maxPage,
+        },
+      }
     }
   } catch (error) {
     console.error('初始化加载失败:', error)

@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig, loadEnv } from 'vite'
@@ -35,6 +37,29 @@ const stripWoffFontFallback = {
   },
 }
 
+// 客户端构建（--ssrManifest）后，从 ssr-manifest 里只挑出「组件 → 路由分包 CSS」写到
+// dist/route-styles.json，由 src/server/render.ts 在服务端构建时内联，SSR / SSG 输出时补上
+// 当前页用到的样式表链接。完整清单里有上千个字体子集，约 6MB，直接内联会让服务端包膨胀几十倍；
+// 文件放在 dist/client 之外，不会作为静态资源发布。
+const routeStylesManifest = {
+  name: 'route-styles-manifest',
+  apply: 'build',
+  writeBundle(outputOptions, bundle) {
+    const asset = bundle['.vite/ssr-manifest.json']
+    if (!asset || asset.type !== 'asset' || !outputOptions.dir) return
+    const styles = {}
+    for (const [id, files] of Object.entries(JSON.parse(String(asset.source)))) {
+      // SSR 渲染时只登记 .vue 组件自身的路径（不带 ?vue&type=... 查询），其他模块用不到
+      if (!id.endsWith('.vue')) continue
+      const css = files.filter((file) => file.endsWith('.css'))
+      if (css.length) styles[id] = css
+    }
+    const target = path.resolve(outputOptions.dir, '..', 'route-styles.json')
+    mkdirSync(path.dirname(target), { recursive: true })
+    writeFileSync(target, JSON.stringify(styles))
+  },
+}
+
 function buildProxyResponseHeaders(response) {
   const responseHeaders = {}
 
@@ -66,6 +91,7 @@ export default defineConfig(({ mode }) => {
       vue(),
       vueDevTools(),
       tailwindcss(),
+      routeStylesManifest,
       {
         name: 'api-proxy-guard',
         configureServer(server) {
