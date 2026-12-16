@@ -78,6 +78,7 @@ import {
   highlightViewItems,
   normalizeMiletLang,
   officialViewSection,
+  resolveMiletHomePayload,
   sectionTitleMap,
   textOf,
   timelineViewSection,
@@ -117,19 +118,6 @@ const trackModalMounted = ref(false)
 
 const routeLang = computed(() => String(route.params.lang || 'zh'))
 const currentLang = computed(() => normalizeMiletLang(routeLang.value))
-
-function resolveMiletHomePayload(response: any) {
-  if (!response || typeof response !== 'object') {
-    return null
-  }
-
-  if ('code' in response && Number(response.code) !== 200) {
-    return null
-  }
-
-  const payload = response.data ?? response
-  return payload && typeof payload === 'object' ? payload : null
-}
 
 async function loadMiletHomeData() {
   if (loading.value || (miletDatas.value && Date.now() - appState.miletHomeDataFetchedAt < 5 * 60_000)) {

@@ -4,7 +4,7 @@ import axiosInstance from '@/AxiosUtil'
 import { apiRoutes } from '@/config/api'
 
 /**
- * 公告栏数据：最近的一条未来日程（时间线）+ 最新几条新闻。
+ * 公告栏数据：最近的几条未来日程（时间线）+ 最新几条新闻。首页的 On Air 也用这份数据。
  *
  * - 只复用现有接口，不新增服务端路由；以后有聚合接口时只需替换 fetch 部分。
  * - 「下一条日程」依赖今天的日期，所以只在浏览器端加载（load 由组件在 onMounted 之后调用），
@@ -52,6 +52,8 @@ type NewsResponse = {
 }
 
 const NEWS_LIMIT = 3
+/** 保留最近的几条未来日程：公告栏只用第一条，首页 On Air 显示全部 */
+const UPCOMING_LIMIT = 3
 /** 时间线按日期倒序分页；第一页全是未来日程时再往后翻，最多翻这么多页 */
 const MAX_TIMELINE_PAGES = 3
 const CACHE_TTL_MS = 10 * 60 * 1000
@@ -61,7 +63,7 @@ const SOON_DAYS = 7
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}/
 
 const news = ref<BulletinNews[]>([])
-const upcoming = ref<{ zh: BulletinEvent | null; jp: BulletinEvent | null }>({ zh: null, jp: null })
+const upcoming = ref<{ zh: BulletinEvent[]; jp: BulletinEvent[] }>({ zh: [], jp: [] })
 const todayKey = ref('')
 const status = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 
@@ -86,13 +88,11 @@ function toEvent(row: TimelineRow): BulletinEvent | null {
 }
 
 function nearestUpcoming(rows: TimelineRow[], today: string) {
-  let best: BulletinEvent | null = null
-  for (const row of rows) {
-    const event = toEvent(row)
-    if (!event || event.date < today) continue
-    if (!best || event.date < best.date) best = event
-  }
-  return best
+  return rows
+    .map(toEvent)
+    .filter((event): event is BulletinEvent => event !== null && event.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, UPCOMING_LIMIT)
 }
 
 async function fetchTimeline(today: string) {
@@ -159,15 +159,28 @@ async function loadBulletin() {
 }
 
 export function useMiletBulletin(lang: Ref<string>) {
-  const next = computed(() => upcoming.value[lang.value === 'ja' ? 'jp' : 'zh'])
+  const upcomingList = computed(() => upcoming.value[lang.value === 'ja' ? 'jp' : 'zh'])
+  const next = computed(() => upcomingList.value[0] ?? null)
   const hasContent = computed(() => Boolean(next.value) || news.value.length > 0)
-  const nextIsSoon = computed(() => {
-    if (!next.value || !todayKey.value) return false
-    return dayNumber(next.value.date) - dayNumber(todayKey.value) <= SOON_DAYS
+  /** 距离下一条日程的天数（0 = 今天）；还没加载时为 null */
+  const nextInDays = computed(() => {
+    if (!next.value || !todayKey.value) return null
+    return dayNumber(next.value.date) - dayNumber(todayKey.value)
   })
+  const nextIsSoon = computed(() => nextInDays.value !== null && nextInDays.value <= SOON_DAYS)
   const nextInThisYear = computed(
     () => Boolean(next.value) && next.value!.date.slice(0, 4) === todayKey.value.slice(0, 4),
   )
 
-  return { news, next, nextIsSoon, nextInThisYear, hasContent, status, load: loadBulletin }
+  return {
+    news,
+    next,
+    upcoming: upcomingList,
+    nextInDays,
+    nextIsSoon,
+    nextInThisYear,
+    hasContent,
+    status,
+    load: loadBulletin,
+  }
 }

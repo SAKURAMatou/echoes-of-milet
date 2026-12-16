@@ -317,6 +317,20 @@ const defaultMiletHomeV2: MiletHomeV2Data = {
   },
 }
 
+/** 取出 /api/milet/homedata 响应里的数据；code 不是 200 或格式不对时返回 null */
+export function resolveMiletHomePayload(response: unknown): Record<string, any> | null {
+  if (!response || typeof response !== 'object') {
+    return null
+  }
+
+  if ('code' in response && Number((response as { code?: unknown }).code) !== 200) {
+    return null
+  }
+
+  const payload = (response as { data?: unknown }).data ?? response
+  return payload && typeof payload === 'object' ? (payload as Record<string, any>) : null
+}
+
 export function normalizeMiletLang(value: unknown): MiletLang {
   return value === 'ja' || value === 'jp' ? 'ja' : 'zh'
 }
