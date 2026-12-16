@@ -39,19 +39,19 @@
       <footer class="flex flex-wrap gap-2.5 max-md:grid">
         <button
           type="button"
-          class="inline-flex min-h-11 items-center justify-center rounded-full border border-echo-text/20 bg-echo-text px-5 font-extrabold text-white hover:bg-echo-teal"
+          class="echo-obi inline-flex min-h-11 items-center justify-center rounded-control bg-echo-text px-5 font-extrabold text-white [--obi-track:var(--color-echo-track-sky)] hover:bg-echo-teal"
           @click="shareResult"
         >
           {{ copied ? text.copied : text.share }}
         </button>
         <RouterLink
-          class="inline-flex min-h-11 items-center justify-center rounded-full border border-echo-text/20 bg-white/75 px-5 font-extrabold text-echo-text no-underline hover:bg-echo-teal hover:text-white"
+          class="inline-flex min-h-11 items-center justify-center rounded-control border border-echo-text/20 bg-white/75 px-5 font-extrabold text-echo-text no-underline hover:bg-echo-teal hover:text-white"
           :to="{ name: 'miletSongGuess', params: { lang: route.params.lang } }"
         >
           {{ text.retry }}
         </RouterLink>
         <RouterLink
-          class="inline-flex min-h-11 items-center justify-center rounded-full border border-echo-text/20 bg-white/75 px-5 font-extrabold text-echo-text no-underline hover:bg-echo-teal hover:text-white"
+          class="inline-flex min-h-11 items-center justify-center rounded-control border border-echo-text/20 bg-white/75 px-5 font-extrabold text-echo-text no-underline hover:bg-echo-teal hover:text-white"
           :to="{ name: 'milet', params: { lang: route.params.lang } }"
         >
           {{ text.home }}

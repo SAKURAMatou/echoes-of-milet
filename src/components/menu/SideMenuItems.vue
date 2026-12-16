@@ -22,12 +22,18 @@
           <em>{{ group.caption }}</em>
         </p>
 
-        <transition-group tag="ol" class="track-menu__list" name="menu-stagger" appear>
+        <!-- 只有手机菜单面板在打开时逐条滑入；桌面侧栏是首屏常驻内容，不播入场动画 -->
+        <transition-group
+          tag="ol"
+          class="track-menu__list"
+          name="menu-stagger"
+          :appear="animateEntrance"
+        >
           <li
             v-for="track in group.tracks"
             :key="track.item.key"
             :style="{
-              '--d': `${Math.min(track.index, 6) * 26}ms`,
+              '--d': animateEntrance ? `${entranceDelay(track)}ms` : undefined,
               '--track': `var(--color-echo-track-${track.item.color})`,
             }"
           >
@@ -86,8 +92,20 @@ import { getMenuTracks, isMenuItemActive } from '@/composables/SideMenueData'
 import { usePageAnchorScroll } from '@/composables/usePageAnchorScroll'
 import { withLangParam } from '@/composables/useLangRoute'
 
+withDefaults(defineProps<{ animateEntrance?: boolean }>(), {
+  animateEntrance: false,
+})
+
 const route = useRoute()
 const { scrollToPageAnchor } = usePageAnchorScroll()
+
+/** 逐条滑入：每首间隔 34ms；翻到 B 面前多停 60ms，10 首约 0.57 秒全部停稳 */
+const STAGGER_STEP_MS = 34
+const SIDE_B_PAUSE_MS = 60
+
+function entranceDelay(track: { index: number; item: MenuItem }) {
+  return track.index * STAGGER_STEP_MS + (track.item.side === 'B' ? SIDE_B_PAUSE_MS : 0)
+}
 
 const sideCaptions: Record<MenuTrackSide, string> = {
   A: 'the milet archive',
@@ -415,13 +433,13 @@ function onSubmenuClick(event: MouseEvent, href?: string) {
   color: var(--color-echo-muted);
 }
 
-/* ---------- 进场 ---------- */
+/* ---------- 进场（仅手机菜单面板，见 animateEntrance） ---------- */
 .menu-stagger-enter-active,
 .menu-stagger-appear-active {
   transition:
-    transform var(--echo-duration-route) var(--echo-ease-out),
-    opacity var(--echo-duration-route) var(--echo-ease-out);
-  transition-delay: var(--d);
+    transform var(--echo-duration-micro) var(--echo-ease-out),
+    opacity var(--echo-duration-micro) var(--echo-ease-out);
+  transition-delay: var(--d, 0ms);
 }
 
 .menu-stagger-enter-from,

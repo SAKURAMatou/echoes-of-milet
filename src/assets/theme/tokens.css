@@ -129,6 +129,11 @@
   --color-echo-paper: #f3eadf; /* 纸张米色 */
   --color-echo-line: #b8c8d5; /* 常规分隔线 */
   --color-echo-line-soft: #d8e8f3; /* 浅分隔线 */
+
+  /* ---------- 圆角 ---------- */
+  /* 主 / 次操作按钮的圆角，生成 rounded-control；换皮肤时改这里即可让按钮整体变软或变硬。
+     标签、筛选、切换仍用 rounded-full（胶囊），只有图标的按钮用圆形。 */
+  --radius-control: 6px;
 }
 
 /* 背景舞台的人物照片与浓度：不是颜色 / 字体，不进 @theme，避免生成无用的工具类。

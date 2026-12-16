@@ -1,6 +1,6 @@
 # 设计 token 与皮肤扩展约定
 
-最后更新：2026-12-14
+最后更新：2026-12-16
 
 公开端的字体和颜色统一在 `src/assets/theme/tokens.css` 中定义，作为默认皮肤。之后新增的“皮肤切换”功能只需要覆盖这些变量，组件不需要再改。
 
@@ -8,10 +8,10 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `src/assets/theme/tokens.css` | 默认皮肤：`@theme static` 定义字体和颜色变量，并按 `:lang(ja)` 调整日文页面的字体优先顺序 |
+| `src/assets/theme/tokens.css` | 默认皮肤：`@theme static` 定义字体、颜色和按钮圆角变量，并按 `:lang(ja)` 调整日文页面的字体优先顺序 |
 | `src/assets/theme/fonts.ts` | 自托管拉丁字体（Cormorant Garamond、Montserrat，随全局 CSS 加载）；导出中日文字体样式表的 URL 和 SSR `<head>` 标签 |
 | `src/assets/theme/cjk-fonts.css` | 中日文字体的 `@font-face` 集合（站酷小薇、霞鹜文楷屏幕阅读版、思源宋体、しっぽり明朝、Klee One），单独打包、非阻塞加载 |
-| `src/assets/main.css` | 导入 tailwind 和 tokens，保留全局 base / utilities / 动效变量 |
+| `src/assets/main.css` | 导入 tailwind 和 tokens，保留全局 base / utilities / 动效变量，以及操作按钮的公共类（`.echo-obi`、`.echo-text-link` 等） |
 
 使用 `@theme static` 而不是 `@theme`：保证所有变量始终输出到 `:root`。这样 `<style>` 块里的 `var(--color-echo-*)` 一定能取到值，皮肤也能在运行时覆盖。
 
@@ -100,6 +100,16 @@ Tailwind 类名形如 `text-echo-teal`、`bg-echo-paper/60`、`border-echo-line`
 - 显示规则：≥1280px 才显示人物（1280–1679px 人物右移 250px，保证脸露在内容区右边）；宽页面（`meta.widePage`）≥2200px 才显示人物。海报边栏 ≥1680px 显示（宽页面 ≥1920px），与公告栏重叠时自动隐去。
 - 后两项不是颜色或字体，写在 `tokens.css` 的 `:root` 中，不进 `@theme`。
 - 背景舞台、海报边栏、公告栏和内容宽度阶梯的完整说明见《public-ui-rebuild-two.md》。
+
+### 圆角
+
+| token | 默认值 | 用法 |
+| --- | --- | --- |
+| `--radius-control` | `6px` | 主 / 次操作按钮，Tailwind 类 `rounded-control`；`<style>` 中写 `var(--radius-control)` |
+
+- 标签、筛选、切换仍用 `rounded-full`（胶囊），只有图标的按钮用圆形，这两类不跟这个 token。
+- 主要操作按钮左侧的曲目色竖条（`.echo-obi`）、次要文字链接（`.echo-text-link`）的写法见《public-ui-rebuild-two.md》第 11 节。竖条颜色来自上面的菜单曲目色，换皮肤时一起变化。
+- 皮肤可以把它改成 `2px`（更硬，接近票根和 CD 盒）或 `10px`（更软），按钮整体跟着变。
 
 ## 4. 新增皮肤的方式
 

@@ -72,7 +72,7 @@
         <div class="flex min-w-[180px] justify-end max-md:w-full">
           <button
             type="button"
-            class="min-h-11 w-[180px] rounded-full border border-echo-text/25 bg-echo-text px-6 font-extrabold text-white hover:bg-echo-teal disabled:cursor-not-allowed disabled:opacity-45 max-md:w-full"
+            class="echo-obi min-h-11 w-[180px] rounded-control bg-echo-text px-6 font-extrabold text-white [--obi-track:var(--color-echo-track-sky)] hover:bg-echo-teal disabled:cursor-not-allowed disabled:opacity-45 max-md:w-full"
             :disabled="submitting || (!answerResult && !selectedOptionId)"
             @click="answerResult ? goNext(true) : submitAnswer()"
           >

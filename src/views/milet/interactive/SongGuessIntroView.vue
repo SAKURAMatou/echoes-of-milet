@@ -68,10 +68,11 @@
 
       <button
         type="button"
-        class="mt-6 inline-flex min-h-[46px] items-center justify-center rounded-full border border-echo-teal/20 bg-echo-text px-7 text-[0.95rem] font-extrabold text-white transition hover:-translate-y-0.5 hover:bg-echo-teal disabled:cursor-not-allowed disabled:opacity-55 max-md:w-full"
+        class="echo-obi mt-6 inline-flex min-h-[46px] items-center justify-center gap-2.5 rounded-control bg-echo-text px-7 text-[0.95rem] font-extrabold text-white transition [--obi-track:var(--color-echo-track-sky)] hover:-translate-y-0.5 hover:bg-echo-teal disabled:cursor-not-allowed disabled:opacity-55 max-md:w-full"
         :disabled="loading"
         @click="startChallenge"
       >
+        <span v-if="!loading" class="echo-cta-play" aria-hidden="true">▶</span>
         {{ loading ? text.preparing : text.start }}
       </button>
     </section>

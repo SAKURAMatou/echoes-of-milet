@@ -67,7 +67,7 @@
           :class="{ 'is-more-masked': showMobileScrollHint }"
           @scroll="updateMobileHint"
         >
-          <SideMenuItems class="px-5 py-6" @closeMenuItem="requestClose" />
+          <SideMenuItems class="px-5 py-6" animate-entrance @closeMenuItem="requestClose" />
         </div>
 
         <transition name="scroll-hint">

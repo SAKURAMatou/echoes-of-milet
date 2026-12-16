@@ -145,7 +145,7 @@
         <button
           v-if="!loadingAnniversary"
           type="button"
-          class="data-retry-button mt-7"
+          class="data-retry-button echo-obi mt-7"
           @click="loadAnniversaryData(true)"
         >
           {{ dataStateCopy.retry }}
@@ -1497,7 +1497,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   padding: 0 1.5rem;
   font-size: 0.875rem;
   font-weight: 700;
@@ -1505,9 +1505,10 @@ onBeforeUnmount(() => {
   transition: transform var(--anniversary-micro-duration) ease, box-shadow var(--anniversary-micro-duration) ease, background var(--anniversary-micro-duration) ease;
 }
 
+/* 主按钮沿用藤紫渐变，侧标用周年的金色（见 main.css 的 .echo-obi） */
 :deep(.anniv-primary) {
-  border: 0;
-  background: linear-gradient(135deg, var(--color-echo-lavender-light), var(--color-echo-lavender-button));
+  --obi-track: var(--color-echo-gold);
+  --obi-under: linear-gradient(135deg, var(--color-echo-lavender-light), var(--color-echo-lavender-button));
   color: #fff;
   box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--color-echo-lavender-button) 90%, transparent);
 }
@@ -1587,10 +1588,10 @@ onBeforeUnmount(() => {
 }
 
 .data-retry-button {
+  --obi-track: var(--color-echo-gold);
+  --obi-under: linear-gradient(135deg, var(--color-echo-lavender-light), var(--color-echo-lavender-button));
   min-height: 2.75rem;
-  border: 0;
-  border-radius: 999px;
-  background: linear-gradient(135deg, var(--color-echo-lavender-light), var(--color-echo-lavender-button));
+  border-radius: var(--radius-control);
   padding: 0 1.25rem;
   color: #fff;
   font-weight: 700;

@@ -23,9 +23,9 @@
         <div v-if="content.giftNote" class="anniversary-body intro-note">
           <p>{{ content.giftNote }}</p>
         </div>
-        <button class="anniv-primary anniversary-actions intro-action" type="button" @click="$emit('next')">
+        <button class="anniv-primary echo-obi anniversary-actions intro-action" type="button" @click="$emit('next')">
           {{ lang === 'ja' ? 'この一年をひらく' : '打开这一年的回声' }}
-          <span aria-hidden="true">→</span>
+          <span class="echo-cta-arrow" aria-hidden="true">→</span>
         </button>
       </div>
 

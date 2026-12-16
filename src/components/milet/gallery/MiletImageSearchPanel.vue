@@ -105,7 +105,7 @@
         <button
           v-echo-press
           type="button"
-          class="min-h-11 rounded-full border border-sky-200/90 bg-white/80 px-4 text-sm font-semibold text-[#245f73] transition hover:border-sky-300 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+          class="min-h-11 rounded-control border border-sky-200/90 bg-white/80 px-4 text-sm font-semibold text-[#245f73] transition hover:border-sky-300 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
           @click="clearSearch"
         >
           {{ text.searchExit }}
@@ -156,7 +156,7 @@
           <p>{{ errorMessage }}</p>
           <button
             type="button"
-            class="min-h-11 shrink-0 rounded-full border border-amber-300 bg-white px-4 font-bold transition hover:bg-amber-50"
+            class="min-h-11 shrink-0 rounded-control border border-amber-300 bg-white px-4 font-bold transition hover:bg-amber-50"
             @click="retrySearch"
           >
             {{ text.searchRetry }}
@@ -252,7 +252,7 @@
         <button
           v-echo-press
           type="button"
-          class="min-h-11 rounded-full border border-sky-200 bg-white/85 px-4 text-sm font-bold text-[#245f73] transition hover:border-sky-300 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-45"
+          class="min-h-11 rounded-control border border-sky-200 bg-white/85 px-4 text-sm font-bold text-[#245f73] transition hover:border-sky-300 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-45"
           :disabled="loading || currentPage <= 1"
           @click="goToPage(currentPage - 1)"
         >
@@ -276,7 +276,7 @@
         <button
           v-echo-press
           type="button"
-          class="min-h-11 rounded-full border border-sky-200 bg-white/85 px-4 text-sm font-bold text-[#245f73] transition hover:border-sky-300 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-45"
+          class="min-h-11 rounded-control border border-sky-200 bg-white/85 px-4 text-sm font-bold text-[#245f73] transition hover:border-sky-300 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-45"
           :disabled="loading || currentPage >= displayMaxPage"
           @click="goToPage(currentPage + 1)"
         >

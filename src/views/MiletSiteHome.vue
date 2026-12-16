@@ -51,20 +51,22 @@
               </p>
             </div>
 
-            <div data-pet-avoid class="hero-actions mt-7 flex flex-wrap items-center gap-3 md:mt-6">
+            <div data-pet-avoid class="hero-actions mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 md:mt-6">
               <router-link
                 v-echo-press
                 :to="miletLink"
-                class="inline-flex min-h-12 items-center justify-center rounded-full bg-echo-navy px-7 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-[0_18px_40px_-22px_color-mix(in_srgb,var(--color-echo-navy)_95%,transparent)] transition duration-300 hover:-translate-y-0.5 hover:bg-echo-blue-strong focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue-strong"
+                class="echo-obi inline-flex min-h-12 items-center justify-center gap-2.5 rounded-control bg-echo-navy px-7 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-[0_18px_40px_-22px_color-mix(in_srgb,var(--color-echo-navy)_95%,transparent)] transition duration-300 [--obi-track:var(--color-echo-track-rose)] hover:-translate-y-0.5 hover:bg-echo-blue-strong focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue-strong"
               >
                 {{ homeCopy.primaryCta }}
+                <span class="echo-cta-arrow" aria-hidden="true">→</span>
               </router-link>
               <router-link
                 v-echo-press
                 :to="aboutLink"
-                class="inline-flex min-h-12 items-center justify-center rounded-full border border-echo-sky/80 bg-white/68 px-7 text-sm font-semibold uppercase tracking-[0.18em] text-[#1e4569] shadow-[0_16px_36px_-28px_rgba(31,69,105,0.8)] transition duration-300 hover:-translate-y-0.5 hover:border-echo-blue hover:bg-white focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue"
+                class="echo-text-link inline-flex min-h-12 items-center gap-2.5 text-sm font-semibold uppercase tracking-[0.18em] text-[#1e4569] [--obi-track:var(--color-echo-track-sage)] hover:text-echo-blue-strong focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue"
               >
                 {{ homeCopy.secondaryCta }}
+                <span class="echo-cta-arrow" aria-hidden="true">→</span>
               </router-link>
             </div>
           </div>

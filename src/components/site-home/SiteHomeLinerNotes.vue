@@ -23,20 +23,22 @@
           </h2>
           <p class="notes-quote">{{ copy.notes.quote }}</p>
           <p class="notes-sign">{{ copy.notes.sign }}</p>
-          <div class="mt-[26px] flex flex-wrap gap-2.5">
+          <div class="mt-[26px] flex flex-wrap items-center gap-x-5 gap-y-2.5">
             <router-link
               v-echo-press
               :to="aboutLink"
-              class="inline-flex min-h-11 items-center rounded-full bg-echo-navy px-[22px] font-accent text-[12.5px] font-semibold tracking-[0.14em] text-white transition duration-300 hover:-translate-y-0.5 hover:bg-echo-blue-strong focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue-strong"
+              class="echo-obi inline-flex min-h-11 items-center gap-2.5 rounded-control bg-echo-navy px-[22px] font-accent text-[12.5px] font-semibold tracking-[0.14em] text-white transition duration-300 [--obi-track:var(--color-echo-track-sage)] hover:-translate-y-0.5 hover:bg-echo-blue-strong focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue-strong"
             >
               {{ copy.notes.read }}
+              <span class="echo-cta-arrow" aria-hidden="true">→</span>
             </router-link>
             <router-link
               v-echo-press
               :to="feedbackLink"
-              class="inline-flex min-h-11 items-center rounded-full border border-echo-line-soft bg-white/70 px-[22px] font-accent text-[12.5px] font-semibold tracking-[0.14em] text-echo-ink transition duration-300 hover:-translate-y-0.5 hover:border-echo-blue hover:bg-white focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue"
+              class="echo-text-link inline-flex min-h-11 items-center gap-2.5 font-accent text-[12.5px] font-semibold tracking-[0.14em] text-echo-ink [--obi-track:var(--color-echo-track-sage)] hover:text-echo-blue-strong focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-echo-blue"
             >
               {{ copy.notes.feedback }}
+              <span class="echo-cta-arrow" aria-hidden="true">→</span>
             </router-link>
           </div>
         </div>

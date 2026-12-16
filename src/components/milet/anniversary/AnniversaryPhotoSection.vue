@@ -34,12 +34,13 @@
           }}
         </p>
         <div class="anniversary-actions photos-actions">
-          <button v-if="canReplay" class="anniv-primary" type="button" @click="$emit('replay')">
+          <button v-if="canReplay" class="anniv-primary echo-obi" type="button" @click="$emit('replay')">
             <span aria-hidden="true">✦</span>
             {{ lang === 'ja' ? 'もう一度花火を' : '再放一次烟花' }}
           </button>
           <RouterLink class="anniv-secondary" :to="{ name: 'miletAnniversary', params: { lang: routeLang } }">
             {{ lang === 'ja' ? 'アーカイブへ戻る' : '返回周年归档' }}
+            <span class="echo-cta-arrow" aria-hidden="true">→</span>
           </RouterLink>
         </div>
         <p v-if="photos.length" class="anniversary-body photos-hint">
