@@ -1,10 +1,10 @@
 # 公开端界面重构记录（第二轮）
 
-最后更新：2026-12-15
+最后更新：2026-12-16
 
 分支：`feature/rebuild-two`
 
-本文记录这一轮公开端（echoes-of-milet）界面优化中已经落地的内容：问题修复、字体与颜色 token、“曲目单”侧栏菜单、背景“舞台”布局、海报边栏、公告栏，以及 /milet 首屏的“专辑封面”。字体和颜色的使用规则写在《design-tokens-and-skins.md》，本文只记录改了什么、为什么这样改、代码在哪里，以及以后修改时要注意的地方。
+本文记录这一轮公开端（echoes-of-milet）界面优化中已经落地的内容：问题修复、字体与颜色 token、“曲目单”侧栏菜单、背景“舞台”布局、海报边栏、公告栏，/milet 首屏的“专辑封面”，以及首页向下滚动的曲目单、Liner Notes、On Air 和页脚。字体和颜色的使用规则写在《design-tokens-and-skins.md》，本文只记录改了什么、为什么这样改、代码在哪里，以及以后修改时要注意的地方。
 
 “背景音频律动可视化”还在讨论阶段，没有实现，不在本文范围。/milet 首屏封面上的环形律动是另一件事，见第 8 节。
 
@@ -19,6 +19,7 @@
 | `863db0a` | 背景改为“舞台”布局，新增海报边栏与公告栏 |
 | `f45e4b0` | /milet 首屏改为“专辑封面”：网站主题曲与选曲轮播、唱片旋转与环形律动 |
 | `49e52be` | /milet 首屏律动数据改为自动收集，数据由管理端生成 |
+| `c2b20fc` | 首页向下延伸：曲目单（含真实条码）、Liner Notes、On Air 与页脚 |
 
 ## 2. 问题修复（9f3868c）
 
@@ -44,7 +45,7 @@
   - 手写体：霞鹜文楷（中文）/ Klee One（日文），用于首页独白、/milet 首屏导语、why 卡片、Jean 气泡和文章正文。
   - 文章标题与导语：思源宋体 / しっぽり明朝。
 - 中日文字体单独打包为 `cjk-fonts.css`，由 SSR 在 `<head>` 中非阻塞加载，全局 CSS 体积不变。构建时去掉 woff 回退，并禁止字体内联。
-- `src/assets/article-magazine.css` 的字体部分改用了 token。管理端预览复用这套文章样式，**需要同步到 data-admin**（见第 11 节）。
+- `src/assets/article-magazine.css` 的字体部分改用了 token。管理端预览复用这套文章样式，**需要同步到 data-admin**（见第 12 节）。
 
 ## 4. 侧栏菜单：曲目单（31bc613）
 
@@ -256,7 +257,7 @@ TIMELINE
 
 | 文件 | 内容 |
 | --- | --- |
-| `src/composables/useMiletBulletin.ts` | 数据加载、缓存、最近日程与“近期”判断 |
+| `src/composables/useMiletBulletin.ts` | 数据加载、缓存、最近日程与“近期”判断；首页 On Air 共用（第 9.4 节） |
 | `src/components/bulletin/SiteBulletin.vue` | 形态切换、展开收起、拖动、本机记忆、手机面板、向背景层报告位置 |
 | `src/components/bulletin/SiteBulletinBody.vue` | NEXT / NEWS 内容，卡片与手机面板共用 |
 | `src/views/LayoutApp.vue` | 挂载 `SiteBulletin`，把位置（`@rect`）传给 `SiteStage` |
@@ -401,7 +402,85 @@ canvas 帧率上限：桌面 30fps，手机 20fps。动效等浏览器空闲时�
 - 唱片和曲目信息的切换由脚本控制，不要给它们另加 CSS animation。组件与播放逻辑通过 `data-hero-*` 属性对接，切换的实现方式和需要保留的属性见《echoes of milet网站.md》第 12.13 节。
 - 管理端有一份环形律动的绘制代码用于预览（`src/lib/hero-visual/ring.ts`），修改绘制规则时两边一起改。
 
-## 9. 固定层级一览
+## 9. 首页：向下滚动的曲目单、Liner Notes 与 On Air（c2b20fc）
+
+首页原来只有一屏：主旨、两个按钮和 4 个推荐入口，10 个栏目里只有 4 个能直接进入，也没有页脚。这次保留首屏不变，在下面接上可以继续滚动的内容，按“专辑”的说法排列：背封上的曲目单（PART 1）、小册子里的 Liner Notes（PART 2）、电台式的最近更新（PART 3），最后是页脚。
+
+### 9.1 结构
+
+| 顺序 | 内容 | 渲染 | 数据来源 |
+| --- | --- | --- | --- |
+| 首屏 | 不变。桌面端仍是一屏高，只把固定高度从 `<main>` 移到外层 `.site-home-first`；推荐入口下方加一行“全部 10 首 · TRACKLIST ↓”，点击平滑滚到曲目单 | SSG | 原有文案 |
+| ① Tracklist | CD 背封：左右两条书脊，A / B 两面各 5 首，每首有编号、名称、副标题和一句说明；HOME 显示 NOW PLAYING。底部是编号、曲目数和条码 | SSG | 菜单数据 `getMenuTracks` |
+| ② Liner Notes | 横线纸面，左侧引言与两个按钮（读读 Liner Notes → About、反馈 / 资料勘误 → About 的反馈表单），右侧三条说明：非官方、来自公开信息、由 miles 维护 | SSG | `src/config/siteHome.ts`，说法与 About 页一致 |
+| ③ On Air | 两张卡片：NEXT 显示最近一条未来日程（大号日期、标题、今天 / N 天后）和之后的两条；NEWS 显示最新 3 条新闻 | 客户端区块 | 与公告栏共用 `useMiletBulletin` |
+| ④ 页脚 | 非官方声明、官方入口（官网、FC、Instagram、X）、本站链接（曲目单、关于本站、反馈、切换语言） | SSG，官方入口滚动到附近时更新 | 官方入口与 /milet 同一份 `homeV2` 数据 |
+
+
+### 9.2 曲目单
+
+- 曲目、颜色、A / B 面、标签直接来自侧栏菜单数据，菜单增删曲目时首页跟着变，首屏提示里的曲目数和背封上的 `10 tracks` 也一样。
+- 每首的一句话说明是菜单数据新增的可选属性 `description: [中文, 日文]`（`SideMenueData.ts`）。`getMenuTracks` 会按当前语言取出放在 `MenuTrack.description`，侧栏不使用它。隐藏的曲目（相册等）没有说明。
+- 周年一项在纪念月会指向当年的页面（路由带 `year`）。首页是 SSG，构建日和访问日可能不在同一个月，所以首页固定指向档案页 `miletAnniversary`，侧栏仍按当天判断。
+- 编号、标签、NOW PLAYING 等小字用 `--track-text`（曲目色与海军蓝调和），和侧栏一致；色条、均衡器等图形用原曲目色。
+- 小字和接口文字使用 `--font-accent` / `--font-sans`。`--font-serif` 里的站酷小薇在小字号下“本”像“朩”，只用于 17px 以上的副标题和说明标题。
+
+### 9.3 条码
+
+背封右下角是真实的 Code 128 条码（B 字符集），扫码读出的是站点地址 `https://miles-dml.org`，条码下方印同样的文字。
+
+- 编码在 `src/composables/code128.ts`，纯函数，服务端和浏览器结果一致，不需要依赖。内容取自 `getSiteOrigin()`：构建产物里是正式域名，本地开发时是 `localhost`。
+- SVG 按 1 模块 = 1px 绘制，`shape-rendering="crispEdges"`。`https://miles-dml.org` 为 266 个模块。
+- 两侧 10 模块的静区不画进 SVG，桌面端由 `.tl-barcode` 的左右内边距提供；手机上条码单独占一行并伸进卡片内边距，320px 宽也能不缩放地放下（卡片内宽 278px）。比 320px 更窄时才等比缩小。
+- 已用 ZXing 在真实页面截图上验证：1440 / 1920 / 2560 / 1024 / 390 / 320 宽，像素比 1、2、3 倍都能读出正确内容。
+- 修改站点地址、条码高度或卡片内边距后，重新做一次扫码检查。
+
+### 9.4 On Air
+
+- 只在浏览器端加载：`IntersectionObserver` 观察整段，距视口 300px 以内时才请求，请求一次后停止观察。没有 `IntersectionObserver` 时挂载后直接请求。
+- 数据与右侧公告栏共用 `useMiletBulletin`（内存缓存 10 分钟，并发请求合并）。这次给它加了两项：保留最近 3 条未来日程（`upcoming`，公告栏仍只用第一条），以及距今天的天数 `nextInDays`。
+- SSG 输出两张卡片的外框、“正在读取…”和去时间线 / 新闻页的链接。组件挂载前一律按未加载渲染（`mounted && status === 'ready'` 才显示数据），即使站内跳转时数据已经缓存，服务端和客户端首帧也一致。
+- 读取失败时显示“暂时读不到…”，并保留两个链接；某一类数据为空时显示“暂时没有…”。
+- 卡片有最小高度（桌面 22rem、手机 15rem），数据在进入视口前就开始加载，页面下方的跳动基本发生在视口外。
+- “今天 / N 天后”依赖访问者当天的日期，只在浏览器端计算。
+
+### 9.5 页脚
+
+- 官方入口用 /milet 的同一份数据：`officialViewSection(buildMiletHomeV2Data(appState.miletHomeData || {}, lang), lang)`。SSG 中 `miletHomeData` 为空，输出的是 `defaultMiletHomeV2.official` 的默认入口。
+- 页脚距视口 300px 以内时请求一次 `/api/milet/homedata`，结果写入 `appState.miletHomeData` 和 `miletHomeDataFetchedAt`，入口文字换成接口里的配置（例如中文默认“milet 官方网站”换成接口的“官方网站”）。5 分钟内已有数据时不再请求，之后进入 /milet 也直接使用这份数据。取数据的函数 `resolveMiletHomePayload` 从 `MiletHomeView.vue` 移到了 `miletHomeV2.ts`，两处共用。
+- Instagram、X 显示为 `@账号名`，取链接路径的第一段；官网和 FC 显示域名。
+- 首页顶栏没有语言菜单，所以页脚的本站链接里放了语言切换。点击时和 `LanguageSelect` 一样先 `$toggleLang`，再替换路由里的语言；不执行脚本时链接本身指向另一种语言的首页。
+- “曲目单”链接平滑滚到 `#tracklist`，不改地址栏。
+- 手机端页脚底部多留 72px，给右下角的 Jean 留位置。新内容都没有加 `data-pet-avoid`，Jean 的行为不变。
+
+### 9.6 SSR 与性能
+
+- SSG 构建时不请求任何接口。曲目单、Liner Notes 和页脚都是仓库里的静态内容，最近更新和官方入口的接口数据都在浏览器端、滚动到附近时才取。
+- 首屏 HTML 里没有 `Date.now()`、随机数、时区格式化或视口相关的分支。周年链接和条码都是确定的。
+- 首次打开首页时不发出任何 API 请求，滚到下方才会有时间线、新闻和 homedata 三个请求。
+
+### 9.7 代码位置
+
+| 文件 | 内容 |
+| --- | --- |
+| `src/views/MiletSiteHome.vue` | 首屏外层、首屏提示、挂载下面四段 |
+| `src/components/site-home/SiteHomeSectionHead.vue` | 每段开头的 PART 编号行、大标题与引言 |
+| `src/components/site-home/SiteHomeTracklist.vue` | 曲目单、书脊、条码 |
+| `src/components/site-home/SiteHomeLinerNotes.vue` | Liner Notes |
+| `src/components/site-home/SiteHomeOnAir.vue` | On Air 客户端区块 |
+| `src/components/site-home/SiteHomeFooter.vue` | 页脚、官方入口懒加载、语言切换 |
+| `src/config/siteHome.ts` | 以上各段的中日文文案 |
+| `src/composables/code128.ts` | Code 128 B 编码 |
+| `src/composables/SideMenueData.ts` | 曲目的一句话说明 `description` |
+
+### 9.8 修改时注意
+
+- 曲目说明改 `SideMenueData.ts` 里对应曲目的 `description`，中日文成对修改；其余文案改 `src/config/siteHome.ts`。
+- Liner Notes 的三条说明和页脚声明沿用 About 页（`AboutMedata.ts`）的说法，About 改了立场类的文字时这里一起改。
+- 官方入口不要在首页另写一份，改 /milet 的 `homeV2.official`（或管理端的对应配置）即可两处同步。
+- 首屏提示在桌面端占在一屏之内，增大首屏推荐区的高度时，在 1440×900 和 1024×768 确认首屏仍是一屏高、提示仍可见。
+
+## 10. 固定层级一览
 
 以后新增固定定位的元素时，参照下表选择层级：
 
@@ -414,7 +493,7 @@ canvas 帧率上限：桌面 30fps，手机 20fps。动效等浏览器空闲时�
 | 公告栏页眉按钮 | 51 | 叠在页眉上 |
 | 手机面板遮罩 / 面板 | 60 / 61 | 最上层 |
 
-## 10. 验证方式
+## 11. 验证方式
 
 命令：
 
@@ -459,17 +538,30 @@ npm run test:pet
 | 减弱动效 | 没有 canvas 和旋转，不自动切换，点编号直接切换 |
 | 按钮 | TRACK 00 跳转 About；选曲打开曲目弹窗；底部提示滚到 highlight |
 
+首页（`/zh`、`/ja`）检查：
+
+| 视口 / 条件 | 检查点 |
+| --- | --- |
+| 1440×900 / 1920×1080 / 2560×1440 / 1024×768 | 首屏仍是一屏高，“全部 10 首 · TRACKLIST ↓”在首屏内可见，点击滚到曲目单 |
+| 390 / 320 | 书脊隐藏，A / B 面上下排列；条码单独一行，宽 266px 不缩放；无横向滚动 |
+| 刚打开时 | 没有任何 `/api/` 请求；On Air 显示“正在读取…”，页脚是默认官方入口 |
+| 滚到 On Air / 页脚 | 请求时间线、新闻和 homedata 各一次；日程、新闻、“今天 / N 天后”出现；官方入口换成接口文字 |
+| 构建产物 | `dist/client/{zh,ja}/index.html` 含四段内容，周年链接是 `/{lang}/milet/anniversary`，条码有 73 个 `<rect>` |
+| 条码 | 截图用 ZXing 等工具解码，结果是 `https://miles-dml.org` |
+| 页脚切换语言 | 地址、`<html lang>`、全部文案和链接切换，不重复请求 |
+| 从 /milet 站内进入首页 | 官方入口直接是接口文字，不再请求 homedata |
+
 公告栏交互检查：展开 / 收起与刷新后保持、拖动与超出边界时的限制、方向键移动、复位、Esc、焦点去向、切换页面时海报文字更新、手机面板的滚动锁定与解除。各尺寸下控制台不应出现 hydration 警告。
 
-## 11. 跨工程影响
+## 12. 跨工程影响
 
 | 工程 | 是否需要修改 | 原因 |
 | --- | --- | --- |
 | echoes-of-milet | 已修改 | 本文全部内容 |
-| data-admin | 新增律动数据工具；文章样式需同步 | 「特殊操作」页新增“首屏律动数据”面板（分支 `feature/hero-visual-clip`），用来生成第 8.4 节的 JSON，只新增文件，不改接口和权限。菜单、背景、公告栏只属于公开端的布局。首屏沿用 `homeV2` 的 hero、highlights、timeline 字段，结构未改；只是 `hero.sublead` 不再显示（目前线上 hero 为空，使用默认文案）。`article-magazine.css` 的字体 token 化（c10f6ac）需要同步到管理端的文章预览，作为后续工作 |
-| milet-worker-ts | 不需要 | 公告栏复用现有的时间线、新闻公开接口，没有新增接口、参数或缓存 key；首屏的片段可视化数据是 Pages 静态文件，不经过 Worker；BFF 白名单 `api-proxy.config.json` 也无需改动 |
+| data-admin | 新增律动数据工具；文章样式需同步 | 「特殊操作」页新增“首屏律动数据”面板（分支 `feature/hero-visual-clip`），用来生成第 8.4 节的 JSON，只新增文件，不改接口和权限。菜单、背景、公告栏只属于公开端的布局；首页曲目单的一句话说明写在公开端的菜单数据里，不经过管理端。首屏沿用 `homeV2` 的 hero、highlights、timeline 字段，结构未改；只是 `hero.sublead` 不再显示（目前线上 hero 为空，使用默认文案）。`article-magazine.css` 的字体 token 化（c10f6ac）需要同步到管理端的文章预览，作为后续工作 |
+| milet-worker-ts | 不需要 | 公告栏和首页 On Air 复用现有的时间线、新闻公开接口，首页页脚复用 /milet 的 homedata 接口，没有新增接口、参数或缓存 key；首屏的片段可视化数据是 Pages 静态文件，不经过 Worker；BFF 白名单 `api-proxy.config.json` 也无需改动 |
 
-## 12. 后续工作
+## 13. 后续工作
 
 - 确定 TRACK 00 和各选曲用哪段音乐，用管理端生成真实片段数据并提交（第 8.4 节）。
 - 真实数据就位后，考虑让静态 SVG 环使用 TRACK 00 的平均形状。
@@ -478,4 +570,6 @@ npm run test:pet
 - 皮肤切换功能，以及剩余写死色值的第二轮迁移（见《design-tokens-and-skins.md》第 5 节）。
 - `article-magazine.css` 同步到 data-admin。
 - 320px 宽度下 logo 与公告按钮之间只剩约 2px，必要时缩小 logo。
+- `defaultMiletHomeV2.official` 的日文默认文字是 “milet official site” 和 “miles”，与接口里的“公式サイト / 公式FC”不一致，首页页脚在数据到达前、以及 /milet 读取失败时会显示这组默认值。可以把默认值改成和接口一致。
+- 首页页脚为了 4 个官方入口请求整份 homedata，有聚合接口时可以改成只取官方入口。
 - 背景音频律动可视化：方案讨论中，未实现。

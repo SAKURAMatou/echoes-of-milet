@@ -1,6 +1,6 @@
 # Echoes of milet 网站功能文档
 
-最后更新：2026-12-15
+最后更新：2026-12-16
 
 ## 1. 项目概要
 
@@ -53,7 +53,7 @@ flowchart TD
 
 | 路由 | 渲染模式 | 说明 |
 | --- | --- | --- |
-| `/:lang` | SSG | 首页，语言前缀为 `zh` / `ja` |
+| `/:lang` | SSG | 首页，语言前缀为 `zh` / `ja`；下方“最近更新”为浏览器端区块 |
 | `/:lang/milet` | SSR | milet 综合信息页，首屏数据服务端注入 |
 | `/:lang/milet/about` | SSG | 关于本站与反馈页面 |
 | `/:lang/milet/anniversary` | SSR | 周年入口和归档，依赖当前月份和最新发布数据 |
@@ -97,18 +97,20 @@ flowchart TD
 
 宽页面模块可设置 `widePage`（目前是 Live Archive、Release、圣地巡礼地图），主面板更宽，背景人物只在超宽屏上显示。
 
-菜单、背景舞台、海报边栏、公告栏和 /milet 首屏的实现细节见《public-ui-rebuild-two.md》；字体与颜色 token 见《design-tokens-and-skins.md》。
+菜单、背景舞台、海报边栏、公告栏、/milet 首屏和首页下方内容的实现细节见《public-ui-rebuild-two.md》；字体与颜色 token 见《design-tokens-and-skins.md》。
 
 ### 4.4 首页 `/:lang`
 
-首页是公开站点入口，主要承担导航和站点主题展示：
+首页是公开站点入口，表达网站的主旨，并提供各模块的直接入口。首屏之下可以继续滚动，整页按“一张专辑”编排：
 
-- 站点品牌与入口。
-- milet 内容入口。
-- 公开模块的聚合导航。
+- 首屏：站点主旨、进入 /milet 与 About 的按钮、4 个推荐入口，以及滚到曲目单的提示。桌面端固定一屏高。
+- Tracklist（背封）：全部 10 个栏目，分 A / B 两面，每首附一句说明（写在菜单数据 `SideMenueData.ts` 的 `description`）。背封底部是可扫描的 Code 128 条码，内容为站点地址。
+- Liner Notes（小册子）：本站的定位，以及非官方、来自公开信息、由 miles 维护三条说明，链接 About 和反馈表单。
+- On Air：最近的未来日程和最新 3 条新闻，与公告栏共用数据。
+- 页脚：非官方声明、官方入口（与 /milet 同一份 `homeV2.official` 数据）、本站链接和语言切换。
 - SEO 标题、描述、Open Graph 信息。
 
-首页为 SSG，优先保证加载速度和搜索收录稳定性。
+首页为 SSG，构建时不请求接口，优先保证加载速度和搜索收录稳定性。需要新鲜数据的 On Air 和官方入口在浏览器端、滚动到附近时才请求（见第 12.14 节）。设计与细节见《public-ui-rebuild-two.md》第 9 节。
 
 ### 4.5 MILET 综合页 `/:lang/milet`
 
@@ -777,6 +779,7 @@ API 白名单来自 `api-proxy.config.json`，生产环境 upstream 为 `https:/
 - 侧栏菜单改为“曲目单”风格，新增 6 个曲目色 token。
 - 背景改为“舞台”布局（裁切人物照片 + 渐变墙面），宽屏内容区随屏宽加宽，新增海报边栏。
 - 公告栏（milet 动态）：复用时间线与新闻接口，桌面悬浮卡片 / 页眉按钮，手机底部弹出面板。
+- 首页向下延伸：曲目单（含真实条码）、Liner Notes、On Air 与页脚；On Air 和官方入口滚动到附近时才请求。
 - /milet 首屏改为“专辑封面”：网站主题曲与选曲轮播、唱片旋转、封面环形律动，支持暂停与减弱动效；律动数据由管理端「特殊操作 → 首屏律动数据」生成（真实片段提交前使用占位数据）。
 
 ## 11. 后续待完善
@@ -792,6 +795,7 @@ API 白名单来自 `api-proxy.config.json`，生产环境 upstream 为 `https:/
 - 公开端皮肤切换，以及剩余写死色值的第二轮 token 迁移；Jean 快捷菜单改用曲目色。
 - `article-magazine.css` 的字体 token 化同步到管理端文章预览。
 - 选定 /milet 首屏 TRACK 00 与各选曲的音乐片段，用管理端生成真实律动数据并提交。
+- `homeV2.official` 的日文默认文字与接口不一致（“milet official site” / “miles”），首页页脚数据到达前会显示默认值。
 
 ## 12. 重要功能点技术概要
 
@@ -1296,3 +1300,23 @@ function canRun() {
 - 管理端 `src/lib/hero-visual/ring.ts` 有一份环形律动的绘制代码，用于生成数据时预览。修改 `drawHeroRing`、`heroRingLayout` 或曲目色时，两边一起改。
 - 频段数固定为 48。读取时会把其他频段数重采样到 48；如果要改这个数，管理端的分析代码和公开端的 `HERO_BANDS` 要一起改。
 - 首屏律动数据是 Pages 静态文件，不经过 BFF 白名单和 Worker，也没有 KV 缓存；更新数据只需要重新部署公开端。
+
+### 12.14 首页 SSG 与浏览器端区块
+
+首页是 SSG：`scripts/prerender.mjs` 在构建时把 `/zh`、`/ja` 渲染成 `dist/client/{lang}/index.html`，访问时由 Pages Function 直接返回。构建时不请求任何接口，原因是：数据只能在重新部署时更新；构建会依赖接口是否可用；构建环境还需要来源校验 token。
+
+所以首页的内容分两类：
+
+| 类型 | 做法 | 例子 |
+| --- | --- | --- |
+| 仓库里的静态内容 | 直接输出到 HTML | 首屏、曲目单、Liner Notes、页脚文字 |
+| 需要新鲜的接口数据 | SSG 输出外框和不依赖数据的链接，浏览器端在滚动到附近时请求 | On Air 的日程与新闻、页脚的官方入口 |
+
+浏览器端区块要保证水合时与 SSG 输出一致：
+
+- 组件挂载前一律按“未加载”渲染。On Air 用 `mounted && status === 'ready'` 判断是否显示数据，即使站内跳转时 `useMiletBulletin` 已有缓存，首帧也和 SSG 相同。
+- 页脚官方入口读取 `appState.miletHomeData`。首页不在服务端取数据，SSG 和水合时它都为空，输出 `defaultMiletHomeV2.official`；浏览器端取到数据后写回 `appState`，/milet 之后可以直接使用。
+- 依赖访问日期的内容（“今天 / N 天后”、周年月份）不能进入 SSG 输出。曲目单的周年链接因此固定为档案页 `miletAnniversary`。
+- 请求由 `IntersectionObserver`（`rootMargin: 300px`）触发一次；首次打开首页时没有 API 请求。
+
+新增首页内容时按这个原则判断：能写进仓库的直接 SSG；需要接口数据的做成浏览器端区块，并给 SSG 输出留一个不依赖数据的外框和链接。所用接口都已在 `api-proxy.config.json` 白名单中，Worker 无需改动。
