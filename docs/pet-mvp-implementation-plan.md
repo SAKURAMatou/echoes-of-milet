@@ -239,7 +239,7 @@ Pet 层级建议 40，低于 Header/TrackModal 等 50 层；它位于 App 根级
 
 ### 新增快捷菜单
 
-1. 在 `PET_QUICK_MENU_ROUTES` 增加稳定 `key`、命名路由和色彩；`routeName` 受 `PET_MODULE_ROUTES` 的命名路由联合类型约束。
+1. 在 `PET_QUICK_MENU_ROUTES` 增加稳定 `key`、命名路由和曲目色（`MenuTrackColor`，与侧栏同一栏目一致）；`routeName` 受 `PET_MODULE_ROUTES` 的命名路由联合类型约束。
 2. 在 `src/composables/lang/pet.ts` 的 zh/jp Record 中增加同名 key。缺失任一语言会在 TypeScript 校验时报错。
 3. 几何函数根据最终数量自动均匀分配位置；只有需要改变视觉密度时才调整 `horizontalGap` 或 `itemGap`。
 

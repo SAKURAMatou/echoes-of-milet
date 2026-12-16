@@ -30,7 +30,7 @@
     <AnniversaryArchiveIndex
       v-if="showArchiveIndex"
       :content="content"
-      :available-years="availableYears"
+      :discs="archiveDiscs"
       :route-lang="routeLang"
       :lang="lang"
     />
@@ -353,11 +353,23 @@ const trackTransformStyle = computed(() => ({
 }))
 // 四章 = 一天：清晨 → 午后 → 黄昏 → 夜晚。页面根节点的 data-time 决定天空、导航和翻章按钮的配色
 const pagePhase = computed(() => phaseOfChapter(activeChapter.value))
-const yearsLabel = computed(() => {
-  const debutYear = Number.parseInt(String(resolvedAnniversaryPayload.value.debutDate ?? '').slice(0, 4), 10)
-  const startYear = Number.isFinite(debutYear) ? debutYear : record.value.year - anniversaryNo.value
-  return `${startYear} — ${record.value.year}`
+const debutYear = computed(() => {
+  const year = Number.parseInt(String(resolvedAnniversaryPayload.value.debutDate ?? '').slice(0, 4), 10)
+  return Number.isFinite(year) ? year : null
 })
+const yearsLabel = computed(() => `${debutYear.value ?? record.value.year - anniversaryNo.value} — ${record.value.year}`)
+/** 归档页的每一张特典碟：第几周年优先用当年记录，其次按出道年份推算，都没有时按最新记录倒推 */
+const archiveDiscs = computed(() =>
+  availableYears.value.map((year) => {
+    const no =
+      year === record.value.year
+        ? anniversaryNo.value
+        : debutYear.value != null
+          ? year - debutYear.value
+          : anniversaryNo.value - (record.value.year - year)
+    return { year, anniversaryNo: no > 0 ? no : null }
+  }),
+)
 const catalogLabel = computed(() =>
   showArchiveIndex.value ? 'EOM-0001 · BONUS DISC · ARCHIVE' : `EOM-0001 · BONUS DISC · ${record.value.year}`,
 )
@@ -1222,7 +1234,7 @@ onBeforeUnmount(() => {
   --anniversary-enter-duration: 220ms;
   --anniversary-micro-duration: 180ms;
   --anniversary-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  /* 纪念碟与唱片盒里碟片共用的彩虹光盘面 */
+  /* 纪念碟、唱片盒里的碟片和归档页 CD 盒里的碟片共用的彩虹光盘面 */
   --anniv-disc-sheen: conic-gradient(
     from 210deg,
     color-mix(in srgb, var(--color-echo-lavender-soft) 22%, white),

@@ -794,7 +794,7 @@ API 白名单来自 `api-proxy.config.json`，生产环境 upstream 为 `https:/
 - 管理端特殊操作进一步收口和审计。
 - 缓存 key 与清理策略继续文档化，避免新增模块产生不可控缓存。
 - 公告栏服务端聚合接口（一次返回最近日程与最新新闻），替代公开端翻页查找。
-- 公开端皮肤切换，以及剩余写死色值的第二轮 token 迁移；Jean 快捷菜单改用曲目色。
+- 公开端皮肤切换，以及剩余写死色值的第二轮 token 迁移。
 - `article-magazine.css` 的字体 token 化同步到管理端文章预览。
 - 选定 /milet 首屏 TRACK 00 与各选曲的音乐片段，用管理端生成真实律动数据并提交。
 - `homeV2.official` 的日文默认文字与接口不一致（“milet official site” / “miles”），首页页脚数据到达前会显示默认值。

@@ -82,7 +82,7 @@ Tailwind 类名形如 `text-echo-teal`、`bg-echo-paper/60`、`border-echo-line`
 
 - 原色直接用于图形（均衡器、进度条、当前行底色），对菜单底色对比度 ≥ 3:1。
 - 小字需要用色时，与 `echo-navy` 按 55% 调和（组件中的 `--track-text`），对比度 ≥ 4.5:1。
-- 皮肤可以整体覆盖这 6 个变量；Jean 快捷菜单（`PetQuickMenu.vue`）目前仍使用自己的 Tailwind 色板，尚未接入。
+- 皮肤可以整体覆盖这 6 个变量。Jean 快捷菜单（`PetQuickMenu.vue`）也使用这组 token：`PET_QUICK_MENU_ROUTES` 的 `color` 与侧栏同一栏目一致（时间线 amber、音乐作品 lavender、演出记录 sky、巡礼 teal），换皮肤时一起变化。
 
 ### 背景舞台
 

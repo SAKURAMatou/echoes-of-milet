@@ -171,7 +171,7 @@ Language blocks live at the record content boundary. Avoid putting `{ zh, ja }` 
 - `isAnniversaryMonth`: backend-derived flag for the current request.
 - `menu.label`: always `ANNIVERSARY`.
 - `menu.targetYear`: latest year during anniversary month, otherwise `null`.
-- `recordYears`: descending archive years.
+- `recordYears`: descending archive years. The archive page shows one CD case per year; the anniversary number on each cover is the record's own `anniversaryNo` for that year, otherwise `year - debutYear` (or counted back from the latest record when `debutDate` is missing).
 - `record.zh` / `record.ja`: complete localized content blocks.
 
 The frontend currently expects 4 chapters in this order: `greeting`, `year`, `songs`, `photos`.

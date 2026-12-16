@@ -11,7 +11,8 @@
           <router-link
             :to="entry.to"
             class="pet-quick-menu__link group flex h-full w-full items-center gap-2 rounded-full border bg-white/90 px-3 text-left shadow-[0_16px_36px_-18px_rgba(15,23,42,0.75)] backdrop-blur-xl transition-[border-color,background-color,box-shadow,transform] hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_20px_40px_-18px_rgba(15,23,42,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-            :class="[entry.colorClasses, isCurrent(entry.routeName) && entry.activeClasses]"
+            :class="{ 'is-current': isCurrent(entry.routeName) }"
+            :style="entry.trackStyle"
             :title="entry.hint"
             :aria-label="entry.hint ? `${entry.label} — ${entry.hint}` : entry.label"
             :aria-current="isCurrent(entry.routeName) ? 'page' : undefined"
@@ -19,7 +20,6 @@
           >
             <span
               class="pet-quick-menu__index grid h-7 w-7 shrink-0 place-items-center rounded-full text-[0.62rem] font-semibold tracking-[0.04em]"
-              :class="entry.badgeClasses"
               aria-hidden="true"
             >
               {{ String(index + 1).padStart(2, '0') }}
@@ -64,39 +64,19 @@ const props = defineProps<{
 const emit = defineEmits<{ navigate: [] }>()
 const route = useRoute()
 
-const colorMap = {
-  amber: {
-    link: 'border-amber-200/90 text-amber-950 focus-visible:ring-amber-300',
-    active: 'border-amber-400 bg-amber-50/95',
-    badge: 'bg-amber-100 text-amber-700 ring-1 ring-amber-200/80',
-  },
-  violet: {
-    link: 'border-violet-200/90 text-violet-950 focus-visible:ring-violet-300',
-    active: 'border-violet-400 bg-violet-50/95',
-    badge: 'bg-violet-100 text-violet-700 ring-1 ring-violet-200/80',
-  },
-  sky: {
-    link: 'border-sky-200/90 text-sky-950 focus-visible:ring-sky-300',
-    active: 'border-sky-400 bg-sky-50/95',
-    badge: 'bg-sky-100 text-sky-700 ring-1 ring-sky-200/80',
-  },
-} as const
-
 const itemWidth = computed(() => (props.isMobile ? 132 : 144))
 const itemHeight = computed(() => (props.isMobile ? 42 : 46))
 
 const menuEntries = computed(() =>
   PET_QUICK_MENU_ROUTES.map((meta) => {
     const textItem = props.text.items[meta.key]
-    const colors = colorMap[meta.color]
     return {
       routeName: meta.routeName,
       label: textItem.label,
       hint: textItem.hint,
       to: withLangParam({ name: meta.routeName }, props.lang),
-      colorClasses: colors.link,
-      activeClasses: colors.active,
-      badgeClasses: colors.badge,
+      // 和侧栏曲目单同一栏目的曲目色；换皮肤时跟着 tokens 变
+      trackStyle: { '--track': `var(--color-echo-track-${meta.color})` } as CSSProperties,
     }
   }),
 )
@@ -140,12 +120,27 @@ function isCurrent(routeName: string) {
   z-index: 1;
 }
 
+/* 颜色全部来自曲目色 --track（见 tokens.css 的 --color-echo-track-*）：
+   原色用于边框、焦点环和当前项，小字与海军蓝按 55% 调和（同侧栏的 --track-text，对比度 ≥ 4.5:1） */
 .pet-quick-menu__link {
+  --track-text: color-mix(in srgb, var(--track) 55%, var(--color-echo-navy));
+  --tw-ring-color: var(--track);
+  border-color: color-mix(in srgb, var(--track) 30%, white);
+  color: var(--track-text);
   transform-origin: center;
 }
 
+.pet-quick-menu__link.is-current {
+  border-color: var(--track);
+  background-color: color-mix(in srgb, var(--track) 9%, white);
+}
+
 .pet-quick-menu__index {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85);
+  background: color-mix(in srgb, var(--track) 14%, white);
+  color: var(--track-text);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    0 0 0 1px color-mix(in srgb, var(--track) 26%, white);
 }
 
 .pet-orbit-enter-active,
