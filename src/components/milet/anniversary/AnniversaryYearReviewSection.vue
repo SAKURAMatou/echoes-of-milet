@@ -68,8 +68,10 @@
           </div>
           <div class="year-ticket-foot">
             <span class="year-ticket-count">{{ counterText }}</span>
-            <span class="year-ticket-progress" aria-hidden="true"><i :style="progressStyle"></i></span>
+            <!-- 只有一条时不轮播，也就不需要进度条和暂停按钮 -->
+            <span v-if="timeline.length > 1" class="year-ticket-progress" aria-hidden="true"><i :style="progressStyle"></i></span>
             <button
+              v-if="timeline.length > 1"
               class="year-ticket-toggle"
               type="button"
               :aria-pressed="paused"
@@ -123,7 +125,7 @@
           :key="node.id"
           type="button"
           class="year-timeline-node"
-          :class="{ 'is-past': index < activeMomentIndex, 'is-active': index === activeMomentIndex }"
+          :class="{ 'is-past': index < activeMomentIndex, 'is-active': index === activeMomentIndex, 'is-lane-1': node.lane === 1 }"
           :data-tone="node.tone"
           :style="{ left: `${node.offset}%` }"
           :aria-current="index === activeMomentIndex ? 'step' : undefined"
@@ -239,6 +241,7 @@ const axis = computed(() => {
         label: monthDay(moment.date),
         tone: momentTone(moment.label),
         offset: props.timeline.length > 1 ? (index / (props.timeline.length - 1)) * 100 : 50,
+        lane: 0,
       })),
     }
   }
@@ -267,10 +270,37 @@ const axis = computed(() => {
       label: monthDay(moment.date),
       tone: momentTone(moment.label),
       offset: value == null ? 0 : offsetOf(value),
+      lane: 0,
     }
   })
-  return { months, years, nodes }
+  return { months, years, nodes: spreadNodes(nodes) }
 })
+
+// 条数不定：日期挨得很近时，节点之间至少留 2.4%，日期标签放不下就换到上面一排
+const nodeGap = 2.4
+const labelGap = 6.5
+function spreadNodes<T extends { offset: number; lane: number }>(nodes: T[]) {
+  const order = nodes.map((_, index) => index).sort((a, b) => nodes[a].offset - nodes[b].offset)
+  for (let step = 1; step < order.length; step += 1) {
+    const previous = nodes[order[step - 1]]
+    const current = nodes[order[step]]
+    current.offset = Math.max(current.offset, previous.offset + nodeGap)
+  }
+  let limit = 100
+  for (let step = order.length - 1; step >= 0; step -= 1) {
+    const current = nodes[order[step]]
+    current.offset = Math.min(current.offset, limit)
+    limit = current.offset - nodeGap
+  }
+  const laneEnds = [-Infinity, -Infinity]
+  for (const index of order) {
+    const node = nodes[index]
+    const lane = node.offset - laneEnds[0] >= labelGap ? 0 : node.offset - laneEnds[1] >= labelGap ? 1 : 0
+    node.lane = lane
+    laneEnds[lane] = node.offset
+  }
+  return nodes
+}
 
 const activeOffset = computed(() => axis.value.nodes[props.activeMomentIndex]?.offset ?? 0)
 
@@ -355,7 +385,7 @@ function handleFocusOut(event: FocusEvent) {
   overflow-wrap: anywhere;
 }
 
-.year-ticket-body { min-width: 0; padding: 1.5rem 1.75rem 4.1rem; }
+.year-ticket-body { min-width: 0; padding: 1.5rem 1.75rem 4.6rem; }
 
 .year-ticket-body h3 {
   margin: 0;
@@ -545,6 +575,8 @@ function handleFocusOut(event: FocusEvent) {
 }
 
 .year-timeline-node.is-active b { bottom: 2.4rem; color: var(--anniv-ink); font-size: 0.78rem; }
+.year-timeline-node.is-lane-1 b { bottom: 3.15rem; }
+.year-timeline-node.is-lane-1.is-active b { bottom: 3.4rem; }
 
 /* 纵向时间轴 */
 .year-list {
@@ -621,7 +653,7 @@ function handleFocusOut(event: FocusEvent) {
   .year-ticket-inner { grid-template-columns: 5.75rem minmax(0, 1fr); min-height: 0; }
   .year-ticket-md { font-size: 1.875rem; }
   .year-ticket-tag { font-size: 0.69rem; padding-inline: 0.5rem; }
-  .year-ticket-body { padding: 1.1rem 1rem 3.9rem; }
+  .year-ticket-body { padding: 1.1rem 1rem 4.3rem; }
   .year-ticket-body h3 { font-size: 1.375rem; }
   .year-ticket-body p { font-size: 0.9rem; line-height: 1.8; }
   .year-ticket-foot { left: 5.75rem; gap: 0.6rem; padding: 0 1rem 0.8rem; }
@@ -631,7 +663,7 @@ function handleFocusOut(event: FocusEvent) {
 @media (max-height: 860px) {
   .is-stage-layout .year-ticket-inner { grid-template-columns: 7rem minmax(0, 1fr); min-height: 12rem; }
   .is-stage-layout .year-ticket-md { font-size: 2.2rem; }
-  .is-stage-layout .year-ticket-body { padding: 1.25rem 1.5rem 3.6rem; }
+  .is-stage-layout .year-ticket-body { padding: 1.25rem 1.5rem 4.3rem; }
   .is-stage-layout .year-ticket-body h3 { font-size: 1.6rem; }
   .is-stage-layout .year-ticket-body p { margin-top: 0.6rem; font-size: 0.94rem; line-height: 1.78; }
   .is-stage-layout .year-ticket-foot { left: 7rem; padding: 0 1.5rem 0.95rem; }

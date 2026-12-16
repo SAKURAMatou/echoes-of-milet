@@ -623,7 +623,7 @@ function canRunMomentTimer() {
     !momentInteractionPaused.value &&
     pageVisible.value &&
     !reducedMotion.value &&
-    content.value.timeline.length > 0
+    content.value.timeline.length > 1
   )
 }
 

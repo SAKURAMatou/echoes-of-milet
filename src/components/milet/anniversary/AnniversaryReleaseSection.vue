@@ -9,16 +9,56 @@
     :aria-hidden="active ? undefined : 'true'"
   >
     <div class="mobile-slide-shell songs-shell mx-auto grid w-full gap-8 md:gap-x-12">
-      <div class="anniversary-copy songs-copy">
-        <p class="anniv-eyebrow">{{ chapter.eyebrow }}</p>
-        <AnniversaryChapterHeading :title="chapter.title" />
-        <p class="anniversary-body anniv-body-text songs-lead">
-          {{
-            lang === 'ja'
-              ? '作品ごとの光を、ひとつずつ spotlight に。'
-              : '让每一张封面带着自己的光，被 spotlight 依次点亮。'
-          }}
-        </p>
+      <!-- 横向舞台：文字和曲目单同在左栏，左栏限高，曲目多时曲目单在栏内滚动；纵向布局下这一层不参与排版 -->
+      <div class="songs-side">
+        <div class="anniversary-copy songs-copy">
+          <p class="anniv-eyebrow">{{ chapter.eyebrow }}</p>
+          <AnniversaryChapterHeading :title="chapter.title" />
+          <p class="anniversary-body anniv-body-text songs-lead">
+            {{
+              lang === 'ja'
+                ? '作品ごとの光を、ひとつずつ spotlight に。'
+                : '让每一张封面带着自己的光，被 spotlight 依次点亮。'
+            }}
+          </p>
+        </div>
+
+        <ol
+          v-if="releases.length"
+          ref="tracksEl"
+          class="songs-tracks anniversary-body"
+          :aria-label="tracksLabel"
+          :data-scroll-region="compact ? undefined : ''"
+        >
+          <li
+            v-for="(release, index) in releases"
+            :key="release.id"
+            class="songs-track"
+            :class="{ 'is-active': index === activeReleaseIndex }"
+          >
+            <button
+              type="button"
+              class="songs-track-button"
+              :aria-current="index === activeReleaseIndex ? 'true' : undefined"
+              @click="$emit('selectRelease', index)"
+            >
+              <span class="songs-track-no">{{ String(index + 1).padStart(2, '0') }}</span>
+              <span class="songs-track-main">
+                <b>{{ release.title }}</b>
+                <small>{{ release.type.toUpperCase() }} · {{ dotDate(release.date) }}</small>
+              </span>
+              <span v-if="index === activeReleaseIndex" class="anniv-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+            </button>
+            <p
+              v-if="index === activeReleaseIndex && release.note"
+              class="songs-track-note"
+              :tabindex="compact ? undefined : 0"
+              :data-scroll-region="compact ? undefined : ''"
+            >
+              {{ release.note }}
+            </p>
+          </li>
+        </ol>
       </div>
 
       <!-- 唱片盒 + 从盒子后面滑出的碟片，碟片中心是当前作品的封面 -->
@@ -53,43 +93,12 @@
           {{ lang === 'ja' ? 'この年の作品記録は準備中です。' : '这一年的发布物记录仍在整理中。' }}
         </p>
       </div>
-
-      <ol v-if="releases.length" class="songs-tracks anniversary-body" :aria-label="tracksLabel">
-        <li
-          v-for="(release, index) in releases"
-          :key="release.id"
-          class="songs-track"
-          :class="{ 'is-active': index === activeReleaseIndex }"
-        >
-          <button
-            type="button"
-            class="songs-track-button"
-            :aria-current="index === activeReleaseIndex ? 'true' : undefined"
-            @click="$emit('selectRelease', index)"
-          >
-            <span class="songs-track-no">{{ String(index + 1).padStart(2, '0') }}</span>
-            <span class="songs-track-main">
-              <b>{{ release.title }}</b>
-              <small>{{ release.type.toUpperCase() }} · {{ dotDate(release.date) }}</small>
-            </span>
-            <span v-if="index === activeReleaseIndex" class="anniv-eq" aria-hidden="true"><i></i><i></i><i></i></span>
-          </button>
-          <p
-            v-if="index === activeReleaseIndex && release.note"
-            class="songs-track-note"
-            :tabindex="compact ? undefined : 0"
-            :data-scroll-region="compact ? undefined : ''"
-          >
-            {{ release.note }}
-          </p>
-        </li>
-      </ol>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import type {
   AnniversaryChapter,
@@ -116,26 +125,71 @@ defineEmits<{
 
 const activeNumber = computed(() => String(props.activeReleaseIndex + 1).padStart(2, '0'))
 const tracksLabel = computed(() => (props.lang === 'ja' ? 'この一年の作品' : '这一年的作品'))
+const tracksEl = ref<HTMLOListElement | null>(null)
+
+// 横向舞台里曲目单可能在栏内滚动：切换作品后，把当前曲目滚到可见处（只在客户端、切换时执行）
+watch(
+  () => props.activeReleaseIndex,
+  async () => {
+    if (props.compact) return
+    await nextTick()
+    const list = tracksEl.value
+    const row = list?.children[props.activeReleaseIndex] as HTMLElement | undefined
+    if (!list || !row || list.scrollHeight <= list.clientHeight) return
+    const top = row.offsetTop
+    const bottom = top + row.offsetHeight
+    if (top >= list.scrollTop && bottom <= list.scrollTop + list.clientHeight) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    list.scrollTo({ top: Math.max(0, top - 4), behavior: reduce ? 'auto' : 'smooth' })
+  },
+)
 </script>
 
 <style scoped>
-/* 横向舞台：左边文字 + 曲目单，右边唱片盒；纵向布局：文字 → 唱片盒 → 曲目单 */
+/* 横向舞台：左栏文字 + 曲目单，右边唱片盒；纵向布局：文字 → 唱片盒 → 曲目单 */
 .songs-shell {
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'copy' 'player' 'tracks';
 }
 
+.songs-side { display: contents; }
+.songs-copy { grid-area: copy; }
+.songs-player { grid-area: player; }
+.songs-tracks { grid-area: tracks; }
+
+/* 左栏最高等于一屏的可用高度；作品条数不定，放不下时只让曲目单在栏内滚动，整章仍留在一屏里 */
 .is-stage-layout .songs-shell {
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  grid-template-rows: auto auto;
-  grid-template-areas: 'copy player' 'tracks player';
-  align-content: center;
-  row-gap: 1.5rem;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'side player';
+  align-items: center;
+  max-height: 100%;
 }
 
-.songs-copy { grid-area: copy; align-self: end; }
-.songs-player { grid-area: player; }
-.songs-tracks { grid-area: tracks; align-self: start; }
+.is-stage-layout .songs-side {
+  display: flex;
+  grid-area: side;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-height: 0;
+  max-height: 100%;
+}
+
+.is-stage-layout .songs-copy { flex: none; }
+
+.is-stage-layout .songs-tracks {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-inline: -4px;
+  padding: 0 4px 1.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-echo-lavender-deep) 32%, transparent) transparent;
+  /* 底部渐隐提示下面还有曲目；滚到底时最后一行落在留白之上 */
+  mask-image: linear-gradient(to bottom, black calc(100% - 1.25rem), transparent);
+}
 
 .songs-lead { margin-top: 1.25rem; max-width: 27rem; }
 
@@ -225,7 +279,6 @@ const tracksLabel = computed(() => (props.lang === 'ja' ? 'この一年の作品
   overflow-y: auto;
   /* 底部渐隐提示还能往下读；滚到底时最后一行落在留白之上，不会被淡掉 */
   mask-image: linear-gradient(to bottom, black calc(100% - 1.6rem), transparent);
-  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--color-echo-lavender-deep) 32%, transparent) transparent;
 }

@@ -81,6 +81,10 @@
           <i class="fw-end-marker" :style="show.endMarker" @animationend.self="emit('showEnd')"></i>
         </div>
 
+        <p v-if="!photos.length" class="fw-empty" role="status">
+          {{ lang === 'ja' ? 'この年の写真は準備中です。' : '这一年的照片仍在整理中。' }}
+        </p>
+
         <button
           v-for="(photo, index) in photos"
           :key="photo.id"
@@ -105,11 +109,11 @@
           </template>
         </button>
 
-        <div class="fw-finale" :style="{ '--tf': `${finaleTime}s` }" aria-hidden="true">
-          <svg class="fw-number" viewBox="0 0 200 220">
+        <div class="fw-finale" :style="{ '--tf': `${finaleTime}s`, '--number-scale': numberBox.scale, '--number-k': numberBox.k }" aria-hidden="true">
+          <svg class="fw-number" :viewBox="`0 0 ${numberBox.width} 220`">
             <g>
-              <text class="is-fill" x="100" y="192" text-anchor="middle" font-size="236">{{ anniversaryNo }}</text>
-              <text class="is-dots" x="100" y="192" text-anchor="middle" font-size="236">{{ anniversaryNo }}</text>
+              <text class="is-fill" :x="numberBox.width / 2" y="192" text-anchor="middle" font-size="236">{{ anniversaryNo }}</text>
+              <text class="is-dots" :x="numberBox.width / 2" y="192" text-anchor="middle" font-size="236">{{ anniversaryNo }}</text>
             </g>
           </svg>
           <p class="fw-greeting">
@@ -233,6 +237,12 @@ const stars = starField(23, 60, 88)
 const glints = waterGlints(24, 26)
 
 const finaleTime = computed(() => fireworksFinaleTime(props.photos.length))
+// 点阵数字的画布随位数变宽（一位数 200，每多一位 +120）；两位数以上整体缩到 80%，不挤占四周的照片
+const numberBox = computed(() => {
+  const digits = Math.max(1, String(props.anniversaryNo).length)
+  const width = 80 + digits * 120
+  return { width, scale: width / 200, k: digits > 1 ? 0.8 : 1 }
+})
 const focusedPhoto = computed(() => (focusedIndex.value == null ? null : props.photos[focusedIndex.value] ?? null))
 
 function percent(value: string, fallback: number) {
@@ -848,6 +858,19 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 
+.fw-empty {
+  position: absolute;
+  left: 50%;
+  bottom: 10%;
+  z-index: 5;
+  margin: 0;
+  color: var(--anniv-soft);
+  font-size: 0.875rem;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
 /* ---------- 终章：点阵数字与贺词 ---------- */
 .fw-finale {
   --number-w: 10.625rem;
@@ -859,15 +882,15 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   pointer-events: none;
-  transform: translate(-50%, calc(var(--number-w) * -0.55 - 0.875rem));
+  transform: translate(-50%, calc(var(--number-w) * var(--number-k, 1) * -0.55 - 0.875rem));
   transition: opacity 220ms ease;
 }
 
 .is-compact-layout .fw-finale { --number-w: min(8rem, 36vw); top: 47%; }
 
 .fw-number {
-  width: var(--number-w);
-  height: calc(var(--number-w) * 1.1);
+  width: calc(var(--number-w) * var(--number-k, 1) * var(--number-scale, 1));
+  height: calc(var(--number-w) * var(--number-k, 1) * 1.1);
   overflow: visible;
 }
 

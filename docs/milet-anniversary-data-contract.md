@@ -176,11 +176,13 @@ Language blocks live at the record content boundary. Avoid putting `{ zh, ja }` 
 
 The frontend currently expects 4 chapters in this order: `greeting`, `year`, `songs`, `photos`.
 
-Recommended item counts:
+Item counts are not fixed. The frontend reads every list's length and lays it out accordingly:
 
-- `timeline`: 3-6 items.
-- `releases`: 3-5 items.
-- `photos`: 12 items recommended. Each photo becomes one firework in the chapter-4 night show, so any count works (the show length grows by 0.5s per photo); 1-16 is the comfortable range.
+- `timeline`: any count (3-6 recommended). The ticket keeps the height of the longest entry; the desktop axis spans at least 12 months from the first entry's month and grows if the dates span longer. Dates that sit close together are spread apart slightly and their labels move to a second row. With a single entry there is no autoplay, progress bar or pause button.
+- `releases`: any count (3-5 recommended). On desktop the track list scrolls inside its column when it does not fit.
+- `anniversaryNo` drives every visible anniversary number (disc label, ring text, finale number, "HAPPY Nth ANNIVERSARY"); two-digit numbers are supported. The year range comes from `debutDate`, or `year - anniversaryNo` when it is missing.
+- Empty `timeline`, `releases` or `photos` show a "still being prepared" line in that chapter.
+- `photos`: up to 12 (the data-admin limit), 12 recommended. Each photo becomes one firework in the chapter-4 night show, so any count works (the show length grows by 0.5s per photo). The compact layout switches to 4 columns only above 12 photos.
 
 Photo text:
 
