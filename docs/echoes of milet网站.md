@@ -189,11 +189,13 @@ SSR 阶段会请求首页数据并注入 initial state，客户端 hydrate 后�
 
 页面内容结构：
 
-- Greeting：周年祝福和页面引导。
-- Year Notes：本年度重要活动或时间线。
-- Songs：本年度发布作品。
-- Photos：精选 12 张 milet の日 照片。
+- Greeting：周年祝福和页面引导（清晨）。
+- Year Notes：本年度重要活动或时间线（白天）。
+- Songs：本年度发布作品（黄昏）。
+- Photos：精选 milet の日 照片（建议 12 张），在夜空中逐张以烟花形式出现，最后是周年数字和礼炮纸屑（夜晚）。
 - Archive：可用年份列表。
+
+四个章节的配色从清晨走到夜晚。版式、烟花播放规则和布局切换见《public-ui-rebuild-two.md》第 10 节。
 
 数据由管理端选择素材后调用 Workers AI 生成 draft，再经人工编辑后发布到 KV。公开端接口：
 

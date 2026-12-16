@@ -233,6 +233,8 @@ historyDirection: 'forward' | 'back' | 'unknown'
 
 不能直接抽取 `AnniversaryEchoRibbon.vue` 作为全站组件。该组件绑定四章节固定节点、桌面/compact 固定路径和 Anniversary 状态机。全站只复用它的颜色、线宽、节点和一次性 pulse 语法。
 
+> 2026-12 更新：周年页已改为“从清晨到夜晚”的四章（见《public-ui-rebuild-two.md》第 10 节），`AnniversaryEchoRibbon.vue` 已删除。章节之间的衔接改由共享天空 `AnniversarySky` 和章节导航上的日程线承担，上面两条中关于 `AnniversaryEchoRibbon` 的说明不再适用；全局层对 Anniversary 仍只做短暂入口交接。
+
 ### 7.2 `EchoScrollProgress.vue`
 
 读取 `pageScroll.state.progress`，在 Header 下方显示一条低幅度波形或细线：

@@ -42,22 +42,21 @@ const nextLabel = computed(() => (props.lang === 'ja' ? '次の章' : '下一章
 </script>
 
 <style scoped>
+/* 左右两侧的半圆翻章按钮，颜色跟随当前时段（见 MiletAnniversaryView 的 --anniv-control-*） */
 .chapter-control {
   position: absolute;
   top: 50%;
   z-index: 30;
   display: flex;
-  width: 5.6rem;
-  min-height: 11rem;
+  width: 4.5rem;
+  min-height: 10rem;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  background: rgba(255, 255, 255, 0.38);
-  color: color-mix(in srgb, var(--color-echo-teal-deep) 90%, transparent);
-  text-transform: uppercase;
-  backdrop-filter: blur(12px);
-  box-shadow: 0 24px 70px -54px rgba(31, 43, 53, 0.95);
+  border: 1px solid var(--anniv-control-border);
+  background: var(--anniv-control-bg);
+  color: var(--anniv-control-ink);
+  backdrop-filter: blur(10px);
   transform: translateY(-50%);
   transition:
     transform var(--anniversary-micro-duration, 180ms) ease,
@@ -77,21 +76,21 @@ const nextLabel = computed(() => (props.lang === 'ja' ? '次の章' : '下一章
 }
 
 .chapter-control span {
-  font-size: 2.2rem;
-  font-weight: 800;
+  font-size: 1.9rem;
+  font-weight: 700;
   line-height: 1;
 }
 
 .chapter-control em {
   font-size: 0.66rem;
   font-style: normal;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.12em;
   writing-mode: vertical-rl;
 }
 
 .chapter-control:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--anniv-control-bg-hover);
 }
 
 .chapter-control-prev:hover:not(:disabled) {
@@ -103,7 +102,7 @@ const nextLabel = computed(() => (props.lang === 'ja' ? '次の章' : '下一章
 }
 
 .chapter-control:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-echo-teal-deep) 55%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--color-echo-track-lavender) 60%, transparent);
   outline-offset: 4px;
 }
 
@@ -116,11 +115,11 @@ const nextLabel = computed(() => (props.lang === 'ja' ? '次の章' : '下一章
 @keyframes chapter-control-hint {
   0%,
   100% {
-    opacity: 0.42;
+    opacity: 0.5;
   }
 
   45% {
-    opacity: 0.82;
+    opacity: 0.9;
   }
 }
 

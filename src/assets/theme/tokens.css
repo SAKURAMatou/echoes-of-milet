@@ -38,6 +38,8 @@
   --font-accent:
     'Montserrat', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC',
     'Microsoft YaHei', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+  /* 等宽：照片日期戳等像机器打印出来的小字 */
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Courier New', monospace;
 
   /* ---------- 品牌色 ---------- */
   --color-echo-teal: #317f8d; /* 主强调色：标签、链接、按钮 */
@@ -61,6 +63,51 @@
   --color-echo-track-lavender: #7a6cb2; /* 藤紫：DISCOGRAPHY、ANNIVERSARY */
   --color-echo-track-sage: #4a8769; /* 鼠尾草绿：NEWS、ABOUT ME */
   --color-echo-track-teal: #317f8d; /* 青碧：PILGRIMAGE */
+
+  /* ---------- 藤紫 ---------- */
+  /* 周年页贯穿四章的主色（按钮、导航下划线、小标题短横）。主色本身沿用 --color-echo-track-lavender */
+  --color-echo-lavender-deep: #5d4f9a; /* 浅色底上的小字（≥4.5:1） */
+  --color-echo-lavender-button: #6857ab; /* 主按钮渐变深端，白字 5.9:1 */
+  --color-echo-lavender-light: #8d7ed6; /* 主按钮渐变浅端 */
+  --color-echo-lavender-soft: #b9a9ff; /* 夜色上的下划线、纸胶带 */
+  --color-echo-lavender-pale: #d9cffc; /* 夜色上的小标题 */
+
+  /* ---------- 周年页：一天的时段 ---------- */
+  /* 四章依次是清晨 → 午后 → 黄昏 → 夜晚；同一条地平线（90.6%）和水面贯穿四章。
+     对比度：海军蓝在清晨、午后底色上 ≥8:1；黄昏天顶只有 4.4:1，所以黄昏章正文用海军蓝、导航加浅色玻璃条。 */
+  --color-echo-dawn-sky-top: #dfe3f6;
+  --color-echo-dawn-sky-mid: #efe6f3;
+  --color-echo-dawn-horizon: #fbd9d2;
+  --color-echo-dawn-water: #c3c8e6;
+  --color-echo-dawn-light: #f2b8c6; /* 清晨的光：玫瑰粉 */
+  --color-echo-day-sky-top: #a9cdf2;
+  --color-echo-day-sky-mid: #d8e9f8;
+  --color-echo-day-horizon: #f4f1e8;
+  --color-echo-day-water: #9fbde4;
+  --color-echo-dusk-sky-top: #7f8fcf;
+  --color-echo-dusk-sky-mid: #c6a9d6;
+  --color-echo-dusk-coral: #f2b9a8;
+  --color-echo-dusk-horizon: #ffd49a;
+  --color-echo-dusk-water: #847bb4;
+  --color-echo-night-sky-top: #0b1228;
+  --color-echo-night-sky-upper: #131f3d;
+  --color-echo-night-sky-mid: #1d2a54;
+  --color-echo-night-sky-low: #352f6c;
+  --color-echo-night-glow: #6656a0;
+  --color-echo-night-afterglow: #b88bb3;
+  --color-echo-night-horizon: #e6b4b4;
+  --color-echo-night-water: #262a58;
+  --color-echo-night-water-deep: #161b38;
+  --color-echo-night-ink: #f5f3ff; /* 夜色上的文字 */
+
+  /* ---------- 周年页：烟花与纸屑 ---------- */
+  --color-echo-spark-lilac: #c4b5ff;
+  --color-echo-spark-gold: #ffd479;
+  --color-echo-spark-sky: #9fd8ff;
+  --color-echo-spark-rose: #ffadd2;
+  --color-echo-spark-white: #e9e4ff;
+  --color-echo-spark-finale: #ffd98a; /* 终章金色菊花 */
+  --color-echo-film-stamp: #ffb35c; /* 胶片相机的橙色日期戳 */
 
   /* ---------- 背景舞台 ---------- */
   /* 桌面端通用背景（SiteStage.vue）：内容区后面的墙面渐变，右侧叠一张淡化的人物照片 */
