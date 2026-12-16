@@ -8,7 +8,7 @@
     :inert="active ? undefined : true"
     :aria-hidden="active ? undefined : 'true'"
   >
-    <!-- 背景：纵向布局时自带夜空与水面；烟花放映时承载天空里的小烟花、天空闪光和水面倒影 -->
+    <!-- 背景：纵向布局时自带夜空与水面；烟花放映时在这里的画布上画远处的小烟花、被照亮的天空、烟和水面倒影 -->
     <div ref="backdropEl" class="fw-backdrop" aria-hidden="true">
       <template v-if="compact">
         <i v-for="star in stars" :key="star.id" class="fw-star" :style="star.style"></i>
@@ -18,21 +18,8 @@
           <i class="fw-horizon"></i>
           <i v-for="glint in glints" :key="glint.id" class="fw-glint" :style="glint.style"></i>
         </template>
-        <template v-if="show">
-          <i v-for="item in show.reflections" :key="`${show.key}-${item.id}`" class="fw-reflect" :class="item.className" :style="item.style"></i>
-        </template>
       </div>
-      <template v-if="show">
-        <div :key="`sky-${show.key}`" class="fw-sky-show">
-          <i class="fw-sky-flash" :style="show.skyFlash"></i>
-          <i v-for="item in show.skyTrails" :key="item.id" class="fw-trail" :style="item.style"></i>
-          <div v-for="burst in show.skyBursts" :key="burst.id" class="fw-burst" :style="burst.style">
-            <i class="fw-flash" :style="burst.flash"></i>
-            <i v-for="spark in burst.sparks" :key="spark.id" class="fw-spark" :style="spark.style"></i>
-            <i v-for="crackle in burst.crackles" :key="crackle.id" class="fw-crackle" :style="crackle.style"></i>
-          </div>
-        </div>
-      </template>
+      <canvas v-if="show" :key="`sky-${show.key}`" ref="skyCanvasEl" class="fw-canvas"></canvas>
     </div>
 
     <div class="mobile-slide-shell photos-shell mx-auto grid w-full items-center gap-8 md:gap-x-10">
@@ -68,17 +55,10 @@
         @click="handleStageClick"
         @keydown.esc="focusedIndex = null"
       >
+        <!-- 照片烟花与终章画在叠在照片上方的画布里；画布和背景一样大，炸开的星点不会被舞台边缘裁掉 -->
         <div v-if="show" :key="`show-${show.key}`" class="fw-show" aria-hidden="true">
-          <i v-for="item in show.trails" :key="item.id" class="fw-trail" :style="item.style"></i>
-          <div v-for="burst in show.bursts" :key="burst.id" class="fw-burst" :style="burst.style">
-            <i class="fw-flash" :style="burst.flash"></i>
-            <i v-for="spark in burst.sparks" :key="spark.id" class="fw-spark" :style="spark.style"></i>
-            <i v-for="crackle in burst.crackles" :key="crackle.id" class="fw-crackle" :style="crackle.style"></i>
-          </div>
-          <div class="fw-burst" :style="show.willow.style">
-            <i v-for="drop in show.willow.drops" :key="drop.id" class="fw-willow" :style="drop.style"></i>
-          </div>
-          <i class="fw-end-marker" :style="show.endMarker" @animationend.self="emit('showEnd')"></i>
+          <canvas ref="frontCanvasEl" class="fw-canvas" :style="show.frontBox"></canvas>
+          <i ref="endMarkerEl" class="fw-end-marker" :style="show.endMarker" @animationend.self="emit('showEnd')"></i>
         </div>
 
         <p v-if="!photos.length" class="fw-empty" role="status">
@@ -148,12 +128,22 @@ import { RouterLink } from 'vue-router'
 import type { AnniversaryChapter, AnniversaryLang, AnniversaryPhoto } from '@/composables/miletAnniversary'
 import AnniversaryChapterHeading from './AnniversaryChapterHeading.vue'
 import {
+  addRocket,
+  addShell,
+  createFireworksRenderer,
+  createFireworksScene,
+  parseCssColor,
+  type FireworksRenderer,
+  type FireworksScene,
+  type Rgb,
+  type ShellKind,
+} from './fireworksCanvas'
+import {
   anniversaryImageUrl,
   fireworksFinaleTime,
   fireworksFirstLaunch as firstLaunch,
   fireworksLaunchStep as launchStep,
   ordinalSuffix,
-  seededRandom,
   starField,
   waterGlints,
 } from './anniversaryDisplay'
@@ -182,29 +172,9 @@ const emit = defineEmits<{
   (event: 'stageVisibility', visible: boolean): void
 }>()
 
-interface Particle {
-  id: string
-  style: Record<string, string>
-  className?: string
-}
-
-interface Burst {
-  id: string
-  style: Record<string, string>
-  flash: Record<string, string>
-  sparks: Particle[]
-  crackles: Particle[]
-}
-
 interface FireworksShow {
   key: number
-  trails: Particle[]
-  bursts: Burst[]
-  willow: { style: Record<string, string>; drops: Particle[] }
-  skyTrails: Particle[]
-  skyBursts: Burst[]
-  skyFlash: Record<string, string>
-  reflections: Particle[]
+  frontBox: Record<string, string>
   endMarker: Record<string, string>
 }
 
@@ -222,12 +192,30 @@ const palette = [
   'var(--color-echo-spark-rose)',
   'var(--color-echo-spark-white)',
 ]
+// 画布用的颜色：前 5 个和照片的 --c 一一对应，之后是终章金色
+const canvasColorNames = [
+  '--color-echo-spark-lilac',
+  '--color-echo-spark-gold',
+  '--color-echo-spark-sky',
+  '--color-echo-spark-rose',
+  '--color-echo-spark-white',
+  '--color-echo-spark-finale',
+]
+const GOLD = 1
+const WHITE = 4
+const FINALE = 5
+const LILAC = 0
+// 照片烟花轮流换四种：菊、牡丹（中途变色）、芯入菊、千轮（熄灭处噼啪闪光）
+const shellKinds: ShellKind[] = ['chrysanthemum', 'peony', 'pistil', 'crackle']
 const twinkles = ['top-left', 'top-right', 'bottom-right', 'middle-left']
 const captionId = 'anniversary-photo-caption'
 
 const backdropEl = ref<HTMLElement | null>(null)
 const waterEl = ref<HTMLElement | null>(null)
 const stageEl = ref<HTMLElement | null>(null)
+const frontCanvasEl = ref<HTMLCanvasElement | null>(null)
+const skyCanvasEl = ref<HTMLCanvasElement | null>(null)
+const endMarkerEl = ref<HTMLElement | null>(null)
 const show = shallowRef<FireworksShow | null>(null)
 const focusedIndex = ref<number | null>(null)
 const captionStyle = ref<Record<string, string>>({})
@@ -377,84 +365,14 @@ function handleStageClick(event: MouseEvent) {
 
 // ---------- 烟花放映：只在客户端、放映开始的那一刻按舞台实际尺寸生成 ----------
 
-function burst(
-  id: string,
-  x: number,
-  y: number,
-  time: number,
-  options: {
-    color: string
-    duration: number
-    seed: number
-    flash: number
-    radius: number
-    rings: Array<{ count: number; radius: number; color: string; length: number; delay: number }>
-    crackles: number
-    gravity?: number
-    opacity?: number
-  },
-): Burst {
-  const next = seededRandom(options.seed)
-  const sparks: Particle[] = []
-  options.rings.forEach((ring, ringIndex) => {
-    for (let k = 0; k < ring.count; k += 1) {
-      sparks.push({
-        id: `${id}-s${ringIndex}-${k}`,
-        style: {
-          '--a': `${((360 / ring.count) * k + next() * 8).toFixed(1)}deg`,
-          '--r': `${(ring.radius * (0.86 + next() * 0.22)).toFixed(1)}px`,
-          '--len': `${(ring.length * (0.8 + next() * 0.4)).toFixed(1)}px`,
-          '--c': ring.color,
-          '--dur': `${(options.duration * (0.9 + next() * 0.2)).toFixed(2)}s`,
-          '--t': `${(time + ring.delay).toFixed(2)}s`,
-        },
-      })
-    }
-  })
-  const crackles: Particle[] = Array.from({ length: options.crackles }, (_, k) => {
-    const theta = next() * Math.PI * 2
-    const distance = options.radius * (0.55 + next() * 0.5)
-    return {
-      id: `${id}-c${k}`,
-      style: {
-        left: `${(Math.cos(theta) * distance).toFixed(1)}px`,
-        top: `${(Math.sin(theta) * distance + 10).toFixed(1)}px`,
-        '--c': options.color,
-        '--t': `${(time + options.duration * 0.62 + next() * 0.35).toFixed(2)}s`,
-      },
-    }
-  })
-  return {
-    id,
-    style: {
-      left: `${x.toFixed(1)}px`,
-      top: `${y.toFixed(1)}px`,
-      '--t': `${time.toFixed(2)}s`,
-      '--bd': `${(options.duration + 0.3).toFixed(2)}s`,
-      '--g': `${options.gravity ?? 16}px`,
-      ...(options.opacity ? { opacity: String(options.opacity) } : {}),
-    },
-    flash: { '--c': options.color, '--fs': `${Math.round(options.flash)}px`, '--t': `${time.toFixed(2)}s` },
-    sparks,
-    crackles,
-  }
+interface BuiltShow {
+  meta: FireworksShow
+  scene: FireworksScene
+  width: number
+  height: number
 }
 
-function trail(id: string, x: number, y: number, time: number, rise: number, color: string, duration = 0.55): Particle {
-  return {
-    id,
-    style: {
-      left: `${x.toFixed(1)}px`,
-      top: `${y.toFixed(1)}px`,
-      '--t': `${time.toFixed(2)}s`,
-      '--rise': `${Math.round(rise)}px`,
-      '--c': color,
-      '--rd': `${duration}s`,
-    },
-  }
-}
-
-function buildShow(key: number): FireworksShow | null {
+function buildShow(key: number): BuiltShow | null {
   const stage = stageEl.value
   const backdrop = backdropEl.value
   const water = waterEl.value
@@ -465,149 +383,191 @@ function buildShow(key: number): FireworksShow | null {
   const stageRect = stage.getBoundingClientRect()
   const backdropRect = backdrop.getBoundingClientRect()
   const waterRect = water.getBoundingClientRect()
+  if (!backdropRect.width || !backdropRect.height) return null
+  // 所有坐标都换算到背景（整个章节）上：两张画布都和背景一样大
   const offsetX = stageRect.left - backdropRect.left
   const offsetY = stageRect.top - backdropRect.top
+  const horizon = waterRect.top - backdropRect.top
   const compact = props.compact
   const scale = compact ? Math.max(0.75, Math.min(1.2, width / 322)) : Math.max(0.8, Math.min(1.15, width / 700))
   const finale = finaleTime.value
-
-  const trails: Particle[] = []
-  const bursts: Burst[] = []
-  const reflections: Particle[] = []
+  const scene = createFireworksScene({ top: horizon, height: waterRect.height })
 
   layouts.value.forEach((layout, index) => {
-    const color = palette[index % palette.length]
+    const color = index % 5
     const photoWidth = (layout.w / 100) * width
-    const cx = (layout.x / 100) * width + photoWidth / 2
-    const cy = (layout.y / 100) * height + (photoWidth * 1.25) / 2
+    const cx = offsetX + (layout.x / 100) * width + photoWidth / 2
+    const cy = offsetY + (layout.y / 100) * height + (photoWidth * 1.25) / 2
     const time = firstLaunch + index * launchStep
-    trails.push(trail(`t${index}`, cx, cy, time, height - cy + (compact ? 160 : 230), color))
-    const radius = (compact ? 62 : 70 + photoWidth * 0.35) * scale
-    bursts.push(
-      burst(`b${index}`, cx, cy, time + 0.55, {
-        color,
-        duration: 1.05,
-        seed: 100 + index,
-        flash: photoWidth * 1.5,
-        radius,
-        rings: [{ count: compact ? 14 : 20, radius, color, length: (compact ? 13 : 18) * scale, delay: 0 }],
-        crackles: compact ? 5 : 8,
-      }),
-    )
-    reflections.push({
-      id: `r${index}`,
-      style: { left: `${(stageRect.left + cx - waterRect.left).toFixed(1)}px`, '--c': color, '--t': `${(time + 0.55).toFixed(2)}s` },
+    addRocket(scene, { x: cx, y: cy, fromY: horizon, t: time, dur: 0.55, color: GOLD, scale, seed: 100 + index })
+    addShell(scene, {
+      kind: shellKinds[index % shellKinds.length],
+      x: cx,
+      y: cy,
+      t: time + 0.55,
+      radius: (compact ? 76 : 88 + photoWidth * 0.5) * scale,
+      color,
+      accent: color === GOLD ? WHITE : index % 4 === 1 ? (color + 2) % 5 : GOLD,
+      sparkle: WHITE,
+      count: compact ? 42 : 64,
+      scale,
+      seed: 200 + index,
     })
   })
 
-  // 终章：金色菊花 + 内圈紫色 + 垂柳
-  const fx = width / 2
-  const fy = height * (compact ? 0.47 : 0.45)
-  const outer = (compact ? 150 : 250) * scale
-  const inner = (compact ? 96 : 160) * scale
-  trails.push(trail('t-finale', fx, fy, finale - 0.62, height - fy + (compact ? 180 : 260), 'var(--color-echo-spark-finale)', 0.62))
-  bursts.push(
-    burst('b-finale', fx, fy, finale, {
-      color: 'var(--color-echo-spark-finale)',
-      duration: 1.55,
-      seed: 777,
-      flash: (compact ? 200 : 300) * scale,
-      radius: outer,
-      gravity: 28,
-      crackles: 18,
-      rings: [
-        { count: 40, radius: outer, color: 'var(--color-echo-spark-finale)', length: (compact ? 20 : 28) * scale, delay: 0 },
-        { count: 26, radius: inner, color: 'var(--color-echo-spark-lilac)', length: (compact ? 14 : 20) * scale, delay: 0.1 },
-      ],
-    }),
-  )
-  const willowNext = seededRandom(99)
-  const drops: Particle[] = Array.from({ length: 36 }, (_, k) => {
-    const theta = (Math.PI * 2 * k) / 36 + willowNext() * 0.1
-    const reach = (compact ? 120 : 200) * scale * (0.85 + willowNext() * 0.3)
-    return {
-      id: `w${k}`,
-      style: {
-        '--dx': `${(Math.cos(theta) * reach).toFixed(1)}px`,
-        '--dy': `${(Math.sin(theta) * reach * 0.85).toFixed(1)}px`,
-        '--fall': `${Math.round(((compact ? 120 : 190) + willowNext() * 80) * scale)}px`,
-        '--dur': `${(3.1 + willowNext() * 0.6).toFixed(2)}s`,
-        '--t': `${(finale + 0.05).toFixed(2)}s`,
-      },
-    }
-  })
-  reflections.push({
-    id: 'r-finale',
-    className: 'is-big',
-    style: { left: `${(stageRect.left + fx - waterRect.left).toFixed(1)}px`, '--c': 'var(--color-echo-spark-finale)', '--t': `${finale.toFixed(2)}s` },
+  // 终章：金色冠菊（长拖尾慢慢垂下）+ 薰衣草色的芯 + 碎金闪光
+  const fx = offsetX + width / 2
+  const fy = offsetY + height * (compact ? 0.47 : 0.45)
+  addRocket(scene, { x: fx, y: fy, fromY: horizon, t: finale - 0.62, dur: 0.62, color: FINALE, scale, seed: 777 })
+  addShell(scene, {
+    kind: 'kamuro',
+    x: fx,
+    y: fy,
+    t: finale,
+    radius: (compact ? 150 : 250) * scale,
+    color: FINALE,
+    accent: LILAC,
+    sparkle: WHITE,
+    count: compact ? 100 : 150,
+    scale,
+    seed: 777,
   })
 
-  // 背景天空里的三朵小烟花，只烘托气氛（纵向布局不放）
-  const skyTrails: Particle[] = []
-  const skyBursts: Burst[] = []
+  // 背景天空里的远处小烟花，只烘托气氛；终章前后再各补一发（纵向布局不放）
   if (!compact) {
-    const skyWidth = backdropRect.width
-    const skyHeight = backdropRect.height
-    const background: Array<[number, number, number, string]> = [
-      [0.16, 0.2, 1.7, 'var(--color-echo-spark-sky)'],
-      [0.9, 0.16, 3.3, 'var(--color-echo-spark-rose)'],
-      [0.3, 0.12, 4.9, 'var(--color-echo-spark-gold)'],
+    const background: Array<[number, number, number, number]> = [
+      [0.16, 0.2, 1.7, 2],
+      [0.9, 0.16, 3.3, 3],
+      [0.3, 0.12, 4.9, 1],
     ]
     background
-      .filter(([, , time]) => time < finale)
+      .filter(([, , time]) => time < finale - 0.6)
+      .concat([
+        [0.07, 0.24, finale - 0.3, 0],
+        [0.93, 0.2, finale + 0.45, 2],
+      ])
       .forEach(([rx, ry, time, color], index) => {
-        const x = rx * skyWidth
-        const y = ry * skyHeight
-        skyTrails.push(trail(`st${index}`, x, y, time - 0.55, skyHeight * 0.85 - y, color))
-        skyBursts.push(
-          burst(`sb${index}`, x, y, time, {
-            color,
-            duration: 1.1,
-            seed: 300 + index,
-            flash: 80,
-            radius: 60,
-            opacity: 0.55,
-            crackles: 8,
-            rings: [{ count: 16, radius: 60, color, length: 14, delay: 0 }],
-          }),
-        )
+        const x = rx * backdropRect.width
+        const y = ry * backdropRect.height
+        addRocket(scene, { x, y, fromY: horizon, t: time - 0.55, dur: 0.55, color: GOLD, scale: 0.8, seed: 300 + index, far: true })
+        addShell(scene, {
+          kind: index % 2 ? 'peony' : 'chrysanthemum',
+          x,
+          y,
+          t: time,
+          radius: 60,
+          color,
+          accent: (color + 2) % 5,
+          sparkle: WHITE,
+          count: 34,
+          scale: 0.8,
+          seed: 400 + index,
+          far: true,
+        })
       })
   }
 
   return {
-    key,
-    trails,
-    bursts,
-    willow: {
-      style: { left: `${fx.toFixed(1)}px`, top: `${fy.toFixed(1)}px`, '--t': `${finale.toFixed(2)}s`, '--bd': '0.1s', '--g': '0px' },
-      drops,
+    meta: {
+      key,
+      frontBox: {
+        left: `${(-offsetX).toFixed(1)}px`,
+        top: `${(-offsetY).toFixed(1)}px`,
+        width: `${backdropRect.width.toFixed(1)}px`,
+        height: `${backdropRect.height.toFixed(1)}px`,
+      },
+      // 最后一片纸屑落完的时间点：通知页面放映结束；它的动画时间也是画布的时钟
+      endMarker: { '--t': `${(finale + 4.4).toFixed(2)}s` },
     },
-    skyTrails,
-    skyBursts,
-    skyFlash: {
-      '--t': `${finale.toFixed(2)}s`,
-      '--fx': `${(((offsetX + fx) / Math.max(1, backdropRect.width)) * 100).toFixed(1)}%`,
-      '--fy': `${(((offsetY + fy) / Math.max(1, backdropRect.height)) * 100).toFixed(1)}%`,
-    },
-    reflections,
-    // 最后一片纸屑落完的时间点，用来通知页面放映结束
-    endMarker: { '--t': `${(finale + 4.4).toFixed(2)}s` },
+    scene,
+    width: backdropRect.width,
+    height: backdropRect.height,
   }
+}
+
+let renderer: FireworksRenderer | null = null
+let frame = 0
+let lastTime = -1
+let fallbackTime = 0
+let fallbackNow = 0
+
+/**
+ * 画布的时钟直接读结束标记的 CSS 动画时间：暂停（翻走章节、切走标签页、滚出视口）时它和照片的动画一起停，
+ * 不会错位。浏览器不支持 getAnimations 时退回自己计时，暂停期间不前进。
+ */
+function showTime(now: number) {
+  const animation = endMarkerEl.value?.getAnimations?.()[0]
+  const current = animation?.currentTime
+  if (typeof current === 'number') return current / 1000
+  if (fallbackNow && !props.fireworksPaused) fallbackTime += (now - fallbackNow) / 1000
+  fallbackNow = now
+  return fallbackTime
+}
+
+function renderFrame(now: number) {
+  frame = requestAnimationFrame(renderFrame)
+  if (!renderer) return
+  const time = showTime(now)
+  if (time === lastTime) return
+  lastTime = time
+  renderer.draw(time)
+}
+
+function stopRenderer() {
+  if (frame) cancelAnimationFrame(frame)
+  frame = 0
+  renderer = null
+  lastTime = -1
+  fallbackTime = 0
+  fallbackNow = 0
+}
+
+function startRenderer(built: BuiltShow) {
+  const front = frontCanvasEl.value
+  const sky = skyCanvasEl.value
+  const stage = stageEl.value
+  if (!front || !sky || !stage || typeof window === 'undefined') return
+  const styles = getComputedStyle(stage)
+  const colors = canvasColorNames.map((name) => parseCssColor(styles.getPropertyValue(name).trim(), [255, 236, 200]))
+  const white: Rgb = [255, 255, 255]
+  // 前景画布最多 2 倍像素，整张超过约 420 万像素时降低倍率；背景只有柔光和远处小烟花，用 1 倍
+  const area = built.width * built.height
+  const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4_200_000 / Math.max(1, area)))
+  renderer = createFireworksRenderer({
+    front,
+    sky,
+    scene: built.scene,
+    colors,
+    hot: white,
+    smoke: parseCssColor(styles.getPropertyValue('--color-echo-night-ink').trim(), white),
+    width: built.width,
+    height: built.height,
+    frontDpr: Math.max(1, dpr),
+    skyDpr: 1,
+  })
+  if (renderer) frame = requestAnimationFrame(renderFrame)
 }
 
 watch(
   () => [props.fireworksRun, props.fireworksState] as const,
   ([run, state], previous) => {
     if (state !== 'playing') {
+      stopRenderer()
       show.value = null
       return
     }
     if (previous && previous[0] === run && previous[1] === 'playing' && show.value) return
     focusedIndex.value = null
+    stopRenderer()
     show.value = null
-    void nextTick(() => {
+    void nextTick(async () => {
       if (props.fireworksState !== 'playing' || props.fireworksRun !== run) return
-      show.value = buildShow(run)
+      const built = buildShow(run)
+      show.value = built?.meta ?? null
+      if (!built) return
+      await nextTick()
+      if (show.value?.key !== run || props.fireworksState !== 'playing') return
+      startRenderer(built)
     })
   },
 )
@@ -638,6 +598,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  stopRenderer()
   stageObserver?.disconnect()
   stageObserver = null
 })
@@ -707,30 +668,12 @@ onBeforeUnmount(() => {
   animation: fw-glint var(--glint-duration) ease-in-out var(--glint-delay) infinite alternate;
 }
 
-.fw-reflect {
-  position: absolute;
-  top: 6%;
-  width: 140px;
-  height: 70%;
-  margin-left: -70px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--c), transparent);
-  filter: blur(5px);
-  opacity: 0;
-  transform: scaleX(1.6);
-  animation: fw-reflect 1.1s ease-out var(--t) both;
-}
-
-.fw-reflect.is-big { width: 360px; margin-left: -180px; animation-duration: 2.2s; }
-
-.fw-sky-show { position: absolute; inset: 0; }
-
-.fw-sky-flash {
+.fw-canvas {
   position: absolute;
   inset: 0;
-  background: radial-gradient(48% 52% at var(--fx, 62%) var(--fy, 44%), color-mix(in srgb, var(--color-echo-spark-finale) 32%, transparent), transparent 70%);
-  opacity: 0;
-  animation: fw-sky-flash 1.6s ease-out var(--t) both;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 /* ---------- 舞台 ---------- */
@@ -748,6 +691,8 @@ onBeforeUnmount(() => {
 }
 
 .fw-show { position: absolute; inset: 0; pointer-events: none; }
+/* 前景画布的位置和尺寸由脚本按背景算出（覆盖整个章节），叠在照片（2）之上、终章数字（4）之下 */
+.fw-show .fw-canvas { inset: auto; z-index: 3; }
 
 /* 外层负责位置、倾斜、悬停放大和变暗；内层相框负责放映时的显影动画，两者互不覆盖 */
 .fw-photo {
@@ -985,88 +930,6 @@ onBeforeUnmount(() => {
 .is-paused,
 .is-paused * { animation-play-state: paused !important; }
 
-.fw-trail {
-  position: absolute;
-  z-index: 3;
-  width: 2px;
-  height: 72px;
-  margin-left: -1px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #fff, var(--c) 22%, transparent);
-  filter: drop-shadow(0 0 4px var(--c));
-  opacity: 0;
-  animation: fw-rise var(--rd, 0.55s) cubic-bezier(0.25, 0.6, 0.35, 1) var(--t) both;
-}
-
-.fw-burst {
-  position: absolute;
-  z-index: 3;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-  animation: fw-drop var(--bd, 1.3s) ease-in var(--t) both;
-}
-
-.fw-flash {
-  position: absolute;
-  left: calc(var(--fs) / -2);
-  top: calc(var(--fs) / -2);
-  width: var(--fs);
-  height: var(--fs);
-  border-radius: 50%;
-  background: radial-gradient(circle, #fff 0, var(--c) 22%, transparent 64%);
-  opacity: 0;
-  animation: fw-flash 0.65s ease-out var(--t) both;
-}
-
-.fw-spark {
-  position: absolute;
-  left: 0;
-  top: -1px;
-  width: var(--len);
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, transparent, var(--c) 55%, #fff);
-  opacity: 0;
-  transform-origin: 0 50%;
-  animation: fw-spark var(--dur) cubic-bezier(0.1, 0.75, 0.25, 1) var(--t) both;
-}
-
-.fw-crackle {
-  position: absolute;
-  width: 3px;
-  height: 3px;
-  margin: -1.5px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 6px 1px var(--c);
-  opacity: 0;
-  animation: fw-crackle 0.55s steps(2) var(--t) both;
-}
-
-.fw-willow {
-  position: absolute;
-  width: 3px;
-  height: 3px;
-  margin: -1.5px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--color-echo-spark-finale) 70%, white);
-  box-shadow: 0 0 6px 2px color-mix(in srgb, var(--color-echo-spark-finale) 80%, transparent);
-  opacity: 0;
-  animation: fw-willow var(--dur) linear var(--t) both;
-}
-
-.fw-willow::before {
-  content: '';
-  position: absolute;
-  left: 0.5px;
-  bottom: 2px;
-  width: 2px;
-  height: 22px;
-  border-radius: 2px;
-  background: linear-gradient(0deg, color-mix(in srgb, var(--color-echo-spark-finale) 85%, transparent), transparent);
-}
-
 .fw-end-marker {
   position: absolute;
   width: 0;
@@ -1076,8 +939,6 @@ onBeforeUnmount(() => {
 
 @keyframes fw-twinkle-star { from { opacity: var(--star-opacity); } to { opacity: calc(var(--star-opacity) * 0.25); } }
 @keyframes fw-glint { from { opacity: 0.12; transform: translateX(-6px); } to { opacity: 0.55; transform: translateX(6px); } }
-@keyframes fw-reflect { 0% { opacity: 0; } 18% { opacity: 0.7; } 100% { opacity: 0; transform: scaleX(2.4); } }
-@keyframes fw-sky-flash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
 
 @keyframes fw-photo-in {
   0% { opacity: 0; transform: scale(0.2); filter: brightness(3) blur(8px); }
@@ -1085,19 +946,6 @@ onBeforeUnmount(() => {
   100% { opacity: 1; transform: scale(1); filter: brightness(1) blur(0); }
 }
 
-@keyframes fw-rise { 0% { opacity: 0; transform: translateY(var(--rise)); } 10% { opacity: 1; } 86% { opacity: 1; } 100% { opacity: 0; transform: translateY(0); } }
-@keyframes fw-drop { from { transform: translateY(0); } to { transform: translateY(var(--g, 16px)); } }
-@keyframes fw-flash { 0% { opacity: 0; transform: scale(0.2); } 15% { opacity: 1; } 100% { opacity: 0; transform: scale(1.7); } }
-@keyframes fw-spark { 0% { opacity: 0; transform: rotate(var(--a)) translateX(4px) scaleX(0.2); } 8% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--r)) scaleX(1); } }
-@keyframes fw-crackle { 0% { opacity: 0; } 25% { opacity: 1; } 50% { opacity: 0.15; } 75% { opacity: 1; } 100% { opacity: 0; } }
-
-@keyframes fw-willow {
-  0% { opacity: 0; transform: translate(0, 0); animation-timing-function: cubic-bezier(0.1, 0.8, 0.3, 1); }
-  4% { opacity: 1; }
-  32% { transform: translate(var(--dx), var(--dy)); animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.6); }
-  80% { opacity: 0.9; }
-  100% { opacity: 0; transform: translate(calc(var(--dx) * 1.12), calc(var(--dy) + var(--fall))); }
-}
 
 @keyframes fw-number-in {
   0% { opacity: 0; transform: scale(1.35); filter: blur(10px); }
