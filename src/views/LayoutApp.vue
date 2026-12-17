@@ -27,12 +27,16 @@
           data-page-scroll-container
           class="min-w-0 flex-1 scroll-pt-6 overflow-x-clip overscroll-y-contain [scrollbar-gutter:stable] md:min-h-0 md:scroll-pt-12 md:overflow-x-hidden md:overflow-y-auto"
         >
+          <!--
+            普通页面在显示背景人物（≥1280px）时内容靠左、右侧留给人物；更窄时没有人物，内容在剩余区域居中。
+            宽页面的内容本身占满宽度，右侧空白留给公告栏和海报边栏，只在菜单收起（<1024px）时左右留白对称。
+          -->
           <div
-            class="mx-auto flex w-full max-w-[1500px] justify-start"
+            class="mx-auto flex w-full max-w-[1500px]"
             :class="
               isWidePage
-                ? 'md:pl-4 md:pr-8 lg:pl-6 lg:pr-12 xl:pl-8 xl:pr-16 2xl:max-w-[calc(clamp(1200px,60vw,1560px)_+_300px)] 2xl:pl-10 2xl:pr-24'
-                : 'md:px-6 lg:pl-10 lg:pr-6 xl:pl-14 2xl:max-w-[calc(clamp(900px,47vw,1200px)_+_600px)]'
+                ? 'justify-start md:px-6 lg:pl-6 lg:pr-12 xl:pl-8 xl:pr-16 2xl:max-w-[calc(clamp(1200px,60vw,1560px)_+_300px)] 2xl:pl-10 2xl:pr-24'
+                : 'justify-center md:px-6 lg:px-8 xl:justify-start xl:pl-14 xl:pr-6 2xl:max-w-[calc(clamp(900px,47vw,1200px)_+_600px)]'
             "
           >
             <main

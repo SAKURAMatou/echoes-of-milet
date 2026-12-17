@@ -872,9 +872,10 @@ const pillDate = computed(() => (next.value ? next.value.date.slice(5).replace('
 }
 
 /* ---------- 入口按钮 ---------- */
+/* 与页眉（汉堡按钮）同一层级：弹窗盖住汉堡按钮时也一起盖住公告按钮 */
 .bulletin-trigger {
   position: fixed;
-  z-index: 51;
+  z-index: 50;
   display: grid;
   place-items: center;
   width: 2.75rem;
