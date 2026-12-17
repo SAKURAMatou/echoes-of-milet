@@ -4,12 +4,13 @@
     id="main-content"
     class="site-home-page min-h-screen overflow-x-hidden bg-echo-mist pb-20 font-accent text-[#20314a] md:pb-28"
   >
-    <!-- 首屏：桌面端固定一屏高，下面是可以继续滚动的曲目单、Liner Notes 和 On Air -->
-    <div
-      class="site-home-first md:flex md:h-[100svh] md:min-h-[760px] md:flex-col [@media(min-width:768px)_and_(max-height:760px)]:h-auto [@media(min-width:768px)_and_(max-height:760px)]:min-h-[100svh]"
-    >
+    <!--
+      首屏：桌面端至少一屏高，下面是可以继续滚动的曲目单、Liner Notes 和 On Air。
+      只设最小高度：屏幕较矮、文字放不下时首屏整体变高，四栏入口往下排，不会压住上方按钮。
+    -->
+    <div class="site-home-first md:flex md:min-h-[100svh] md:flex-col">
       <section
-        class="site-home-hero relative isolate min-h-[92svh] overflow-hidden pt-20 md:min-h-0 md:flex-1 md:pt-0 [@media(min-width:768px)_and_(max-height:760px)]:min-h-[auto] [@media(min-width:768px)_and_(max-height:760px)]:flex-none [@media(min-width:768px)_and_(max-height:760px)]:overflow-visible"
+        class="site-home-hero relative isolate min-h-[92svh] overflow-hidden pt-20 md:flex md:min-h-0 md:flex-auto md:pt-0"
       >
         <img
           src="/echoes-of-milet-OG.webp"
@@ -25,7 +26,7 @@
         ></div>
 
         <div
-          class="hero-content-frame mx-auto flex min-h-[calc(92svh-5rem)] w-full max-w-[1180px] items-start px-3 pb-8 pt-[20vh] sm:px-7 md:h-full md:min-h-0 md:items-center md:px-10 md:pb-0 md:pt-20 lg:px-8 [@media(min-width:768px)_and_(max-height:760px)]:h-auto [@media(min-width:768px)_and_(max-height:760px)]:min-h-0 [@media(min-width:768px)_and_(max-height:760px)]:items-start [@media(min-width:768px)_and_(max-height:760px)]:pb-12 [@media(min-width:768px)_and_(max-height:760px)]:pt-[8.5rem]"
+          class="hero-content-frame mx-auto flex min-h-[calc(92svh-5rem)] w-full max-w-[1180px] items-start px-3 pb-8 pt-[20vh] sm:px-7 md:min-h-0 md:items-center md:px-10 md:pb-8 md:pt-22 lg:px-8"
         >
           <div class="hero-copy-wash hero-arrival relative isolate w-full max-w-[640px]">
             <p
@@ -64,7 +65,7 @@
       </section>
 
       <section
-        class="site-home-recommend relative isolate z-[1] bg-echo-mist px-5 pb-14 sm:px-7 md:px-10 md:pb-8 lg:px-8 [@media(min-width:768px)_and_(max-height:760px)]:pt-0"
+        class="site-home-recommend relative isolate z-[1] bg-echo-mist px-5 pb-14 sm:px-7 md:px-10 md:pb-8 lg:px-8"
       >
         <div
           class="site-home-recommend-grid relative z-[1] mx-auto grid max-w-[1180px] gap-5 border-t border-[#c8e5f2] bg-echo-mist pt-7 md:grid-cols-4 md:gap-0 md:pt-5"
@@ -326,18 +327,38 @@ const homeCopy = computed(() => (global?.$lang?.lang === 'jp' ? copy.value.jp : 
   }
 }
 
-@media (min-width: 768px) and (max-height: 760px) {
-  .site-home-recommend::before {
-    content: '';
-    position: absolute;
-    inset: -3.5rem 0 auto;
-    z-index: 0;
-    height: 3.5rem;
-    background: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--color-echo-mist) 0%, transparent),
-      var(--color-echo-mist) 76%
-    );
+/*
+ * 桌面端矮屏（笔记本常见的 768–860 高）：标题跟着屏幕高度缩小，段落和四栏的间距收紧，
+ * 让首屏尽量仍在一屏内。真的放不下时由首屏的最小高度兜底，整体变高、不重叠。
+ */
+@media (min-width: 768px) and (max-height: 860px) {
+  .hero-title {
+    font-size: clamp(3.1rem, min(7.8vw, 11.2svh), 6.4rem);
+  }
+
+  .hero-paragraphs {
+    margin-top: 1rem;
+    line-height: 1.75rem;
+  }
+
+  .hero-paragraphs > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0.625rem;
+  }
+
+  .hero-actions {
+    margin-top: 1.25rem;
+  }
+
+  .hero-content-frame {
+    padding-bottom: 1.5rem;
+  }
+
+  .site-home-recommend {
+    padding-bottom: 1.25rem;
+  }
+
+  .site-home-recommend-grid {
+    padding-top: 1rem;
   }
 }
 
