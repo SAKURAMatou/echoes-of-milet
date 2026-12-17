@@ -56,12 +56,12 @@ onMounted(() => {
   place-items: center;
   border: 1px solid rgba(255, 255, 255, .82);
   border-radius: 9999px;
-  color: var(--echo-color-ink);
+  color: var(--color-echo-navy);
   background:
     radial-gradient(circle at center, rgba(255,255,255,.96) 0 54%, transparent 55%),
-    conic-gradient(var(--echo-color-teal) var(--echo-progress), rgba(143,197,223,.2) 0);
-  box-shadow: 0 14px 36px -22px rgba(26,44,80,.65), inset 0 1px 0 rgba(255,255,255,.9);
+    conic-gradient(var(--color-echo-teal) var(--echo-progress), color-mix(in srgb, var(--color-echo-sky) 20%, transparent) 0);
+  box-shadow: 0 14px 36px -22px color-mix(in srgb, var(--color-echo-navy) 65%, transparent), inset 0 1px 0 rgba(255,255,255,.9);
   transition: border-color var(--echo-duration-micro), background-color var(--echo-duration-micro), opacity var(--echo-duration-micro);
 }
-.echo-up-to-top:hover { border-color: rgba(49,127,141,.48); }
+.echo-up-to-top:hover { border-color: color-mix(in srgb, var(--color-echo-teal) 48%, transparent); }
 </style>

@@ -1,27 +1,27 @@
 <template>
   <article
-    class="min-h-screen bg-[linear-gradient(180deg,rgba(255,255,255,0.52),rgba(246,250,249,0.86)),radial-gradient(circle_at_12%_10%,rgba(125,183,224,0.2),transparent_34%)] px-6 py-9 text-[#26313a] max-md:px-[18px] max-md:py-7"
+    class="min-h-screen bg-[linear-gradient(180deg,rgba(255,255,255,0.52),rgba(246,250,249,0.86)),radial-gradient(circle_at_12%_10%,rgba(125,183,224,0.2),transparent_34%)] px-6 py-9 text-echo-text max-md:px-[18px] max-md:py-7"
   >
-    <div v-if="loading" class="grid min-h-[360px] place-items-center font-bold text-[#60707a]">
+    <div v-if="loading" class="grid min-h-[360px] place-items-center font-bold text-echo-muted">
       {{ text.loadingChallenge }}
     </div>
-    <div v-else-if="error" class="grid min-h-[360px] place-items-center font-bold text-[#8c4855]">
+    <div v-else-if="error" class="grid min-h-[360px] place-items-center font-bold text-echo-rose">
       {{ error }}
     </div>
 
     <section v-else-if="challenge && currentQuestion" class="grid gap-6">
       <header class="flex items-center justify-between gap-4 max-md:items-start">
         <div>
-          <div class="text-[0.78rem] font-extrabold uppercase tracking-[0.16em] text-[#317f8d]">
+          <div class="text-[0.78rem] font-extrabold uppercase tracking-[0.16em] text-echo-teal">
             {{ challenge.difficulty }} {{ text.challengeSuffix }}
           </div>
-          <h1 class="mt-2 font-serif text-[clamp(2.45rem,6vw,4.4rem)] leading-none text-[#1e2a35]">
+          <h1 class="mt-2 font-serif text-[clamp(2.45rem,6vw,4.4rem)] leading-none text-echo-text-strong">
             {{ text.question }} {{ currentQuestion.no }} / {{ challenge.questionCount }}
           </h1>
         </div>
         <div
           class="min-w-[92px] rounded-full border bg-white/75 px-4 py-2.5 text-center text-[1.3rem] font-extrabold"
-          :class="remainingSec <= 5 ? 'border-[#8c4855]/35 text-[#8c4855]' : 'border-[#317f8d]/20 text-[#317f8d]'"
+          :class="remainingSec <= 5 ? 'border-echo-rose/35 text-echo-rose' : 'border-echo-teal/20 text-echo-teal'"
         >
           {{ remainingSecText }}
         </div>
@@ -30,8 +30,8 @@
       <div class="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-4 max-md:grid-cols-1">
         <button
           type="button"
-          class="grid h-[104px] w-[104px] place-items-center rounded-full border border-[#317f8d]/30 bg-[#26313a] font-extrabold text-white transition hover:-translate-y-0.5 hover:bg-[#317f8d] max-md:mx-auto max-md:h-[88px] max-md:w-[88px]"
-          :class="{ 'bg-[#317f8d]': isPlaying }"
+          class="grid h-[104px] w-[104px] place-items-center rounded-full border border-echo-teal/30 bg-echo-text font-extrabold text-white transition hover:-translate-y-0.5 hover:bg-echo-teal max-md:mx-auto max-md:h-[88px] max-md:w-[88px]"
+          :class="{ 'bg-echo-teal': isPlaying }"
           @click="togglePlay"
         >
           <span v-if="isPlaying">{{ text.pause }}</span>
@@ -50,7 +50,7 @@
           :disabled="locked"
           @click="chooseOption(option.optionId)"
         >
-          <span class="grid h-[34px] w-[34px] place-items-center rounded-full bg-[#317f8d]/10 text-[0.8rem] font-black text-[#317f8d]">
+          <span class="grid h-[34px] w-[34px] place-items-center rounded-full bg-echo-teal/10 text-[0.8rem] font-black text-echo-teal">
             {{ option.optionId.toUpperCase() }}
           </span>
           <strong class="min-w-0 text-base leading-snug">{{ option.title }}</strong>
@@ -61,23 +61,23 @@
         <p
           v-if="answerResult"
           class="m-0 font-extrabold"
-          :class="answerResult.isCorrect ? 'text-[#317f8d]' : 'text-[#8c4855]'"
+          :class="answerResult.isCorrect ? 'text-echo-teal' : 'text-echo-rose'"
         >
           {{ answerResult.isCorrect ? text.correct : `${text.answerPrefix} ${answerResult.correctTitle}` }}
         </p>
-        <p v-else-if="timedOut" class="m-0 font-extrabold text-[#8c4855]">{{ text.timeUp }}</p>
-        <p v-else class="m-0 text-[0.9rem] font-semibold text-[#60707a]">
+        <p v-else-if="timedOut" class="m-0 font-extrabold text-echo-rose">{{ text.timeUp }}</p>
+        <p v-else class="m-0 text-[0.9rem] font-semibold text-echo-muted">
           {{ text.playHint }}
         </p>
         <div class="flex min-w-[180px] justify-end max-md:w-full">
-          <button
-            type="button"
-            class="min-h-11 w-[180px] rounded-full border border-[#23313d]/25 bg-[#26313a] px-6 font-extrabold text-white hover:bg-[#317f8d] disabled:cursor-not-allowed disabled:opacity-45 max-md:w-full"
+          <EchoButton
+            track="sky"
             :disabled="submitting || (!answerResult && !selectedOptionId)"
+            class="w-[180px] max-md:w-full"
             @click="answerResult ? goNext(true) : submitAnswer()"
           >
             {{ actionButtonText }}
-          </button>
+          </EchoButton>
         </div>
       </div>
     </section>
@@ -88,6 +88,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import EchoButton from '@/components/interaction/EchoButton.vue'
 import SongGuessWaveform from '@/components/milet/interactive/SongGuessWaveform.vue'
 import { useSongGuessText } from '@/composables/interactive/songGuessText'
 import {
@@ -306,17 +307,17 @@ function stopAutoNext() {
 function optionClass(optionId: string) {
   if (!answerResult.value) {
     return selectedOptionId.value === optionId
-      ? 'border-[#317f8d]/60 bg-[rgba(238,248,250,0.9)] -translate-y-px'
-      : 'border-[#317f8d]/20 bg-white/70 hover:-translate-y-px hover:border-[#317f8d]/60 hover:bg-[rgba(238,248,250,0.9)]'
+      ? 'border-echo-teal/60 bg-[rgba(238,248,250,0.9)] -translate-y-px'
+      : 'border-echo-teal/20 bg-white/70 hover:-translate-y-px hover:border-echo-teal/60 hover:bg-[rgba(238,248,250,0.9)]'
   }
 
   if (answerResult.value.correctOptionId === optionId) {
-    return 'border-[#317f8d]/70 bg-[rgba(219,245,239,0.9)]'
+    return 'border-echo-teal/70 bg-[rgba(219,245,239,0.9)]'
   }
   if (answerResult.value.selectedOptionId === optionId && !answerResult.value.isCorrect) {
-    return 'border-[#8c4855]/60 bg-[rgba(252,232,236,0.9)]'
+    return 'border-echo-rose/60 bg-[rgba(252,232,236,0.9)]'
   }
-  return 'border-[#317f8d]/20 bg-white/70'
+  return 'border-echo-teal/20 bg-white/70'
 }
 
 onBeforeUnmount(resetQuestion)

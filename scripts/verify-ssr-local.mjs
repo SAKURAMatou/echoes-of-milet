@@ -149,6 +149,7 @@ function injectHtml(template, payload) {
   return template
     .replace('__HTML_LANG__', payload.htmlLang)
     .replace('<!--app-head-->', payload.headTags)
+    .replace('</head>', `${payload.styleTags || ''}</head>`)
     .replace('<!--app-html-->', payload.appHtml)
     .replace(
       '<!--app-state-->',

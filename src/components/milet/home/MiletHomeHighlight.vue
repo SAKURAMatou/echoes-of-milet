@@ -45,7 +45,7 @@
             </p>
           </div>
           <div
-            class="mt-8 border-t border-[#e3cd89] pt-5 text-sm font-semibold text-[#7a5f13] transition group-hover:text-[#23313d]"
+            class="mt-8 border-t border-[#e3cd89] pt-5 text-sm font-semibold text-[#7a5f13] transition group-hover:text-echo-text"
           >
             {{ item.actionLabel }}
           </div>

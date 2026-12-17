@@ -6,6 +6,7 @@ import type {
   PetModuleKey,
   PetRouteMode,
 } from '@/composables/pet/petTypes'
+import type { MenuTrackColor } from '@/composables/SideMenueData'
 
 export const PET_MENU_DELAY_MS = 24
 export const PET_DOUBLE_CLICK_MS = 240
@@ -20,7 +21,7 @@ export const PET_DEFAULT_RIGHT_DESKTOP_PX = 32
 export const PET_DEFAULT_RIGHT_MOBILE_PX = 16
 export const PET_DEFAULT_EDGE_PX = 8
 export const PET_HOST_SIZE_DESKTOP_PX = 160
-export const PET_HOST_SIZE_MOBILE_PX = 120
+export const PET_HOST_SIZE_MOBILE_PX = 96
 export const PET_MOBILE_MAX_WIDTH_PX = 767
 export const PET_LOOK_SENSOR = {
   enterRadiusX: 220,
@@ -163,14 +164,15 @@ export function resolvePetEventAction(event: PetEvent): PetAction | null {
 export interface PetQuickMenuRouteMeta {
   key: PetModuleKey
   routeName: PetModuleRouteName
-  color: 'amber' | 'violet' | 'sky'
+  /** 曲目色，对应 tokens.css 的 --color-echo-track-*；和侧栏曲目单里同一栏目保持一致 */
+  color: MenuTrackColor
 }
 
 export const PET_QUICK_MENU_ROUTES = [
   { key: 'timeline', routeName: 'miletTimeLine', color: 'amber' },
-  { key: 'release', routeName: 'miletRelease', color: 'violet' },
+  { key: 'release', routeName: 'miletRelease', color: 'lavender' },
   { key: 'live', routeName: 'miletLiveArchive', color: 'sky' },
-  { key: 'pilgrimage', routeName: 'miletPilgrimage', color: 'amber' },
+  { key: 'pilgrimage', routeName: 'miletPilgrimage', color: 'teal' },
 ] as const satisfies readonly PetQuickMenuRouteMeta[]
 
 /** Stable copy key used by every locale when a quick-menu entry is added. */

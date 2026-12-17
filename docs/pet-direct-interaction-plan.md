@@ -342,7 +342,7 @@ look-right.sheet.webp
 
 ### 13.3 扩展快捷菜单
 
-菜单继续使用 `PET_QUICK_MENU_ROUTES` 作为唯一入口清单。新增项时增加稳定 key、命名路由和已有颜色，再在 `src/composables/lang/pet.ts` 的 zh/jp Record 中补同名文案。`PetQuickMenuKey` 会随配置推导，缺失语言文案会使类型检查失败。
+菜单继续使用 `PET_QUICK_MENU_ROUTES` 作为唯一入口清单。新增项时增加稳定 key、命名路由和曲目色（`MenuTrackColor`，与侧栏同一栏目保持一致），再在 `src/composables/lang/pet.ts` 的 zh/jp Record 中补同名文案。`PetQuickMenuKey` 会随配置推导，缺失语言文案会使类型检查失败。
 
 `resolvePetRadialMenuLayout` 接收实际 `itemCount`，按数量计算可用垂直跨度并均匀分配，不保存四项菜单的固定坐标。桌面与移动端分别使用 8px/6px 宠物水平间距及 12px/10px 项间距；增加菜单项后会自动向视口内侧展开和约束，只有视觉密度需要变化时才调整这些参数。
 

@@ -369,7 +369,7 @@
   color: rgba(37, 99, 235, 0.22);
   font-size: 3rem;
   line-height: 1;
-  font-family: Georgia, serif;
+  font-family: var(--font-serif);
 }
 
 .article-content pre,
@@ -488,8 +488,8 @@
 .article-content :deep(h1),
 .article-content :deep(h2),
 .article-content :deep(h3) {
-  color: #143d63;
-  font-family: Georgia, 'Times New Roman', serif;
+  color: var(--color-echo-ink);
+  font-family: var(--font-serif);
   line-height: 1.25;
   margin: 2.2rem 0 0.9rem;
 }
@@ -499,7 +499,7 @@
 }
 
 .article-content :deep(a) {
-  color: #317f8d;
+  color: var(--color-echo-teal);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -530,7 +530,7 @@
 }
 
 .article-content :deep(blockquote) {
-  border-left: 3px solid rgba(49, 127, 141, 0.45);
+  border-left: 3px solid color-mix(in srgb, var(--color-echo-teal) 45%, transparent);
   color: #475569;
   margin: 1.5rem 0;
   padding-left: 1rem;
@@ -727,7 +727,7 @@
   border-radius: 0.5rem;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(241, 250, 255, 0.86));
   padding: 0.85rem;
-  color: #143d63;
+  color: var(--color-echo-ink);
   text-decoration: none;
   box-shadow: 0 24px 70px -54px rgba(15, 23, 42, 0.72);
 }
@@ -764,7 +764,7 @@
 }
 
 .article-content .milet-album-embed-fallback__body small {
-  color: #317f8d;
+  color: var(--color-echo-teal);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.08em;

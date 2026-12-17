@@ -14,7 +14,7 @@
         <span class="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7c9197]">
           {{ pageText.currentArea }}
         </span>
-        <span class="mt-0.5 block truncate text-sm font-medium text-[#26313a]">
+        <span class="mt-0.5 block truncate text-sm font-medium text-echo-text">
           {{ selectedCity?.name || pageText.allCities }}
           <span v-if="selectedDistrict">/ {{ selectedDistrict.name }}</span>
           <span v-if="selectedRoute" class="text-[#7b68a8]"> / {{ selectedRoute.title }} </span>
@@ -77,7 +77,7 @@
             :class="
               selectedDistrictId === district.id
                 ? 'border-[#f9a8d4] bg-[#fdf2f8] text-[#8f3f68]'
-                : 'border-[#d8e7ef]/80 bg-white/54 text-[#60717a] hover:border-[#f5b9d6] hover:bg-white/86'
+                : 'border-[#d8e7ef]/80 bg-white/54 text-echo-muted hover:border-[#f5b9d6] hover:bg-white/86'
             "
             @click="selectDistrict(district.id)"
           >
@@ -102,7 +102,7 @@
             :class="
               !selectedRouteId
                 ? 'border-[#7dd3fc] bg-[#f0f9ff] text-[#2f668f]'
-                : 'border-[#d8e7ef]/80 bg-white/54 text-[#60717a] hover:border-[#a8cde2] hover:bg-white/86'
+                : 'border-[#d8e7ef]/80 bg-white/54 text-echo-muted hover:border-[#a8cde2] hover:bg-white/86'
             "
             @click="selectRoute('')"
           >
@@ -116,7 +116,7 @@
             :class="
               selectedRouteId === routeItem.id
                 ? 'border-[#c4b5fd] bg-[#f5f3ff] text-[#614990]'
-                : 'border-[#d8e7ef]/80 bg-white/54 text-[#60717a] hover:border-[#cfc4fb] hover:bg-white/86'
+                : 'border-[#d8e7ef]/80 bg-white/54 text-echo-muted hover:border-[#cfc4fb] hover:bg-white/86'
             "
             @click="selectRoute(routeItem.id)"
           >

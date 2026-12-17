@@ -21,7 +21,7 @@
     </button>
 
     <div v-show="listOpen">
-      <p class="mt-3 text-sm leading-7 text-[#60717a]">
+      <p class="mt-3 text-sm leading-7 text-echo-muted">
         {{ copy.intro }}
       </p>
 
@@ -38,7 +38,7 @@
             @click="toggleCity(city.id)"
           >
             <span class="min-w-0">
-              <span class="font-serif text-xl leading-tight text-[#26313a]">
+              <span class="font-serif text-xl leading-tight text-echo-text">
                 {{ city.name }}
               </span>
               <span class="ml-3 text-xs text-[#789096]">
@@ -102,10 +102,10 @@
                   </div>
 
                   <div class="min-w-0">
-                    <h4 class="truncate font-serif text-lg leading-tight text-[#26313a]">
+                    <h4 class="truncate font-serif text-lg leading-tight text-echo-text">
                       {{ spot.title }}
                     </h4>
-                    <p class="mt-1 text-xs leading-5 text-[#60717a]">
+                    <p class="mt-1 text-xs leading-5 text-echo-muted">
                       <span v-if="spot.workTitle">{{ copy.workLabel }}: {{ spot.workTitle }}</span>
                       <span v-if="spot.category"> / {{ spot.category }}</span>
                     </p>
@@ -233,7 +233,7 @@ function coordinateText(spot: PilgrimageSpotSummary) {
   bottom: 12px;
   color: rgba(201, 135, 145, 0.34);
   content: 'with milet';
-  font-family: Georgia, serif;
+  font-family: var(--font-serif);
   font-size: 1.1rem;
   font-style: italic;
   pointer-events: none;

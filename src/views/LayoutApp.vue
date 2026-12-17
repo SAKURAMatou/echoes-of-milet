@@ -10,10 +10,8 @@
       @openMenu="menuOpen = true"
       @closeMenu="menuOpen = false"
     />
-    <!-- 背景图片透明化div -->
-    <div
-      class="fixed inset-0 min-h-screen bg-[url(/background/bg-milet-home-pre.webp)] bg-cover pointer-events-none bg-[position:8%_50%] opacity-45"
-    ></div>
+    <!-- 桌面端背景：墙面 + 右侧人物照片 + 当前曲目的竖排海报（手机端不渲染） -->
+    <SiteStage :wide="isWidePage" :avoid-rect="bulletinRect" />
     <LanguageSelect data-menu-inert class="max-lg:hidden" />
     <div data-menu-inert class="relative w-full max-w-[100vw] overflow-x-clip md:h-full md:overflow-x-hidden">
       <!-- 整体容器：页面居中布局 -->
@@ -32,9 +30,9 @@
           <div
             class="mx-auto flex w-full max-w-[1500px] justify-start"
             :class="
-              route.meta.widePage
-                ? 'md:pl-4 md:pr-8 lg:pl-6 lg:pr-12 xl:pl-8 xl:pr-16 2xl:pl-10 2xl:pr-24'
-                : 'md:px-6 lg:pl-10 lg:pr-6 xl:pl-14'
+              isWidePage
+                ? 'md:pl-4 md:pr-8 lg:pl-6 lg:pr-12 xl:pl-8 xl:pr-16 2xl:max-w-[calc(clamp(1200px,60vw,1560px)_+_300px)] 2xl:pl-10 2xl:pr-24'
+                : 'md:px-6 lg:pl-10 lg:pr-6 xl:pl-14 2xl:max-w-[calc(clamp(900px,47vw,1200px)_+_600px)]'
             "
           >
             <main
@@ -42,9 +40,9 @@
               ref="contentMetricsRef"
               class="w-full max-w-full rounded-lg border border-white/70 bg-white/78 shadow-[18px_24px_70px_-52px_rgba(31,41,55,0.55)]"
               :class="
-                route.meta.widePage
-                  ? 'lg:max-w-[calc(100vw-380px)] xl:max-w-[1120px] 2xl:max-w-[1200px]'
-                  : 'md:max-w-[700px] lg:max-w-[760px] xl:max-w-[820px] 2xl:max-w-[900px]'
+                isWidePage
+                  ? 'lg:max-w-[calc(100vw-380px)] xl:max-w-[1120px] 2xl:max-w-[clamp(1200px,60vw,1560px)]'
+                  : 'md:max-w-[700px] lg:max-w-[760px] xl:max-w-[820px] 2xl:max-w-[clamp(900px,47vw,1200px)]'
               "
             >
               <router-view />
@@ -53,6 +51,8 @@
         </div>
       </div>
     </div>
+    <!-- 公告栏：milet 动态（最近日程 + 最新新闻），只在浏览器端渲染 -->
+    <SiteBulletin @rect="bulletinRect = $event" />
     <div class="fixed bottom-4 right-4 z-50">
       <TWUpToTop />
     </div>
@@ -65,14 +65,19 @@ import TWUpToTop from '@/components//TWUpToTop.vue'
 import SideMenuLeft from '@/components/menu/SideMenuLeft.vue'
 
 import LanguageSelect from '@/components/LanguageSelect.vue'
+import SiteBulletin from '@/components/bulletin/SiteBulletin.vue'
+import SiteStage from '@/components/stage/SiteStage.vue'
+import type { StageAvoidRect } from '@/components/stage/types'
 
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { usePageScroll } from '@/composables/page-scroll'
 
 const menuOpen = ref(false)
 const headerRef = ref<{ closeMenu(): void; focusMenuButton(): void } | null>(null)
 const route = useRoute()
+const isWidePage = computed(() => route.meta.widePage === true)
+const bulletinRect = ref<StageAvoidRect | null>(null)
 const scrollContainerRef = ref<HTMLElement | null>(null)
 const contentMetricsRef = ref<HTMLElement | null>(null)
 const pageScroll = usePageScroll()

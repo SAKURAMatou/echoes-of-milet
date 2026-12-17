@@ -1,0 +1,171 @@
+/*
+ * Echoes of milet 设计 token（默认皮肤）
+ *
+ * - 颜色与字体统一在这里定义，Tailwind 会据此生成 text-echo-teal、bg-echo-paper/60、font-display 等工具类；
+ *   <style> 块和 .css 文件中请使用 var(--color-echo-*) / var(--font-*)，不要再写死色值或字体名。
+ * - 使用 `@theme static` 保证所有变量始终输出到 :root，便于 <style> 块引用和皮肤在运行时覆盖。
+ * - 皮肤切换：新增皮肤时在 src/assets/theme/skins/ 下按 `:root[data-skin='xxx'] { --color-echo-*: ... }`
+ *   覆盖同名变量即可，组件无需修改。详见 docs/design-tokens-and-skins.md。
+ * - Live 详情页（liveDisplay.ts 的 per-event theme）和巡礼地图 marker 配色属于内容自身的主题，不走站点皮肤。
+ */
+@theme static {
+  /* ---------- 字体 ---------- */
+  /* 正文：系统无衬线，按中文优先排列；日文页面在下方 :lang(ja) 中改为日文字体优先，避免汉字字形混用 */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', 'Hiragino Sans', 'Yu Gothic UI',
+    'Noto Sans JP', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  /* 站点衬线：卡片标题、栏目标题等。拉丁字符走系统衬线，中文用思源宋体（自托管，见 fonts.ts）。
+     原先的站酷小薇把“回”画成实心方块、“本”缺一横，读起来像错字，已不再使用。 */
+  --font-serif:
+    ui-serif, Georgia, Cambria, 'Times New Roman', Times, 'Noto Serif', 'Noto Serif SC', 'Songti SC',
+    serif;
+  /* 展示型衬线：站点 logo、页面大标题 */
+  --font-display:
+    'Cormorant Garamond', Georgia, 'Times New Roman', 'Noto Serif', 'Noto Serif SC', 'Songti SC',
+    serif;
+  /* 手写体：首页独白、Jean 气泡、文章正文与引语 */
+  --font-hand:
+    'LXGW WenKai Screen', 'Kaiti SC', 'STKaiti', 'KaiTi', 'Kaiti', serif;
+  /* 文章：标题 / 导语 / 章节用书籍感的宋体，正文用手写体 */
+  --font-article-title:
+    'Cormorant Garamond', Georgia, 'Times New Roman', 'Noto Serif', 'Noto Serif SC', 'Songti SC',
+    serif;
+  --font-article-serif:
+    ui-serif, Georgia, Cambria, 'Times New Roman', Times, 'Noto Serif', 'Noto Serif SC', 'Songti SC',
+    serif;
+  --font-article: var(--font-hand);
+  /* 强调字体：英文小标签、菜单、数字 */
+  --font-accent:
+    'Montserrat', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC',
+    'Microsoft YaHei', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+  /* 等宽：照片日期戳等像机器打印出来的小字 */
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Courier New', monospace;
+
+  /* ---------- 品牌色 ---------- */
+  --color-echo-teal: #317f8d; /* 主强调色：标签、链接、按钮 */
+  --color-echo-teal-deep: #276d7b; /* 主强调色 hover / 深色态 */
+  --color-echo-sky: #8fc5df; /* 浅天蓝：装饰线、进度、轻强调 */
+  --color-echo-blue: #4e9ac5; /* 明亮蓝：首页斜体、logo “of” */
+  --color-echo-blue-strong: #3f8fbd; /* 明亮蓝 hover */
+  --color-echo-blue-deep: #356f98; /* 深湖蓝：次级标题、信息强调 */
+  --color-echo-gold: #d9b77c; /* 暖金：分隔线、徽标、卡片描边 */
+  --color-echo-gold-bright: #ddbe5f; /* 亮金：滚动进度、归档类路由提示 */
+  --color-echo-gold-deep: #b89444; /* 深金：金色文字、强调边框 */
+  --color-echo-gold-soft: #f4d397; /* 浅金：高亮底色 */
+  --color-echo-rose: #8c4855; /* 玫瑰红：情绪类标题、少量强调 */
+
+  /* ---------- 菜单曲目色 ---------- */
+  /* 侧栏曲目单中每个栏目的识别色：用于均衡器、进度条、当前行底色等图形（对菜单底色 ≥3:1）。
+     小字需要用色时与 --color-echo-navy 调和，见 SideMenuItems.vue 的 --track-text（≥4.5:1）。 */
+  --color-echo-track-sky: #3c80b0; /* 湖蓝：HOME、LIVE ARCHIVE、ECHO ROOM */
+  --color-echo-track-rose: #b25a72; /* 玫瑰：MILET */
+  --color-echo-track-amber: #a0711f; /* 琥珀金：TIMELINE */
+  --color-echo-track-lavender: #7a6cb2; /* 藤紫：DISCOGRAPHY、ANNIVERSARY */
+  --color-echo-track-sage: #4a8769; /* 鼠尾草绿：NEWS、ABOUT ME */
+  --color-echo-track-teal: #317f8d; /* 青碧：PILGRIMAGE */
+
+  /* ---------- 藤紫 ---------- */
+  /* 周年页贯穿四章的主色（按钮、导航下划线、小标题短横）。主色本身沿用 --color-echo-track-lavender */
+  --color-echo-lavender-deep: #5d4f9a; /* 浅色底上的小字（≥4.5:1） */
+  --color-echo-lavender-button: #6857ab; /* 主按钮渐变深端，白字 5.9:1 */
+  --color-echo-lavender-light: #8d7ed6; /* 主按钮渐变浅端 */
+  --color-echo-lavender-soft: #b9a9ff; /* 夜色上的下划线、纸胶带 */
+  --color-echo-lavender-pale: #d9cffc; /* 夜色上的小标题 */
+
+  /* ---------- 周年页：一天的时段 ---------- */
+  /* 四章依次是清晨 → 午后 → 黄昏 → 夜晚；同一条地平线（90.6%）和水面贯穿四章。
+     对比度：海军蓝在清晨、午后底色上 ≥8:1；黄昏天顶只有 4.4:1，所以黄昏章正文用海军蓝、导航加浅色玻璃条。 */
+  --color-echo-dawn-sky-top: #dfe3f6;
+  --color-echo-dawn-sky-mid: #efe6f3;
+  --color-echo-dawn-horizon: #fbd9d2;
+  --color-echo-dawn-water: #c3c8e6;
+  --color-echo-dawn-light: #f2b8c6; /* 清晨的光：玫瑰粉 */
+  --color-echo-day-sky-top: #a9cdf2;
+  --color-echo-day-sky-mid: #d8e9f8;
+  --color-echo-day-horizon: #f4f1e8;
+  --color-echo-day-water: #9fbde4;
+  --color-echo-dusk-sky-top: #7f8fcf;
+  --color-echo-dusk-sky-mid: #c6a9d6;
+  --color-echo-dusk-coral: #f2b9a8;
+  --color-echo-dusk-horizon: #ffd49a;
+  --color-echo-dusk-water: #847bb4;
+  --color-echo-night-sky-top: #0b1228;
+  --color-echo-night-sky-upper: #131f3d;
+  --color-echo-night-sky-mid: #1d2a54;
+  --color-echo-night-sky-low: #352f6c;
+  --color-echo-night-glow: #6656a0;
+  --color-echo-night-afterglow: #b88bb3;
+  --color-echo-night-horizon: #e6b4b4;
+  --color-echo-night-water: #262a58;
+  --color-echo-night-water-deep: #161b38;
+  --color-echo-night-ink: #f5f3ff; /* 夜色上的文字 */
+
+  /* ---------- 周年页：烟花与纸屑 ---------- */
+  --color-echo-spark-lilac: #c4b5ff;
+  --color-echo-spark-gold: #ffd479;
+  --color-echo-spark-sky: #9fd8ff;
+  --color-echo-spark-rose: #ffadd2;
+  --color-echo-spark-white: #e9e4ff;
+  --color-echo-spark-finale: #ffd98a; /* 终章金色菊花 */
+  --color-echo-film-stamp: #ffb35c; /* 胶片相机的橙色日期戳 */
+
+  /* ---------- 背景舞台 ---------- */
+  /* 桌面端通用背景（SiteStage.vue）：内容区后面的墙面渐变，右侧叠一张淡化的人物照片 */
+  --color-echo-stage-wall-from: #f6f7f8;
+  --color-echo-stage-wall-mid: #efeeec;
+  --color-echo-stage-wall-to: #ebe8e4;
+
+  /* ---------- 文字 ---------- */
+  --color-echo-navy: #1a2c50; /* 最深海军蓝：logo、首页大标题、主按钮 */
+  --color-echo-ink: #143d63; /* 页面标题蓝 */
+  --color-echo-body: #1f3a5f; /* 全站默认正文色 */
+  --color-echo-text-strong: #1e2a35; /* 深色正文 / 标题 */
+  --color-echo-text: #26313a; /* 正文 */
+  --color-echo-muted: #60717a; /* 次要说明文字 */
+
+  /* ---------- 底色与线条 ---------- */
+  --color-echo-mist: #f7fcff; /* 冷白底色 */
+  --color-echo-cream: #fffdf6; /* 暖白底色 */
+  --color-echo-paper: #f3eadf; /* 纸张米色 */
+  --color-echo-line: #b8c8d5; /* 常规分隔线 */
+  --color-echo-line-soft: #d8e8f3; /* 浅分隔线 */
+
+  /* ---------- 圆角 ---------- */
+  /* 主 / 次操作按钮的圆角，生成 rounded-control；换皮肤时改这里即可让按钮整体变软或变硬。
+     标签、筛选、切换仍用 rounded-full（胶囊），只有图标的按钮用圆形。 */
+  --radius-control: 6px;
+}
+
+/* 背景舞台的人物照片与浓度：不是颜色 / 字体，不进 @theme，避免生成无用的工具类。
+   照片只保留人物所在的右侧，人物贴右边缘；换皮肤时按同样的构图替换这两张图即可。 */
+:root {
+  --echo-stage-image: url('/background/stage-milet-1080.webp');
+  --echo-stage-image-hd: url('/background/stage-milet-1600.webp');
+  --echo-stage-image-ratio: 3136 / 3148;
+  --echo-stage-figure-opacity: 0.6;
+}
+
+:root:lang(ja) {
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
+    'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', 'Noto Sans JP', 'PingFang SC', 'Microsoft YaHei',
+    sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-serif:
+    ui-serif, Georgia, Cambria, 'Times New Roman', Times, 'Noto Serif', 'Shippori Mincho', 'Yu Mincho',
+    'Hiragino Mincho ProN', serif;
+  --font-display:
+    'Cormorant Garamond', Georgia, 'Times New Roman', 'Noto Serif', 'Shippori Mincho', 'Yu Mincho',
+    'Hiragino Mincho ProN', serif;
+  --font-hand:
+    'Klee One', 'YuKyokasho', 'Yu Kyokasho', 'Hiragino Mincho ProN', serif;
+  --font-article-title:
+    'Cormorant Garamond', Georgia, 'Times New Roman', 'Noto Serif', 'Shippori Mincho', 'Yu Mincho',
+    'Hiragino Mincho ProN', serif;
+  --font-article-serif:
+    ui-serif, Georgia, Cambria, 'Times New Roman', Times, 'Noto Serif', 'Shippori Mincho', 'Yu Mincho',
+    'Hiragino Mincho ProN', serif;
+  --font-accent:
+    'Montserrat', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI',
+    'Meiryo', 'PingFang SC', sans-serif;
+}

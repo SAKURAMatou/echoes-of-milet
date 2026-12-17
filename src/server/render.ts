@@ -1,6 +1,7 @@
 import { renderToString } from 'vue/server-renderer'
 
 import { createApp } from '@/app'
+import { cjkFontStylesheetUrl, renderCjkFontLinkTags } from '@/assets/theme/fonts'
 import {
   resolvePreferredUrlLang,
   resolveSupportedLang,
@@ -11,6 +12,39 @@ import { buildShortLinkTarget } from '@/config/shortLinks'
 import { renderSeoTags, toHtmlLang } from '@/server/seo'
 import { pageDataUnavailable, pageSeoOptions } from '@/server/page-seo'
 
+/**
+ * 「组件源码 → 路由分包 CSS」映射：客户端构建时由 vite.config.js 的 route-styles-manifest
+ * 从 ssr-manifest 里挑出来写到 dist/route-styles.json，服务端构建时经 import.meta.glob
+ * 直接内联进 bundle。所以 SSG 预渲染、本地验证（会把 dist/server 复制到临时目录）和
+ * Pages Function 都不用再读文件；开发或类型检查时文件不存在，得到空对象，不输出任何链接。
+ */
+const routeStyles: Record<string, string[]> =
+  Object.values(
+    import.meta.glob<Record<string, string[]>>('/dist/route-styles.json', {
+      eager: true,
+      import: 'default',
+    }),
+  )[0] ?? {}
+
+/**
+ * 本次渲染实际用到的组件所在路由分包的 CSS（布局、菜单、页面的 scoped 样式等）。
+ * 模板里只链接了入口的 index.css，这些分包样式原本要等 JS 加载后才插入，
+ * 首屏会先出现一段没有样式的菜单和页面。中日文字体表另由 renderCjkFontLinkTags 非阻塞加载。
+ */
+function renderRouteStyleTags(modules: Set<string> | undefined): string {
+  if (!modules) return ''
+  const seen = new Set<string>([cjkFontStylesheetUrl])
+  let tags = ''
+  for (const id of modules) {
+    for (const file of routeStyles[id] ?? []) {
+      if (seen.has(file)) continue
+      seen.add(file)
+      tags += `<link rel="stylesheet" crossorigin href="${file}">`
+    }
+  }
+  return tags
+}
+
 interface RenderRequest {
   headers?: Record<string, string | string[] | undefined>
 }
@@ -18,6 +52,8 @@ interface RenderRequest {
 export interface RenderResult {
   appHtml: string
   headTags: string
+  /** 路由分包的样式表链接，要插在模板里入口样式之后（`</head>` 前），保持与客户端相同的层叠顺序 */
+  styleTags: string
   initialState: ReturnType<typeof createApp>['state']
   htmlLang: string
   renderMode: 'ssg' | 'ssr' | 'csr'
@@ -50,13 +86,16 @@ export async function render(url: string, request: RenderRequest = {}): Promise<
   const leafRoute = currentRoute.matched[currentRoute.matched.length - 1]
   const matchedSeoKey = leafRoute?.meta?.seoKey
   const renderMode = leafRoute?.meta?.renderMode ?? 'csr'
-  const appHtml = renderMode === 'csr' ? '' : await renderToString(app)
+  const ssrContext: { modules?: Set<string> } = {}
+  const appHtml = renderMode === 'csr' ? '' : await renderToString(app, ssrContext)
 
   return {
     appHtml,
-    headTags: renderSeoTags(matchedSeoKey, state.lang, {
-      ...pageSeoOptions(currentRoute.fullPath, state),
-    }),
+    headTags:
+      renderSeoTags(matchedSeoKey, state.lang, {
+        ...pageSeoOptions(currentRoute.fullPath, state),
+      }) + renderCjkFontLinkTags(),
+    styleTags: renderRouteStyleTags(ssrContext.modules),
     initialState: state,
     htmlLang: toHtmlLang(state.lang),
     renderMode,

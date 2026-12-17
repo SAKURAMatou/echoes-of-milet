@@ -3,7 +3,7 @@
     v-if="groups.length"
     class="rounded-lg border border-[#d9b77c]/24 bg-[#061827]/78 p-5 shadow-[0_28px_90px_-64px_rgba(3,19,34,0.95)]"
   >
-    <h2 class="font-['Montserrat','sans-serif'] text-sm font-semibold uppercase tracking-[0.18em] text-[#d9b77c]">
+    <h2 class="font-accent text-sm font-semibold uppercase tracking-[0.18em] text-[#d9b77c]">
       Related
     </h2>
 

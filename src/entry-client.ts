@@ -1,4 +1,5 @@
 import { createApp } from './app'
+import { ensureCjkFontStylesheet } from './assets/theme/fonts'
 import { acquireBrowserScrollHistoryLease } from './composables/page-scroll'
 import type { ClientPetHostHandle } from './components/pet/mountPetHost'
 
@@ -7,6 +8,8 @@ declare global {
     __INITIAL_STATE__?: Partial<import('./composables/useAppState').AppState>
   }
 }
+
+ensureCjkFontStylesheet()
 
 const appRoot = document.querySelector('#app')
 const shouldHydrate = Array.from(appRoot?.childNodes || []).some((node) => {

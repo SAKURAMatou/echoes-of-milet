@@ -34,14 +34,14 @@ const visible = computed(
   top: calc(4rem + env(safe-area-inset-top, 0px));
   z-index: 35;
   height: 2.5rem;
-  color: var(--echo-route-color, var(--echo-color-teal));
+  color: var(--echo-route-color, var(--color-echo-teal));
   opacity: 0.84;
 }
 
-.site-echo-layer.is-quiet { --echo-route-color: var(--echo-color-sky); }
-.site-echo-layer.is-archive { --echo-route-color: var(--echo-color-gold); }
+.site-echo-layer.is-quiet { --echo-route-color: var(--color-echo-sky); }
+.site-echo-layer.is-archive { --echo-route-color: var(--color-echo-gold-bright); }
 .site-echo-layer.is-map { --echo-route-color: #4d9b78; }
-.site-echo-layer.is-challenge { --echo-route-color: #8c4855; }
+.site-echo-layer.is-challenge { --echo-route-color: var(--color-echo-rose); }
 .site-echo-layer.is-immersive { opacity: 0.48; }
 
 .site-echo-layer__path {

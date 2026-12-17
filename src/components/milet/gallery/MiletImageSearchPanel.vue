@@ -11,10 +11,10 @@
         <label
           id="milet-image-search-label"
           for="milet-image-search-input"
-          class="mb-3 flex items-center gap-2 text-sm font-bold text-[#143d63]"
+          class="mb-3 flex items-center gap-2 text-sm font-bold text-echo-ink"
         >
           <svg
-            class="h-4 w-4 text-[#317f8d]"
+            class="h-4 w-4 text-echo-teal"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -47,7 +47,7 @@
             <button
               v-if="draftQuery"
               type="button"
-              class="absolute right-1.5 top-1.5 flex h-9 w-9 items-center justify-center rounded-full text-xl text-slate-400 transition hover:bg-sky-50 hover:text-[#143d63] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+              class="absolute right-1.5 top-1.5 flex h-9 w-9 items-center justify-center rounded-full text-xl text-slate-400 transition hover:bg-sky-50 hover:text-echo-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
               :aria-label="text.searchClear"
               @click="clearSearch"
             >
@@ -57,7 +57,7 @@
           <button
             v-echo-press
             type="submit"
-            class="min-h-12 shrink-0 rounded-xl bg-[#143d63] px-6 text-sm font-bold text-white shadow-[0_12px_28px_-18px_rgba(20,61,99,0.9)] transition hover:bg-[#1b527f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#317f8d] focus-visible:ring-offset-2 sm:min-w-28"
+            class="min-h-12 shrink-0 rounded-xl bg-echo-ink px-6 text-sm font-bold text-white shadow-[0_12px_28px_-18px_color-mix(in_srgb,var(--color-echo-ink)_90%,transparent)] transition hover:bg-[#1b527f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-echo-teal focus-visible:ring-offset-2 sm:min-w-28"
           >
             {{ text.searchButton }}
           </button>
@@ -88,7 +88,7 @@
         class="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-white/70 pb-4"
       >
         <div class="min-w-0">
-          <p class="text-[0.65rem] font-semibold tracking-[0.18em] text-[#317f8d]">PHOTO SEARCH</p>
+          <p class="text-[0.65rem] font-semibold tracking-[0.18em] text-echo-teal">PHOTO SEARCH</p>
           <h2 class="mt-1 break-words text-xl font-bold text-slate-800 sm:text-2xl">
             {{ formatText(text.searchResults, { query: activeQuery }) }}
           </h2>
@@ -105,7 +105,7 @@
         <button
           v-echo-press
           type="button"
-          class="min-h-11 rounded-full border border-sky-200/90 bg-white/80 px-4 text-sm font-semibold text-[#245f73] transition hover:border-sky-300 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+          class="min-h-11 rounded-control border border-sky-200/90 bg-white/80 px-4 text-sm font-semibold text-[#245f73] transition hover:border-sky-300 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
           @click="clearSearch"
         >
           {{ text.searchExit }}
@@ -156,7 +156,7 @@
           <p>{{ errorMessage }}</p>
           <button
             type="button"
-            class="min-h-11 shrink-0 rounded-full border border-amber-300 bg-white px-4 font-bold transition hover:bg-amber-50"
+            class="min-h-11 shrink-0 rounded-control border border-amber-300 bg-white px-4 font-bold transition hover:bg-amber-50"
             @click="retrySearch"
           >
             {{ text.searchRetry }}
@@ -252,7 +252,7 @@
         <button
           v-echo-press
           type="button"
-          class="min-h-11 rounded-full border border-sky-200 bg-white/85 px-4 text-sm font-bold text-[#245f73] transition hover:border-sky-300 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-45"
+          class="min-h-11 rounded-control border border-sky-200 bg-white/85 px-4 text-sm font-bold text-[#245f73] transition hover:border-sky-300 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-45"
           :disabled="loading || currentPage <= 1"
           @click="goToPage(currentPage - 1)"
         >
@@ -276,7 +276,7 @@
         <button
           v-echo-press
           type="button"
-          class="min-h-11 rounded-full border border-sky-200 bg-white/85 px-4 text-sm font-bold text-[#245f73] transition hover:border-sky-300 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-45"
+          class="min-h-11 rounded-control border border-sky-200 bg-white/85 px-4 text-sm font-bold text-[#245f73] transition hover:border-sky-300 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-45"
           :disabled="loading || currentPage >= displayMaxPage"
           @click="goToPage(currentPage + 1)"
         >

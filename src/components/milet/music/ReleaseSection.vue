@@ -17,16 +17,16 @@
       "
     >
       <div>
-        <div class="text-xs font-medium uppercase tracking-[0.18em] text-[#317f8d]/80">
+        <div class="text-xs font-medium uppercase tracking-[0.18em] text-echo-teal/80">
           {{ pageText.page.sectionKicker }}
         </div>
-        <h2 class="mt-1 font-serif text-3xl leading-none text-[#143d63] md:text-4xl">
+        <h2 class="mt-1 font-serif text-3xl leading-none text-echo-ink md:text-4xl">
           {{ title }}
         </h2>
         <p v-if="subtitle" class="mt-2 text-sm leading-6 text-slate-500">{{ subtitle }}</p>
       </div>
-      <div class="text-right font-montserrat text-xs tabular-nums text-slate-500">
-        <div class="text-2xl leading-none text-[#143d63]">
+      <div class="text-right font-accent text-xs tabular-nums text-slate-500">
+        <div class="text-2xl leading-none text-echo-ink">
           {{ loadedCount }}
         </div>
         <div>{{ totalCount }} {{ pageText.chapter.releases }}</div>
@@ -80,23 +80,23 @@
 
       <div
         v-else-if="works.length > 0"
-        class="flex min-h-16 flex-col items-center gap-3 py-2 font-montserrat tabular-nums md:flex-row md:justify-between"
+        class="flex min-h-16 flex-col items-center gap-3 py-2 font-accent tabular-nums md:flex-row md:justify-between"
       >
-        <div class="text-sm text-[#143d63] md:text-right">
+        <div class="text-sm text-echo-ink md:text-right">
           {{ loadedCount }} / {{ totalCount }} {{ pageText.chapter.archived }}
         </div>
         <button
           v-echo-press
           v-if="loading || hasMore"
           type="button"
-          class="min-h-11 cursor-pointer rounded-md border border-[#d8c38f]/80 bg-[#fffaf0]/92 px-8 py-2 text-sm font-semibold text-[#143d63] shadow-[0_14px_34px_-26px_rgba(85,70,36,0.8)] transition hover:-translate-y-0.5 hover:border-[#b89444] hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
+          class="min-h-11 cursor-pointer rounded-md border border-[#d8c38f]/80 bg-[#fffaf0]/92 px-8 py-2 text-sm font-semibold text-echo-ink shadow-[0_14px_34px_-26px_rgba(85,70,36,0.8)] transition hover:-translate-y-0.5 hover:border-echo-gold-deep hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
           :disabled="loading || paginationBusy"
           :aria-busy="loading || paginationBusy"
           @click="loadNextPage"
         >
           {{ loadButtonText }}
         </button>
-        <div v-else class="flex min-h-11 items-center text-sm font-semibold text-[#317f8d]">
+        <div v-else class="flex min-h-11 items-center text-sm font-semibold text-echo-teal">
           {{ completeText }}
         </div>
       </div>
@@ -105,7 +105,7 @@
         v-echo-press
         v-if="nextSectionId && nextSectionLabel"
         type="button"
-        class="mt-5 min-h-11 w-full rounded-lg border border-sky-100 bg-white/72 px-4 py-2 text-sm font-semibold text-[#317f8d] transition hover:border-sky-200 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-100"
+        class="mt-5 min-h-11 w-full rounded-lg border border-sky-100 bg-white/72 px-4 py-2 text-sm font-semibold text-echo-teal transition hover:border-sky-200 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-100"
         :aria-label="nextSectionLabel"
         @click="emit('enterNextSection', nextSectionId)"
       >

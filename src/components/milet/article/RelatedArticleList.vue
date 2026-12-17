@@ -20,7 +20,7 @@
         ✦
       </span>
       <span
-        class="relative z-[1] min-w-0 flex-1 truncate text-left text-sm font-semibold text-[#143d63]"
+        class="relative z-[1] min-w-0 flex-1 truncate text-left text-sm font-semibold text-echo-ink"
         :title="visibleItems[0]?.title"
       >
         {{ visibleItems[0]?.title }}
@@ -55,7 +55,7 @@
         :class="popoverClass"
       >
         <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-3 py-2">
-          <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#317f8d]/85">
+          <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-echo-teal/85">
             {{ labelText }}
           </div>
           <button
@@ -77,10 +77,10 @@
             class="group flex min-w-0 items-center gap-3 rounded-md px-3 py-2.5 text-left transition hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-100"
             @click="closeList"
           >
-            <span class="min-w-0 flex-1 truncate text-sm font-semibold text-[#143d63]">
+            <span class="min-w-0 flex-1 truncate text-sm font-semibold text-echo-ink">
               {{ article.title }}
             </span>
-            <span class="shrink-0 text-xs font-semibold text-[#317f8d]" aria-hidden="true">
+            <span class="shrink-0 text-xs font-semibold text-echo-teal" aria-hidden="true">
               Open
             </span>
           </a>
@@ -199,15 +199,15 @@ const triggerClass = computed(() => {
   const base =
     'related-article-trigger group relative isolate flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-md border text-left transition duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-100'
   if (props.variant === 'modal') {
-    return `${base} border-sky-100/90 bg-[linear-gradient(135deg,rgba(255,255,255,0.9),rgba(239,249,255,0.72))] px-3.5 py-2 shadow-[0_18px_46px_-34px_rgba(15,23,42,0.55)] hover:-translate-y-px hover:border-[#7fc7d6]/80 hover:bg-sky-50/80 hover:shadow-[0_20px_50px_-34px_rgba(20,61,99,0.55)]`
+    return `${base} border-sky-100/90 bg-[linear-gradient(135deg,rgba(255,255,255,0.9),rgba(239,249,255,0.72))] px-3.5 py-2 shadow-[0_18px_46px_-34px_rgba(15,23,42,0.55)] hover:-translate-y-px hover:border-[#7fc7d6]/80 hover:bg-sky-50/80 hover:shadow-[0_20px_50px_-34px_color-mix(in_srgb,var(--color-echo-ink)_55%,transparent)]`
   }
   if (props.variant === 'release') {
-    return `${base} border-sky-100/90 bg-[linear-gradient(135deg,rgba(255,255,255,0.82),rgba(239,249,255,0.64))] px-3 py-1.5 shadow-[0_12px_32px_-30px_rgba(20,61,99,0.55)] hover:-translate-y-px hover:border-[#7fc7d6]/80 hover:bg-sky-50/80`
+    return `${base} border-sky-100/90 bg-[linear-gradient(135deg,rgba(255,255,255,0.82),rgba(239,249,255,0.64))] px-3 py-1.5 shadow-[0_12px_32px_-30px_color-mix(in_srgb,var(--color-echo-ink)_55%,transparent)] hover:-translate-y-px hover:border-[#7fc7d6]/80 hover:bg-sky-50/80`
   }
   if (props.variant === 'chip') {
-    return `${base} border-sky-100/90 bg-[linear-gradient(135deg,rgba(255,255,255,0.84),rgba(239,249,255,0.62))] px-3 py-1.5 shadow-[0_12px_32px_-30px_rgba(20,61,99,0.55)] hover:-translate-y-px hover:border-[#7fc7d6]/80 hover:bg-sky-50/80`
+    return `${base} border-sky-100/90 bg-[linear-gradient(135deg,rgba(255,255,255,0.84),rgba(239,249,255,0.62))] px-3 py-1.5 shadow-[0_12px_32px_-30px_color-mix(in_srgb,var(--color-echo-ink)_55%,transparent)] hover:-translate-y-px hover:border-[#7fc7d6]/80 hover:bg-sky-50/80`
   }
-  return `${base} border-sky-100/90 bg-[linear-gradient(135deg,rgba(255,255,255,0.84),rgba(239,249,255,0.66))] px-3 py-1.5 shadow-[0_14px_38px_-32px_rgba(15,23,42,0.62)] backdrop-blur hover:-translate-y-px hover:border-[#7fc7d6]/80 hover:bg-sky-50/80 hover:shadow-[0_18px_44px_-32px_rgba(20,61,99,0.58)]`
+  return `${base} border-sky-100/90 bg-[linear-gradient(135deg,rgba(255,255,255,0.84),rgba(239,249,255,0.66))] px-3 py-1.5 shadow-[0_14px_38px_-32px_rgba(15,23,42,0.62)] backdrop-blur hover:-translate-y-px hover:border-[#7fc7d6]/80 hover:bg-sky-50/80 hover:shadow-[0_18px_44px_-32px_color-mix(in_srgb,var(--color-echo-ink)_58%,transparent)]`
 })
 
 const popoverClass = computed(() => {

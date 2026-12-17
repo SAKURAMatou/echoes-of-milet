@@ -62,7 +62,7 @@
       >
         <div class="min-w-0">
           <p
-            class="font-['Montserrat','sans-serif'] text-xs font-semibold uppercase tracking-[0.18em] text-[#d9b77c]"
+            class="font-accent text-xs font-semibold uppercase tracking-[0.18em] text-[#d9b77c]"
           >
             {{ formatLiveType(event.type) }}
           </p>
@@ -95,7 +95,7 @@
 
           <aside class="hidden text-[#d8e8f3] lg:block">
             <p
-              class="font-['Montserrat','sans-serif'] text-xs font-semibold uppercase tracking-[0.18em] text-[#d9b77c]/80"
+              class="font-accent text-xs font-semibold uppercase tracking-[0.18em] text-[#d9b77c]/80"
             >
               {{ formatLiveType(event.type) }}
             </p>

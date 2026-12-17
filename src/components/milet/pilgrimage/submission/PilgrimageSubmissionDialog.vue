@@ -250,7 +250,7 @@ onBeforeUnmount(() => {
           </p>
           <p
             v-if="!receipt"
-            class="mt-3 rounded-lg bg-[#f7fcff] px-3 py-2 text-xs leading-6 text-[#60717a]"
+            class="mt-3 rounded-lg bg-echo-mist px-3 py-2 text-xs leading-6 text-echo-muted"
           >
             {{
               t(
@@ -260,14 +260,14 @@ onBeforeUnmount(() => {
             }}
             <a
               href="mailto:dml4015@miles-dml.org"
-              class="break-all text-[#356f98] underline decoration-[#8bbddd] underline-offset-4"
+              class="break-all text-echo-blue-deep underline decoration-[#8bbddd] underline-offset-4"
               >dml4015@miles-dml.org</a
             >
           </p>
         </div>
         <button
           type="button"
-          class="grid size-11 shrink-0 place-items-center rounded-lg border border-[#d9e7e4] bg-white/90 text-xl text-[#60717a]"
+          class="grid size-11 shrink-0 place-items-center rounded-lg border border-[#d9e7e4] bg-white/90 text-xl text-echo-muted"
           :aria-label="t('关闭', '閉じる')"
           @click="askClose"
         >
@@ -548,7 +548,7 @@ onBeforeUnmount(() => {
             v-if="!receipt"
             type="submit"
             :disabled="busy"
-            class="min-h-11 rounded-lg border border-[#8bbddd] bg-[#eaf6fb] px-5 text-sm text-[#356f98] hover:bg-white disabled:opacity-50 max-sm:flex-1"
+            class="min-h-11 rounded-lg border border-[#8bbddd] bg-[#eaf6fb] px-5 text-sm text-echo-blue-deep hover:bg-white disabled:opacity-50 max-sm:flex-1"
           >
             {{ step === 3 ? t('确认投稿', '投稿する') : t('下一步 →', '次へ →') }}
           </button>

@@ -27,7 +27,7 @@
     <span
       v-else
       aria-hidden="true"
-      class="pet-avatar__fallback absolute inset-0 grid place-items-center text-base font-black text-[#317f8d]/75"
+      class="pet-avatar__fallback absolute inset-0 grid place-items-center text-base font-black text-echo-teal/75"
     >
       Jean
     </span>

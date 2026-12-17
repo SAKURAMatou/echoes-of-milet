@@ -2,99 +2,109 @@
   <Header :showHanbor="false" />
   <main
     id="main-content"
-    class="site-home-page min-h-screen overflow-x-hidden bg-[#f7fcff] font-montserrat text-[#20314a] md:flex md:h-[100svh] md:min-h-[760px] md:flex-col [@media(min-width:768px)_and_(max-height:760px)]:h-auto [@media(min-width:768px)_and_(max-height:760px)]:min-h-[100svh]"
+    class="site-home-page min-h-screen overflow-x-hidden bg-echo-mist pb-20 font-accent text-[#20314a] md:pb-28"
   >
-    <section
-      class="site-home-hero relative isolate min-h-[92svh] overflow-hidden pt-20 md:min-h-0 md:flex-1 md:pt-0 [@media(min-width:768px)_and_(max-height:760px)]:min-h-[auto] [@media(min-width:768px)_and_(max-height:760px)]:flex-none [@media(min-width:768px)_and_(max-height:760px)]:overflow-visible"
+    <!-- 首屏：桌面端固定一屏高，下面是可以继续滚动的曲目单、Liner Notes 和 On Air -->
+    <div
+      class="site-home-first md:flex md:h-[100svh] md:min-h-[760px] md:flex-col [@media(min-width:768px)_and_(max-height:760px)]:h-auto [@media(min-width:768px)_and_(max-height:760px)]:min-h-[100svh]"
     >
-      <img
-        src="/echoes-of-milet-OG.webp"
-        alt=""
-        aria-hidden="true"
-        class="absolute inset-0 -z-30 h-full w-full object-cover object-[71%_50%] md:origin-right md:scale-[1.18] md:object-[78%_58%]"
-      />
-      <div
-        class="absolute inset-0 -z-20 bg-[linear-gradient(180deg,rgba(248,252,255,0.52)_0%,rgba(248,252,255,0.18)_34%,rgba(248,252,255,0.96)_78%,#f7fcff_100%)] md:bg-[linear-gradient(90deg,#f7fcff_0%,rgba(247,252,255,0.98)_30%,rgba(247,252,255,0.88)_46%,rgba(247,252,255,0.24)_70%,rgba(247,252,255,0)_100%)]"
-      ></div>
-      <div
-        class="absolute inset-x-0 bottom-0 -z-10 h-44 bg-gradient-to-t from-[#f7fcff] via-[#f7fcff]/82 to-transparent"
-      ></div>
-
-      <div
-        class="hero-content-frame mx-auto flex min-h-[calc(92svh-5rem)] w-full max-w-[1180px] items-start px-3 pb-8 pt-[20vh] sm:px-7 md:h-full md:min-h-0 md:items-center md:px-10 md:pb-0 md:pt-20 lg:px-8 [@media(min-width:768px)_and_(max-height:760px)]:h-auto [@media(min-width:768px)_and_(max-height:760px)]:min-h-0 [@media(min-width:768px)_and_(max-height:760px)]:items-start [@media(min-width:768px)_and_(max-height:760px)]:pb-12 [@media(min-width:768px)_and_(max-height:760px)]:pt-[8.5rem]"
+      <section
+        class="site-home-hero relative isolate min-h-[92svh] overflow-hidden pt-20 md:min-h-0 md:flex-1 md:pt-0 [@media(min-width:768px)_and_(max-height:760px)]:min-h-[auto] [@media(min-width:768px)_and_(max-height:760px)]:flex-none [@media(min-width:768px)_and_(max-height:760px)]:overflow-visible"
       >
-        <div class="hero-copy-wash hero-arrival relative isolate w-full max-w-[640px]">
-          <p
-            class="mb-4 text-xs font-semibold uppercase tracking-[0.32em] text-[#5a8eb1] md:text-sm"
-          >
-            {{ homeCopy.eyebrow }}
-          </p>
-          <h1
-            class="hero-title font-serif text-[clamp(3.1rem,7.8vw,6.4rem)] leading-[0.94] text-[#172b48] md:max-w-[720px]"
-          >
-            Where echoes
-            <span class="block italic text-[#4e9ac5]">remain</span>
-          </h1>
-          <div
-            class="hero-paragraphs mt-6 max-w-[590px] space-y-4 text-[0.95rem] leading-7 text-[#344b63] md:mt-5 md:space-y-3 md:text-base md:leading-8"
-          >
-            <p
-              v-for="(paragraph, index) in homeCopy.paragraphs"
-              :key="paragraph"
-              :class="index > 0 ? 'hidden md:block' : ''"
-            >
-              {{ paragraph }}
-            </p>
-          </div>
+        <img
+          src="/echoes-of-milet-OG.webp"
+          alt=""
+          aria-hidden="true"
+          class="absolute inset-0 -z-30 h-full w-full object-cover object-[71%_50%] md:origin-right md:scale-[1.18] md:object-[78%_58%]"
+        />
+        <div
+          class="absolute inset-0 -z-20 bg-[linear-gradient(180deg,rgba(248,252,255,0.52)_0%,rgba(248,252,255,0.18)_34%,rgba(248,252,255,0.96)_78%,var(--color-echo-mist)_100%)] md:bg-[linear-gradient(90deg,var(--color-echo-mist)_0%,color-mix(in_srgb,var(--color-echo-mist)_98%,transparent)_30%,color-mix(in_srgb,var(--color-echo-mist)_88%,transparent)_46%,color-mix(in_srgb,var(--color-echo-mist)_24%,transparent)_70%,color-mix(in_srgb,var(--color-echo-mist)_0%,transparent)_100%)]"
+        ></div>
+        <div
+          class="absolute inset-x-0 bottom-0 -z-10 h-44 bg-gradient-to-t from-echo-mist via-echo-mist/82 to-transparent"
+        ></div>
 
-          <div data-pet-avoid class="hero-actions mt-7 flex flex-wrap items-center gap-3 md:mt-6">
-            <router-link
-              v-echo-press
-              :to="miletLink"
-              class="inline-flex min-h-12 items-center justify-center rounded-full bg-[#182c4a] px-7 text-sm font-semibold uppercase tracking-[0.18em] text-white shadow-[0_18px_40px_-22px_rgba(24,44,74,0.95)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#3f8fbd] focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-[#3f8fbd]"
+        <div
+          class="hero-content-frame mx-auto flex min-h-[calc(92svh-5rem)] w-full max-w-[1180px] items-start px-3 pb-8 pt-[20vh] sm:px-7 md:h-full md:min-h-0 md:items-center md:px-10 md:pb-0 md:pt-20 lg:px-8 [@media(min-width:768px)_and_(max-height:760px)]:h-auto [@media(min-width:768px)_and_(max-height:760px)]:min-h-0 [@media(min-width:768px)_and_(max-height:760px)]:items-start [@media(min-width:768px)_and_(max-height:760px)]:pb-12 [@media(min-width:768px)_and_(max-height:760px)]:pt-[8.5rem]"
+        >
+          <div class="hero-copy-wash hero-arrival relative isolate w-full max-w-[640px]">
+            <p
+              class="mb-4 text-xs font-semibold uppercase tracking-[0.32em] text-[#5a8eb1] md:text-sm"
             >
-              {{ homeCopy.primaryCta }}
-            </router-link>
-            <router-link
-              v-echo-press
-              :to="aboutLink"
-              class="inline-flex min-h-12 items-center justify-center rounded-full border border-[#8fc5df]/80 bg-white/68 px-7 text-sm font-semibold uppercase tracking-[0.18em] text-[#1e4569] shadow-[0_16px_36px_-28px_rgba(31,69,105,0.8)] transition duration-300 hover:-translate-y-0.5 hover:border-[#4e9ac5] hover:bg-white focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-[#4e9ac5]"
+              {{ homeCopy.eyebrow }}
+            </p>
+            <h1
+              class="hero-title font-display text-[clamp(3.1rem,7.8vw,6.4rem)] leading-[0.94] text-echo-navy md:max-w-[720px]"
             >
-              {{ homeCopy.secondaryCta }}
-            </router-link>
+              Where echoes
+              <span class="block italic text-echo-blue">remain</span>
+            </h1>
+            <div
+              class="hero-paragraphs mt-6 max-w-[590px] space-y-4 font-hand text-base leading-7 text-[#344b63] md:mt-5 md:space-y-3 md:text-[1.0625rem] md:leading-8"
+            >
+              <p
+                v-for="(paragraph, index) in homeCopy.paragraphs"
+                :key="paragraph"
+                :class="index > 0 ? 'hidden md:block' : ''"
+              >
+                {{ paragraph }}
+              </p>
+            </div>
+
+            <div data-pet-avoid class="hero-actions mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 md:mt-6">
+              <EchoButton size="lg" track="rose" icon="arrow" :to="miletLink">
+                {{ homeCopy.primaryCta }}
+              </EchoButton>
+              <EchoButton variant="link" size="lg" track="sage" icon="arrow" :to="aboutLink">
+                {{ homeCopy.secondaryCta }}
+              </EchoButton>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section
-      class="site-home-recommend relative isolate z-[1] bg-[#f7fcff] px-5 pb-14 sm:px-7 md:px-10 md:pb-8 lg:px-8 [@media(min-width:768px)_and_(max-height:760px)]:pt-0"
-    >
-      <div
-        class="site-home-recommend-grid relative z-[1] mx-auto grid max-w-[1180px] gap-5 border-t border-[#c8e5f2] bg-[#f7fcff] pt-7 md:grid-cols-4 md:gap-0 md:pt-5"
+      <section
+        class="site-home-recommend relative isolate z-[1] bg-echo-mist px-5 pb-14 sm:px-7 md:px-10 md:pb-8 lg:px-8 [@media(min-width:768px)_and_(max-height:760px)]:pt-0"
       >
-        <router-link
-          v-echo-press
-          v-for="item in homeCopy.highlights"
-          :key="item.title"
-          :to="item.to"
-          class="group border-t border-[#d7edf6] pt-5 first:border-t-0 first:pt-0 md:border-l md:border-t-0 md:px-7 md:pt-0 md:first:border-l-0 md:first:px-0 md:last:pr-0"
+        <div
+          class="site-home-recommend-grid relative z-[1] mx-auto grid max-w-[1180px] gap-5 border-t border-[#c8e5f2] bg-echo-mist pt-7 md:grid-cols-4 md:gap-0 md:pt-5"
         >
-          <span class="text-xs font-semibold uppercase tracking-[0.26em] text-[#6d99b4]">
-            {{ item.label }}
-          </span>
-          <span
-            class="mt-2 block font-serif text-2xl leading-tight text-[#172b48] transition-colors duration-300 group-hover:text-[#3f8fbd]"
+          <router-link
+            v-echo-press
+            v-for="item in homeCopy.highlights"
+            :key="item.title"
+            :to="item.to"
+            class="group border-t border-[#d7edf6] pt-5 first:border-t-0 first:pt-0 md:border-l md:border-t-0 md:px-7 md:pt-0 md:first:border-l-0 md:first:px-0 md:last:pr-0"
           >
-            {{ item.title }}
-          </span>
-          <span class="mt-2 block text-sm leading-6 text-[#64758a]">
-            {{ item.description }}
-          </span>
-        </router-link>
-      </div>
-    </section>
+            <span class="text-xs font-semibold uppercase tracking-[0.26em] text-[#6d99b4]">
+              {{ item.label }}
+            </span>
+            <span
+              class="mt-2 block font-serif text-2xl leading-tight text-echo-navy transition-colors duration-300 group-hover:text-echo-blue-strong"
+            >
+              {{ item.title }}
+            </span>
+            <span class="mt-2 block text-sm leading-6 text-[#64758a]">
+              {{ item.description }}
+            </span>
+          </router-link>
+        </div>
+        <a
+          href="#tracklist"
+          class="relative z-[1] mx-auto mt-[18px] block w-max px-0.5 py-1 font-accent text-[11px] font-semibold leading-none tracking-[0.28em] text-echo-blue-deep transition-colors duration-300 hover:text-echo-navy md:mt-3.5"
+          @click.prevent="scrollToTracklist"
+        >
+          {{ siteCopy.cue(trackCount) }} · TRACKLIST
+          <span class="ml-0.5 inline-block text-echo-blue" aria-hidden="true">↓</span>
+        </a>
+      </section>
+    </div>
+
+    <SiteHomeTracklist :lang="siteLang" />
+    <SiteHomeLinerNotes :lang="siteLang" />
+    <SiteHomeOnAir :lang="siteLang" />
   </main>
+  <SiteHomeFooter :lang="siteLang" />
 </template>
 
 <script setup lang="ts">
@@ -102,13 +112,31 @@ import { computed, getCurrentInstance } from 'vue'
 import { useRoute } from 'vue-router'
 
 import Header from '@/components/TWHeader.vue'
+import EchoButton from '@/components/interaction/EchoButton.vue'
+import SiteHomeFooter from '@/components/site-home/SiteHomeFooter.vue'
+import SiteHomeLinerNotes from '@/components/site-home/SiteHomeLinerNotes.vue'
+import SiteHomeOnAir from '@/components/site-home/SiteHomeOnAir.vue'
+import SiteHomeTracklist from '@/components/site-home/SiteHomeTracklist.vue'
+import { normalizeMiletLang } from '@/composables/miletHomeV2'
+import { getMenuTracks } from '@/composables/SideMenueData'
 import { withLangParam } from '@/composables/useLangRoute'
+import { usePageAnchorScroll } from '@/composables/usePageAnchorScroll'
+import { siteHomeCopy } from '@/config/siteHome'
 
 const internalInstance = getCurrentInstance()
 const global = internalInstance?.appContext.config.globalProperties
 const route = useRoute()
 
 const currentLang = computed(() => String(route.params.lang || global?.$lang?.lang || 'zh'))
+/** 首屏以下各段的语言（zh / ja），文案在 src/config/siteHome.ts */
+const siteLang = computed(() => normalizeMiletLang(currentLang.value))
+const siteCopy = computed(() => siteHomeCopy[siteLang.value])
+const trackCount = computed(() => getMenuTracks(siteLang.value).length)
+const { scrollToPageAnchor } = usePageAnchorScroll()
+
+function scrollToTracklist() {
+  scrollToPageAnchor('#tracklist', { behavior: 'smooth', history: 'none' })
+}
 const miletLink = computed(() => withLangParam({ name: 'milet' }, currentLang.value))
 const releaseLink = computed(() => withLangParam({ name: 'miletRelease' }, currentLang.value))
 const aboutLink = computed(() => withLangParam({ name: 'aboutMe' }, currentLang.value))
@@ -249,17 +277,17 @@ const homeCopy = computed(() => (global?.$lang?.lang === 'jp' ? copy.value.jp : 
     background:
       radial-gradient(
         ellipse at 30% 34%,
-        rgba(247, 252, 255, 0.98) 0%,
-        rgba(247, 252, 255, 0.92) 42%,
-        rgba(247, 252, 255, 0.62) 66%,
-        rgba(247, 252, 255, 0) 86%
+        color-mix(in srgb, var(--color-echo-mist) 98%, transparent) 0%,
+        color-mix(in srgb, var(--color-echo-mist) 92%, transparent) 42%,
+        color-mix(in srgb, var(--color-echo-mist) 62%, transparent) 66%,
+        color-mix(in srgb, var(--color-echo-mist) 0%, transparent) 86%
       ),
       linear-gradient(
         90deg,
-        rgba(247, 252, 255, 0.94) 0%,
-        rgba(247, 252, 255, 0.82) 58%,
-        rgba(247, 252, 255, 0.28) 78%,
-        rgba(247, 252, 255, 0) 100%
+        color-mix(in srgb, var(--color-echo-mist) 94%, transparent) 0%,
+        color-mix(in srgb, var(--color-echo-mist) 82%, transparent) 58%,
+        color-mix(in srgb, var(--color-echo-mist) 28%, transparent) 78%,
+        color-mix(in srgb, var(--color-echo-mist) 0%, transparent) 100%
       );
     backdrop-filter: blur(1px);
     mask-image: linear-gradient(90deg, #000 0%, #000 76%, transparent 100%);
@@ -305,7 +333,11 @@ const homeCopy = computed(() => (global?.$lang?.lang === 'jp' ? copy.value.jp : 
     inset: -3.5rem 0 auto;
     z-index: 0;
     height: 3.5rem;
-    background: linear-gradient(180deg, rgba(247, 252, 255, 0), #f7fcff 76%);
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-echo-mist) 0%, transparent),
+      var(--color-echo-mist) 76%
+    );
   }
 }
 
@@ -319,17 +351,17 @@ const homeCopy = computed(() => (global?.$lang?.lang === 'jp' ? copy.value.jp : 
     background:
       radial-gradient(
         ellipse at 26% 42%,
-        rgba(247, 252, 255, 0.99) 0%,
-        rgba(247, 252, 255, 0.96) 36%,
-        rgba(247, 252, 255, 0.78) 58%,
-        rgba(247, 252, 255, 0.42) 72%,
-        rgba(247, 252, 255, 0) 88%
+        color-mix(in srgb, var(--color-echo-mist) 99%, transparent) 0%,
+        color-mix(in srgb, var(--color-echo-mist) 96%, transparent) 36%,
+        color-mix(in srgb, var(--color-echo-mist) 78%, transparent) 58%,
+        color-mix(in srgb, var(--color-echo-mist) 42%, transparent) 72%,
+        color-mix(in srgb, var(--color-echo-mist) 0%, transparent) 88%
       ),
       linear-gradient(
         90deg,
-        rgba(247, 252, 255, 0.78) 0%,
-        rgba(247, 252, 255, 0.44) 54%,
-        rgba(247, 252, 255, 0) 100%
+        color-mix(in srgb, var(--color-echo-mist) 78%, transparent) 0%,
+        color-mix(in srgb, var(--color-echo-mist) 44%, transparent) 54%,
+        color-mix(in srgb, var(--color-echo-mist) 0%, transparent) 100%
       );
     backdrop-filter: blur(1.5px);
   }

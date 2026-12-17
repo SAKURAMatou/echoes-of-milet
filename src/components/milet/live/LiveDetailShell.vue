@@ -27,7 +27,7 @@
             </RouterLink>
           </div>
 
-          <div class="flex shrink-0 items-center gap-3 font-['Montserrat','sans-serif'] text-xs font-semibold uppercase tracking-[0.16em] text-[var(--live-detail-accent)]">
+          <div class="flex shrink-0 items-center gap-3 font-accent text-xs font-semibold uppercase tracking-[0.16em] text-[var(--live-detail-accent)]">
             <RouterLink :to="zhRoute" class="transition hover:text-[var(--live-detail-link-hover)]">ZH</RouterLink>
             <span class="opacity-50">/</span>
             <RouterLink :to="jaRoute" class="transition hover:text-[var(--live-detail-link-hover)]">JA</RouterLink>

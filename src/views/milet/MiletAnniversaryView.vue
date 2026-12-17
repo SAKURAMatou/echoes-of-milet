@@ -2,7 +2,7 @@
   <main
     id="main-content"
     ref="pageRoot"
-    class="anniversary-page relative bg-[#f8fcfb] text-[#1f2b35]"
+    class="anniversary-page relative"
     :class="{
       'is-archive': showArchiveIndex,
       'is-compact': !showArchiveIndex && compactMode,
@@ -11,110 +11,26 @@
       'is-page-hidden': !pageVisible,
     }"
     :data-anniversary-mode="showArchiveIndex ? 'archive' : compactMode ? 'compact' : 'stage'"
+    :data-time="showArchiveIndex ? undefined : pagePhase"
     @touchstart.passive="handleTouchStart"
     @touchend.passive="handleTouchEnd"
   >
-    <div class="anniversary-wash absolute inset-0" aria-hidden="true"></div>
-    <div class="anniversary-beams absolute inset-0" aria-hidden="true"></div>
-    <div
-      v-if="!showArchiveIndex"
-      class="anniversary-atmosphere absolute inset-0"
-      :class="[
-        `is-chapter-${activeChapter + 1}`,
-        motionCycle % 2 === 0 ? 'is-cycle-even' : 'is-cycle-odd',
-      ]"
-      aria-hidden="true"
-    >
-      <span class="ambient-orb is-blue"></span>
-      <span class="ambient-orb is-gold"></span>
-      <span class="ambient-shared-echo">
-        <svg
-          class="ambient-shared-echo-desktop"
-          viewBox="0 0 1200 720"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          <path
-            class="ambient-shared-arc is-primary"
-            d="M -80 530 C 170 330, 335 590, 545 430 S 925 195, 1280 350"
-          />
-          <path
-            class="ambient-shared-arc is-secondary"
-            d="M -95 580 C 150 400, 345 640, 575 475 S 930 260, 1290 395"
-          />
-          <g class="ambient-shared-ticks">
-            <path d="M 154 411 l -8 -13" />
-            <path d="M 354 500 l -5 -16" />
-            <path d="M 566 453 l 4 -17" />
-            <path d="M 790 310 l 9 -14" />
-            <path d="M 1036 272 l 12 -11" />
-          </g>
-          <g class="ambient-shared-glints">
-            <circle cx="154" cy="411" r="3" />
-            <circle cx="566" cy="453" r="2.5" />
-            <circle cx="1036" cy="272" r="3" />
-          </g>
-        </svg>
-        <svg
-          class="ambient-shared-echo-compact"
-          viewBox="0 0 390 844"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          <path
-            class="ambient-shared-arc is-primary"
-            d="M -40 760 C 108 642, 48 438, 188 332 S 286 166, 330 24"
-          />
-          <path
-            class="ambient-shared-arc is-secondary"
-            d="M -58 806 C 116 694, 78 478, 214 376 S 296 204, 336 62"
-          />
-          <g class="ambient-shared-ticks">
-            <path d="M 72 652 l -12 -7" />
-            <path d="M 105 520 l -14 -3" />
-            <path d="M 185 335 l -12 -8" />
-            <path d="M 255 244 l -10 -10" />
-            <path d="M 311 112 l -11 -9" />
-          </g>
-          <g class="ambient-shared-glints">
-            <circle cx="72" cy="652" r="3" />
-            <circle cx="185" cy="335" r="2.5" />
-            <circle cx="311" cy="112" r="3" />
-          </g>
-        </svg>
-      </span>
-    </div>
-    <div v-if="!showArchiveIndex" class="celebration-layer absolute inset-0" aria-hidden="true">
-      <span
-        v-for="piece in celebrationPieces"
-        :key="`celebration-piece-${piece.id}`"
-        :style="piece.style"
-      ></span>
-    </div>
-    <div class="echo-fragments absolute inset-0" aria-hidden="true">
-      <span
-        v-for="fragment in echoFragments"
-        :key="`${fragment.id}-${fragmentCycle}`"
-        :class="`is-${fragment.kind}`"
-        :style="fragment.style"
-      ></span>
-    </div>
-    <div class="anniversary-wave absolute inset-x-0 bottom-0 h-32" aria-hidden="true"></div>
+    <AnniversarySky v-if="storyStage && storyContentReady" :phase="pagePhase" />
 
     <header class="anniversary-header z-40 flex min-h-16 items-center justify-between px-5 text-sm sm:px-8">
       <RouterLink
         :to="{ name: 'milet', params: { lang: routeLang } }"
-        class="brand-pill px-5 py-2.5 font-semibold text-[#276d7b] shadow-sm transition focus-visible:outline focus-visible:outline-offset-4 focus-visible:outline-[#317f8d]"
+        class="brand-pill px-5 py-2 font-semibold"
       >
         echoes of milet
       </RouterLink>
-      <span class="hidden text-xs font-semibold uppercase tracking-[0.22em] text-[#6a7a85] sm:block">
-        anniversary gift
-      </span>
+      <span class="anniversary-catalog hidden sm:block">{{ catalogLabel }}</span>
     </header>
 
     <AnniversaryArchiveIndex
       v-if="showArchiveIndex"
       :content="content"
-      :available-years="availableYears"
+      :discs="archiveDiscs"
       :route-lang="routeLang"
       :lang="lang"
     />
@@ -128,13 +44,6 @@
         @select-chapter="goChapter"
       />
 
-      <AnniversaryEchoRibbon
-        :active-chapter="activeChapter"
-        :chapter-count="content.chapters.length"
-        :motion-cycle="motionCycle"
-        :compact="compactMode"
-      />
-
       <div
         class="anniversary-track relative z-10 flex"
         :class="{ 'is-compact': compactMode, 'is-stage': storyStage, 'no-track-transition': !trackTransitionEnabled }"
@@ -144,10 +53,10 @@
           :chapter="content.chapters[0]"
           :content="content"
           :anniversary-no="anniversaryNo"
+          :years-label="yearsLabel"
           :lang="lang"
           :active="compactMode || activeChapter === 0"
           :motion-active="activeChapter === 0"
-          :motion-cycle="motionCycle"
           :play-entrance="introMotionPlayed"
           @next="goChapter(1, 'control')"
         />
@@ -161,6 +70,7 @@
           :paused="momentPaused"
           :lang="lang"
           :active="compactMode || activeChapter === 1"
+          :compact="compactMode"
           :moment-echo-key="momentEchoKey"
           :manual-echo-active="manualEchoActive"
           @select-moment="selectMoment"
@@ -170,7 +80,6 @@
         />
 
         <AnniversaryReleaseSection
-          ref="releaseSection"
           :chapter="content.chapters[2]"
           :releases="content.releases"
           :active-release="activeRelease"
@@ -178,27 +87,37 @@
           :lang="lang"
           :active="compactMode || activeChapter === 2"
           :compact="compactMode"
-          :motion-active="activeChapter === 2"
-          :motion-cycle="motionCycle"
+          :motion-active="activeChapter === 2 && pageVisible && !reducedMotion"
           @select-release="selectRelease"
         />
 
         <AnniversaryPhotoSection
           :chapter="content.chapters[3]"
           :photos="content.photos"
-          :current-photo-index="currentPhotoIndex"
-          :assembled="photoAssembled"
-          :resetting="photoResetting"
           :lang="lang"
           :route-lang="routeLang"
           :anniversary-no="anniversaryNo"
+          :years-label="yearsLabel"
           :active="compactMode || activeChapter === 3"
-          :motion-active="activeChapter === 3"
-          @replay="replayPhotoFilm"
-          @interaction-pause="pausePhotoInteraction"
-          @interaction-resume="resumePhotoInteraction"
+          :compact="compactMode"
+          :preload="activeChapter >= 2"
+          :can-replay="canReplayFireworks"
+          :fireworks-state="fireworksState"
+          :fireworks-run="fireworksRun"
+          :fireworks-paused="fireworksPaused"
+          @replay="replayFireworks"
+          @show-end="finishFireworks"
+          @stage-visibility="handlePhotoStageVisibility"
         />
       </div>
+
+      <AnniversaryConfetti
+        v-if="fireworksState === 'playing' && fireworksRun > 0"
+        :key="`confetti-${fireworksRun}`"
+        :delay="confettiDelay"
+        :compact="compactMode"
+        :paused="fireworksPaused"
+      />
 
       <AnniversaryChapterControls
         v-if="storyStage"
@@ -216,21 +135,20 @@
 
     <section v-else class="anniversary-data-state relative z-10" :aria-busy="loadingAnniversary">
       <div class="anniversary-data-card" role="status">
-        <p class="section-eyebrow">anniversary archive</p>
-        <h1 class="font-serif text-4xl text-[#1d2b36] sm:text-5xl">
+        <p class="anniversary-data-eyebrow">anniversary archive</p>
+        <h1 class="font-serif text-4xl text-echo-navy sm:text-5xl">
           {{ loadingAnniversary ? dataStateCopy.loading : dataStateCopy.error }}
         </h1>
-        <p class="mt-4 max-w-lg text-sm leading-7 text-[#60717b] sm:text-base">
+        <p class="mt-4 max-w-lg text-sm leading-7 text-echo-muted sm:text-base">
           {{ loadingAnniversary ? dataStateCopy.loadingNote : dataStateCopy.errorNote }}
         </p>
-        <button
+        <EchoButton
           v-if="!loadingAnniversary"
-          type="button"
-          class="data-retry-button mt-7"
+          class="anniv-primary mt-7"
           @click="loadAnniversaryData(true)"
         >
           {{ dataStateCopy.retry }}
-        </button>
+        </EchoButton>
       </div>
     </section>
   </main>
@@ -241,14 +159,20 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onServerPrefetch, ref, 
 import { RouterLink, useRoute } from 'vue-router'
 
 import axiosInstance from '@/AxiosUtil'
+import EchoButton from '@/components/interaction/EchoButton.vue'
 import AnniversaryArchiveIndex from '@/components/milet/anniversary/AnniversaryArchiveIndex.vue'
 import AnniversaryChapterControls from '@/components/milet/anniversary/AnniversaryChapterControls.vue'
 import AnniversaryChapterNav from '@/components/milet/anniversary/AnniversaryChapterNav.vue'
-import AnniversaryEchoRibbon from '@/components/milet/anniversary/AnniversaryEchoRibbon.vue'
+import AnniversaryConfetti from '@/components/milet/anniversary/AnniversaryConfetti.vue'
 import AnniversaryIntroSection from '@/components/milet/anniversary/AnniversaryIntroSection.vue'
 import AnniversaryPhotoSection from '@/components/milet/anniversary/AnniversaryPhotoSection.vue'
 import AnniversaryReleaseSection from '@/components/milet/anniversary/AnniversaryReleaseSection.vue'
+import AnniversarySky from '@/components/milet/anniversary/AnniversarySky.vue'
 import AnniversaryYearReviewSection from '@/components/milet/anniversary/AnniversaryYearReviewSection.vue'
+import {
+  fireworksFinaleTime,
+  phaseOfChapter,
+} from '@/components/milet/anniversary/anniversaryDisplay'
 import {
   anniversaryArchiveConfig,
   anniversaryLang,
@@ -280,22 +204,18 @@ interface AnniversaryPageState {
   activeReleaseId: string | null
   activeReleaseIndex: number
   momentPaused: boolean
-  photoAssembled: boolean
-  currentPhotoIndex: number
+  fireworksPlayed: boolean
 }
 
 type AnniversaryDataStatus = 'idle' | 'loading' | 'ready' | 'error'
-
-interface AnniversaryReleaseSectionHandle {
-  measureStageOverflow(): boolean | null
-}
+/** static：直接显示终章画面（SSR、减少动态、放映结束后）；armed：等待进入第四章；playing：烟花放映中 */
+type FireworksState = 'static' | 'armed' | 'playing'
 
 const appState = useAppState()
 const route = useRoute()
 const pageScroll = usePageScroll()
 const interaction = useSiteInteraction()
 const pageRoot = ref<HTMLElement | null>(null)
-const releaseSection = ref<AnniversaryReleaseSectionHandle | null>(null)
 
 const activeChapter = ref(0)
 const pendingChapter = ref<number | null>(null)
@@ -307,14 +227,13 @@ const momentPaused = ref(false)
 const momentInteractionPaused = ref(false)
 const momentEchoKey = ref(0)
 const manualEchoActive = ref(false)
-const currentPhotoIndex = ref(-1)
-const photoAssembled = ref(false)
-const photoPlaying = ref(false)
-const photoResetting = ref(false)
-const photoInteractionPaused = ref(false)
+const fireworksState = ref<FireworksState>('static')
+const fireworksRun = ref(0)
+const fireworksPlayed = ref(false)
+const photoStageVisible = ref(false)
 const viewportCompact = ref(true)
-const releaseOverflowCompact = ref(false)
-const compactMode = computed(() => viewportCompact.value || releaseOverflowCompact.value)
+const stageOverflowCompact = ref(false)
+const compactMode = computed(() => viewportCompact.value || stageOverflowCompact.value)
 const reducedMotion = ref(false)
 const pageVisible = ref(true)
 const introMotionPlayed = ref(false)
@@ -323,18 +242,10 @@ const chapterContentVisible = ref(true)
 const trackTransitionEnabled = ref(true)
 const chapterTransitionLocked = ref(false)
 const showNavigationHint = ref(true)
-const fragmentCycle = ref(0)
-const motionCycle = ref(0)
 const touchStart = ref({ x: 0, y: 0 })
 
 const momentAutoplayMs = 5200
-const photoStepMs = 420
-const photoLoopDelayMs = 5600
-const ambientLoopMs = 7600
 let momentTimer = 0
-let photoTimer = 0
-let photoLoopTimer = 0
-let ambientLoopTimer = 0
 let chapterTimer = 0
 let chapterDelayResolve: ((completed: boolean) => void) | null = null
 let compactScrollSettleTimer = 0
@@ -349,13 +260,14 @@ let anniversaryRequestController: AbortController | null = null
 let anniversaryRequestGeneration = 0
 let anniversaryRequestEndpoint = ''
 let chapterTransitionGeneration = 0
-let photoRunToken = 0
 let restorationSessionId = 0
 let clearRestorationAbortHandler: (() => void) | null = null
 let pendingRestoredMomentId: string | null = null
 let pendingRestoredReleaseId: string | null = null
-let releaseFitFrame = 0
-let releaseFitGeneration = 0
+let stageFitFrame = 0
+let stageFitGeneration = 0
+// 横向舞台装不下内容而退回纵向布局时记下当时的视口，只有视口变大才重新尝试横向舞台
+let stageOverflowViewport: { width: number; height: number } | null = null
 let anniversaryMounted = false
 
 const routeLang = computed(() => String(route.params.lang || 'zh'))
@@ -439,49 +351,31 @@ watch(chapterAnnouncement, (message) => {
 const trackTransformStyle = computed(() => ({
   transform: storyStage.value ? `translate3d(-${activeChapter.value * 100}%, 0, 0)` : 'none',
 }))
-
-const celebrationPieces = [
-  ['7%', '0.2s', '9.5s'],
-  ['13%', '3.2s', '10.4s'],
-  ['18%', '1.4s', '8.8s'],
-  ['24%', '5s', '11s'],
-  ['31%', '2.6s', '9.2s'],
-  ['38%', '0.9s', '10.6s'],
-  ['44%', '4.4s', '8.6s'],
-  ['51%', '1.8s', '11.4s'],
-  ['57%', '6.1s', '9.7s'],
-  ['63%', '2.1s', '10.1s'],
-  ['69%', '5.4s', '8.9s'],
-  ['74%', '0.7s', '11.2s'],
-  ['80%', '3.8s', '9.4s'],
-  ['85%', '1.1s', '10.8s'],
-  ['90%', '4.9s', '8.7s'],
-  ['35%', '7.2s', '12s'],
-  ['66%', '6.8s', '11.5s'],
-  ['96%', '2.9s', '10.9s'],
-].map(([left, animationDelay, animationDuration], index) => ({
-  id: index + 1,
-  style: { left, animationDelay, animationDuration },
-}))
-
-const echoFragments = computed(() => {
-  let seed = record.value.year * 97 + anniversaryNo.value * 31
-  const next = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0
-    return seed / 4294967296
-  }
-  const kinds = ['wave', 'tick', 'ring', 'light'] as const
-  return Array.from({ length: 8 }, (_, index) => ({
-    id: `${record.value.year}-${index}`,
-    kind: kinds[index % kinds.length],
-    style: {
-      left: `${5 + next() * 90}%`,
-      top: `${12 + next() * 76}%`,
-      '--fragment-delay': `${Math.round(next() * 420)}ms`,
-      '--fragment-rotation': `${Math.round(next() * 80 - 40)}deg`,
-    },
-  }))
+// 四章 = 一天：清晨 → 午后 → 黄昏 → 夜晚。页面根节点的 data-time 决定天空、导航和翻章按钮的配色
+const pagePhase = computed(() => phaseOfChapter(activeChapter.value))
+const debutYear = computed(() => {
+  const year = Number.parseInt(String(resolvedAnniversaryPayload.value.debutDate ?? '').slice(0, 4), 10)
+  return Number.isFinite(year) ? year : null
 })
+const yearsLabel = computed(() => `${debutYear.value ?? record.value.year - anniversaryNo.value} — ${record.value.year}`)
+/** 归档页的每一张特典碟：第几周年优先用当年记录，其次按出道年份推算，都没有时按最新记录倒推 */
+const archiveDiscs = computed(() =>
+  availableYears.value.map((year) => {
+    const no =
+      year === record.value.year
+        ? anniversaryNo.value
+        : debutYear.value != null
+          ? year - debutYear.value
+          : anniversaryNo.value - (record.value.year - year)
+    return { year, anniversaryNo: no > 0 ? no : null }
+  }),
+)
+const catalogLabel = computed(() =>
+  showArchiveIndex.value ? 'EOM-0001 · BONUS DISC · ARCHIVE' : `EOM-0001 · BONUS DISC · ${record.value.year}`,
+)
+const canReplayFireworks = computed(() => !reducedMotion.value && content.value.photos.length > 0)
+const confettiDelay = computed(() => fireworksFinaleTime(content.value.photos.length) + 0.15)
+const fireworksPaused = computed(() => fireworksState.value === 'playing' && !canContinueFireworks())
 
 function anniversaryApiUrl() {
   return routeYear.value ? `${apiRoutes.miletAnniversary}/${routeYear.value}` : apiRoutes.miletAnniversary
@@ -575,25 +469,14 @@ function reconcileContentState(
     preferredReleaseId,
     activeReleaseIndex.value,
   )
-  currentPhotoIndex.value = Math.max(
-    -1,
-    Math.min(content.value.photos.length - 1, currentPhotoIndex.value),
-  )
 
   if (!content.value.timeline.length) {
     momentProgress.value = 0
     if (anniversaryMounted) clearMomentTimer()
   }
   if (!content.value.releases.length) activeReleaseIndex.value = 0
-  if (!content.value.photos.length) {
-    currentPhotoIndex.value = -1
-    photoAssembled.value = true
-    photoPlaying.value = false
-    if (anniversaryMounted) {
-      clearPhotoTimer()
-      clearPhotoLoopTimer()
-    }
-  }
+  if (!content.value.photos.length) fireworksState.value = 'static'
+  else if (anniversaryMounted && !restoringState.value && fireworksState.value === 'static') armFireworks()
 }
 
 function clearChapterTimer() {
@@ -653,7 +536,6 @@ async function goChapter(index: number, source: ChapterInputSource = 'pointer') 
 
   if (directJump) trackTransitionEnabled.value = false
   activeChapter.value = nextIndex
-  fragmentCycle.value += 1
   await nextTick()
   if (transitionId !== chapterTransitionGeneration) return
   if (directJump) {
@@ -742,22 +624,6 @@ function clearMomentTimer() {
   momentTimer = 0
 }
 
-function clearPhotoTimer() {
-  photoRunToken += 1
-  if (photoTimer) window.clearTimeout(photoTimer)
-  photoTimer = 0
-}
-
-function clearPhotoLoopTimer() {
-  if (photoLoopTimer) window.clearTimeout(photoLoopTimer)
-  photoLoopTimer = 0
-}
-
-function clearAmbientLoopTimer() {
-  if (ambientLoopTimer) window.clearInterval(ambientLoopTimer)
-  ambientLoopTimer = 0
-}
-
 function canRunMomentTimer() {
   return (
     !showArchiveIndex.value &&
@@ -769,7 +635,7 @@ function canRunMomentTimer() {
     !momentInteractionPaused.value &&
     pageVisible.value &&
     !reducedMotion.value &&
-    content.value.timeline.length > 0
+    content.value.timeline.length > 1
   )
 }
 
@@ -822,125 +688,54 @@ function selectRelease(index: number) {
   activeReleaseIndex.value = Math.max(0, Math.min(content.value.releases.length - 1, index))
 }
 
-function canRunPhotoFilm() {
+// ---------- 第四章烟花：进入章节后放一次，不自动循环 ----------
+
+function canContinueFireworks() {
   return (
     activeChapter.value === 3 &&
     !showArchiveIndex.value &&
     chapterContentVisible.value &&
-    !chapterTransitionLocked.value &&
     !restoringState.value &&
     pageVisible.value &&
     !reducedMotion.value &&
-    !photoInteractionPaused.value &&
-    content.value.photos.length > 0
+    (!compactMode.value || photoStageVisible.value)
   )
 }
 
-function schedulePhotoLoop() {
-  clearPhotoLoopTimer()
-  if (!photoAssembled.value || !canRunPhotoFilm()) return
-  const runToken = photoRunToken
-  photoLoopTimer = window.setTimeout(() => {
-    photoLoopTimer = 0
-    if (runToken !== photoRunToken || !canRunPhotoFilm()) return
-    restartPhotoFilm()
-  }, photoLoopDelayMs)
+function canStartFireworks() {
+  return canContinueFireworks() && !chapterTransitionLocked.value && content.value.photos.length > 0
 }
 
-function continuePhotoFilm() {
-  clearPhotoTimer()
-  if (!photoPlaying.value || !canRunPhotoFilm()) return
-  const runToken = photoRunToken
-  const revealNext = () => {
-    if (runToken !== photoRunToken || !canRunPhotoFilm()) return
-    if (currentPhotoIndex.value >= content.value.photos.length - 1) {
-      clearPhotoTimer()
-      photoPlaying.value = false
-      photoAssembled.value = true
-      schedulePhotoLoop()
-      return
-    }
-    currentPhotoIndex.value += 1
-    photoTimer = window.setTimeout(revealNext, photoStepMs)
-  }
-  photoTimer = window.setTimeout(revealNext, photoStepMs)
+function startFireworks() {
+  fireworksRun.value += 1
+  fireworksState.value = 'playing'
 }
 
-function restartPhotoFilm() {
-  clearPhotoTimer()
-  clearPhotoLoopTimer()
-  if (reducedMotion.value) {
-    currentPhotoIndex.value = content.value.photos.length - 1
-    photoAssembled.value = true
-    photoPlaying.value = false
-    photoResetting.value = false
-    return
-  }
-  photoResetting.value = true
-  photoAssembled.value = false
-  currentPhotoIndex.value = -1
-  photoPlaying.value = false
-  const resetRunToken = photoRunToken
-  nextTick(() => {
-    window.requestAnimationFrame(() => {
-      if (resetRunToken !== photoRunToken) return
-      photoResetting.value = false
-      if (!canRunPhotoFilm()) return
-      photoPlaying.value = true
-      continuePhotoFilm()
-    })
-  })
+function finishFireworks() {
+  if (fireworksState.value === 'playing') fireworksPlayed.value = true
+  fireworksState.value = 'static'
 }
 
-function replayPhotoFilm() {
-  photoInteractionPaused.value = false
-  restartPhotoFilm()
+function replayFireworks() {
+  if (!canReplayFireworks.value) return
+  startFireworks()
 }
 
-function pausePhotoInteraction() {
-  photoInteractionPaused.value = true
-  clearPhotoTimer()
-  clearPhotoLoopTimer()
-  photoResetting.value = false
-}
-
-function resumePhotoInteraction() {
-  photoInteractionPaused.value = false
+function handlePhotoStageVisibility(visible: boolean) {
+  photoStageVisible.value = visible
   syncTimers()
 }
 
-function canRunAmbientMotion() {
-  return !showArchiveIndex.value && pageVisible.value && !reducedMotion.value
-}
-
-function restartAmbientMotion() {
-  clearAmbientLoopTimer()
-  if (!canRunAmbientMotion()) return
-  motionCycle.value += 1
-  fragmentCycle.value += 1
-  ambientLoopTimer = window.setInterval(() => {
-    motionCycle.value += 1
-    fragmentCycle.value += 1
-  }, ambientLoopMs)
+/** 还没放过烟花时进入待放状态（藏起照片），等第四章出现再开始。 */
+function armFireworks() {
+  fireworksState.value =
+    !reducedMotion.value && !fireworksPlayed.value && content.value.photos.length > 0 ? 'armed' : 'static'
 }
 
 function syncTimers() {
   clearMomentTimer()
-  clearPhotoTimer()
-  clearPhotoLoopTimer()
-  photoResetting.value = false
   if (canRunMomentTimer()) startMomentAutoplay()
-  if (!canRunPhotoFilm()) return
-  if (photoPlaying.value || (!photoAssembled.value && currentPhotoIndex.value < content.value.photos.length - 1)) {
-    photoPlaying.value = true
-    continuePhotoFilm()
-    return
-  }
-  if (!photoAssembled.value) {
-    photoPlaying.value = false
-    photoAssembled.value = true
-  }
-  schedulePhotoLoop()
+  if (fireworksState.value === 'armed' && canStartFireworks()) startFireworks()
 }
 
 function applyLayoutModeChange(previousCompact: boolean) {
@@ -952,6 +747,8 @@ function applyLayoutModeChange(previousCompact: boolean) {
 
   cancelChapterTransition()
   clearCompactChapterNavigation()
+  // 布局切换后舞台尺寸全变了，正在放的烟花直接收尾到终章画面
+  if (fireworksState.value === 'playing') finishFireworks()
   trackTransitionEnabled.value = false
   nextTick(() => {
     if (!anniversaryMounted) return
@@ -967,58 +764,94 @@ function applyLayoutModeChange(previousCompact: boolean) {
   })
 }
 
-function cancelReleaseFitCheck() {
-  releaseFitGeneration += 1
-  if (releaseFitFrame && typeof window !== 'undefined') window.cancelAnimationFrame(releaseFitFrame)
-  releaseFitFrame = 0
+function cancelStageFitCheck() {
+  stageFitGeneration += 1
+  if (stageFitFrame && typeof window !== 'undefined') window.cancelAnimationFrame(stageFitFrame)
+  stageFitFrame = 0
 }
 
-function syncReleaseFitMode() {
-  if (viewportCompact.value || showArchiveIndex.value) return false
-  const needsCompactLayout = releaseSection.value?.measureStageOverflow()
-  if (needsCompactLayout == null) return false
-  if (needsCompactLayout === releaseOverflowCompact.value) return true
+/** 横向舞台下逐章检查内容是否高过可用高度；不在横向舞台时无法测量，返回 null。 */
+function measureStageOverflow() {
+  if (!storyStage.value || typeof window === 'undefined') return null
+  const slides = Array.from(
+    pageRoot.value?.querySelectorAll<HTMLElement>('.anniversary-track.is-stage > .anniversary-slide') ?? [],
+  )
+  if (!slides.length) return null
+  return slides.some((slide) => {
+    const shell = slide.querySelector<HTMLElement>('.mobile-slide-shell')
+    if (!shell) return false
+    const style = window.getComputedStyle(slide)
+    const available = slide.clientHeight - Number.parseFloat(style.paddingTop) - Number.parseFloat(style.paddingBottom)
+    return shell.offsetHeight > available + 1
+  })
+}
 
+function syncStageFitMode() {
+  if (viewportCompact.value || showArchiveIndex.value) return false
   const previousCompact = compactMode.value
-  releaseOverflowCompact.value = needsCompactLayout
+  if (stageOverflowCompact.value) {
+    const remembered = stageOverflowViewport
+    if (remembered && window.innerWidth <= remembered.width && window.innerHeight <= remembered.height) return true
+    stageOverflowCompact.value = false
+    stageOverflowViewport = null
+    applyLayoutModeChange(previousCompact)
+    scheduleStageFitCheck()
+    return true
+  }
+  const overflow = measureStageOverflow()
+  if (overflow == null) return false
+  if (!overflow) return true
+  stageOverflowCompact.value = true
+  stageOverflowViewport = { width: window.innerWidth, height: window.innerHeight }
   applyLayoutModeChange(previousCompact)
   return true
 }
 
-function scheduleReleaseFitCheck() {
+function scheduleStageFitCheck() {
   if (!anniversaryMounted || typeof window === 'undefined' || showArchiveIndex.value) return
 
-  cancelReleaseFitCheck()
-  const generation = releaseFitGeneration
+  cancelStageFitCheck()
+  const generation = stageFitGeneration
 
   nextTick(() => {
     if (
       !anniversaryMounted ||
-      generation !== releaseFitGeneration ||
+      generation !== stageFitGeneration ||
       viewportCompact.value ||
       showArchiveIndex.value
     ) return
 
-    releaseFitFrame = window.requestAnimationFrame(() => {
-      releaseFitFrame = 0
+    stageFitFrame = window.requestAnimationFrame(() => {
+      stageFitFrame = 0
       if (
         !anniversaryMounted ||
-        generation !== releaseFitGeneration ||
+        generation !== stageFitGeneration ||
         viewportCompact.value ||
         showArchiveIndex.value
       ) return
 
-      syncReleaseFitMode()
+      syncStageFitMode()
     })
   })
 }
 
-function waitForReleaseFitFrame(signal: AbortSignal) {
+/** 内容变化（换语言、换年份、数据到达）后忘掉之前的测量结果，重新从横向舞台量起。 */
+function resetStageFit() {
+  stageOverflowViewport = null
+  if (stageOverflowCompact.value && !viewportCompact.value) {
+    const previousCompact = compactMode.value
+    stageOverflowCompact.value = false
+    applyLayoutModeChange(previousCompact)
+  }
+  scheduleStageFitCheck()
+}
+
+function waitForStageFitFrame(signal: AbortSignal) {
   if (viewportCompact.value || showArchiveIndex.value || signal.aborted) {
     return Promise.resolve(!signal.aborted)
   }
 
-  cancelReleaseFitCheck()
+  cancelStageFitCheck()
   return new Promise<boolean>((resolve) => {
     let settled = false
     const finish = (ready: boolean) => {
@@ -1045,8 +878,8 @@ function syncViewportMode() {
   viewportCompact.value = nextViewportCompact
   applyLayoutModeChange(previousCompact)
 
-  if (nextViewportCompact) cancelReleaseFitCheck()
-  else scheduleReleaseFitCheck()
+  if (nextViewportCompact) cancelStageFitCheck()
+  else scheduleStageFitCheck()
 }
 
 function setupChapterObserver() {
@@ -1081,7 +914,6 @@ function syncActiveChapterFromGeometry() {
   })
   if (activeIndex >= 0 && activeIndex !== activeChapter.value) {
     activeChapter.value = activeIndex
-    fragmentCycle.value += 1
   }
 }
 
@@ -1133,7 +965,6 @@ function readPageState(snapshot: ScrollSnapshot): AnniversaryPageState | null {
     state.contextKey !== pageStateContextKey.value ||
     typeof state.activeChapter !== 'number'
   ) return null
-  const restoredPhotoIndex = Number(state.currentPhotoIndex)
   return {
     contextKey: state.contextKey,
     activeChapter: clampChapter(state.activeChapter),
@@ -1150,11 +981,7 @@ function readPageState(snapshot: ScrollSnapshot): AnniversaryPageState | null {
       Number(state.activeReleaseIndex) || 0,
     ),
     momentPaused: Boolean(state.momentPaused),
-    photoAssembled: state.photoAssembled !== false,
-    currentPhotoIndex: Math.max(
-      -1,
-      Math.min(content.value.photos.length - 1, Number.isFinite(restoredPhotoIndex) ? restoredPhotoIndex : -1),
-    ),
+    fireworksPlayed: state.fireworksPlayed === true,
   }
 }
 
@@ -1173,8 +1000,7 @@ usePageScrollRestoration({
           activeReleaseId: activeRelease.value?.id ?? null,
           activeReleaseIndex: activeReleaseIndex.value,
           momentPaused: momentPaused.value,
-          photoAssembled: photoAssembled.value,
-          currentPhotoIndex: currentPhotoIndex.value,
+          fireworksPlayed: fireworksPlayed.value || fireworksState.value === 'playing',
         } satisfies AnniversaryPageState,
       },
     }
@@ -1183,11 +1009,6 @@ usePageScrollRestoration({
     cancelChapterTransition()
     clearCompactChapterNavigation()
     clearMomentTimer()
-    clearPhotoTimer()
-    clearPhotoLoopTimer()
-    clearAmbientLoopTimer()
-    photoPlaying.value = false
-    photoResetting.value = false
     const state = readPageState(snapshot)
     if (!state || signal.aborted) return
     pendingRestoredMomentId = state.activeMomentId
@@ -1199,11 +1020,8 @@ usePageScrollRestoration({
       activeMomentIndex: activeMomentIndex.value,
       activeReleaseIndex: activeReleaseIndex.value,
       momentPaused: momentPaused.value,
-      photoAssembled: photoAssembled.value,
-      currentPhotoIndex: currentPhotoIndex.value,
-      photoPlaying: photoPlaying.value,
-      photoResetting: photoResetting.value,
-      photoInteractionPaused: photoInteractionPaused.value,
+      fireworksState: fireworksState.value,
+      fireworksPlayed: fireworksPlayed.value,
       introMotionPlayed: introMotionPlayed.value,
       showNavigationHint: showNavigationHint.value,
     }
@@ -1225,11 +1043,8 @@ usePageScrollRestoration({
       activeMomentIndex.value = previousState.activeMomentIndex
       activeReleaseIndex.value = previousState.activeReleaseIndex
       momentPaused.value = previousState.momentPaused
-      photoAssembled.value = previousState.photoAssembled
-      currentPhotoIndex.value = previousState.currentPhotoIndex
-      photoPlaying.value = previousState.photoPlaying
-      photoResetting.value = previousState.photoResetting
-      photoInteractionPaused.value = previousState.photoInteractionPaused
+      fireworksState.value = previousState.fireworksState === 'playing' ? 'static' : previousState.fireworksState
+      fireworksPlayed.value = previousState.fireworksPlayed || previousState.fireworksState === 'playing'
       introMotionPlayed.value = previousState.introMotionPlayed
       showNavigationHint.value = previousState.showNavigationHint
       pendingRestoredMomentId = null
@@ -1239,7 +1054,6 @@ usePageScrollRestoration({
       restoringState.value = false
       trackTransitionEnabled.value = previousTrackTransitionEnabled
       syncTimers()
-      restartAmbientMotion()
     }
     function handleAbort() {
       void rollback()
@@ -1253,16 +1067,14 @@ usePageScrollRestoration({
     activeMomentIndex.value = state.activeMomentIndex
     activeReleaseIndex.value = state.activeReleaseIndex
     momentPaused.value = state.momentPaused
-    photoAssembled.value = true
-    currentPhotoIndex.value = content.value.photos.length - 1
-    photoPlaying.value = false
-    photoResetting.value = false
-    photoInteractionPaused.value = false
+    // 回到看过的页面：放过的烟花直接显示终章画面，没放过的等进入第四章再放
+    fireworksPlayed.value = state.fireworksPlayed
+    armFireworks()
     trackTransitionEnabled.value = false
     await nextTick()
-    const fitFrameReady = await waitForReleaseFitFrame(signal)
+    const fitFrameReady = await waitForStageFitFrame(signal)
     if (fitFrameReady) {
-      syncReleaseFitMode()
+      syncStageFitMode()
       await nextTick()
     }
     if (signal.aborted) {
@@ -1278,7 +1090,6 @@ usePageScrollRestoration({
     restoringState.value = false
     window.requestAnimationFrame(() => {
       syncTimers()
-      restartAmbientMotion()
     })
     return true
   },
@@ -1292,20 +1103,13 @@ function resetStoryState() {
   cancelChapterTransition()
   clearCompactChapterNavigation()
   clearMomentTimer()
-  clearPhotoTimer()
-  clearPhotoLoopTimer()
-  clearAmbientLoopTimer()
   activeChapter.value = 0
   activeMomentIndex.value = 0
   activeReleaseIndex.value = 0
   momentProgress.value = 0
   momentPaused.value = false
   momentInteractionPaused.value = false
-  currentPhotoIndex.value = reducedMotion.value ? content.value.photos.length - 1 : -1
-  photoAssembled.value = reducedMotion.value
-  photoPlaying.value = false
-  photoResetting.value = false
-  photoInteractionPaused.value = false
+  fireworksPlayed.value = false
   restoringState.value = false
   introMotionPlayed.value = false
   chapterContentVisible.value = true
@@ -1315,7 +1119,6 @@ function resetStoryState() {
     setupChapterObserver()
     window.requestAnimationFrame(() => {
       introMotionPlayed.value = !reducedMotion.value
-      restartAmbientMotion()
     })
   })
 }
@@ -1323,25 +1126,16 @@ function resetStoryState() {
 function handleVisibilityChange() {
   pageVisible.value = !document.hidden
   syncTimers()
-  if (pageVisible.value) restartAmbientMotion()
-  else clearAmbientLoopTimer()
 }
 
 function handleReducedMotionChange(event: MediaQueryListEvent | MediaQueryList) {
   reducedMotion.value = event.matches
   if (reducedMotion.value) {
     clearMomentTimer()
-    clearPhotoTimer()
-    clearPhotoLoopTimer()
-    clearAmbientLoopTimer()
-    photoPlaying.value = false
-    photoResetting.value = false
-    currentPhotoIndex.value = content.value.photos.length - 1
-    photoAssembled.value = true
+    finishFireworks()
   } else {
     introMotionPlayed.value = true
     syncTimers()
-    restartAmbientMotion()
   }
 }
 
@@ -1349,14 +1143,9 @@ watch(activeChapter, (value, previous) => {
   if (value !== 1) momentInteractionPaused.value = false
   if (restoringState.value) {
     clearMomentTimer()
-    clearPhotoTimer()
-    clearPhotoLoopTimer()
-    clearAmbientLoopTimer()
     return
   }
-  if (value === 3 && previous !== 3 && !reducedMotion.value) restartPhotoFilm()
-  else syncTimers()
-  restartAmbientMotion()
+  syncTimers()
 })
 
 watch(
@@ -1370,12 +1159,10 @@ watch(
 )
 
 
+// 文字长度变了（换语言、数据到达）就重新量一次横向舞台装不装得下
 watch(
-  () =>
-    content.value.releases
-      .map((release) => [release.id, release.type, release.date, release.title, release.note].join('\u001f'))
-      .join('\u001e'),
-  () => scheduleReleaseFitCheck(),
+  () => [lang.value, record.value.year, JSON.stringify(content.value)].join('\u001e'),
+  () => resetStageFit(),
   { flush: 'post' },
 )
 
@@ -1383,6 +1170,7 @@ watch(routeYear, (value, previous) => {
   if (value === previous) return
   anniversaryRequestController?.abort()
   resetStoryState()
+  armFireworks()
   const endpoint = anniversaryApiUrl()
   const cachedPayload =
     appState.miletAnniversaryData?.key === endpoint &&
@@ -1405,6 +1193,7 @@ onMounted(() => {
   reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   handleReducedMotionChange(reducedMotionQuery)
   reducedMotionQuery.addEventListener('change', handleReducedMotionChange)
+  if (!restoringState.value) armFireworks()
   syncViewportMode()
   setupChapterObserver()
   unsubscribeScrollFrame = pageScroll.subscribeScrollFrame(handlePageScrollFrame)
@@ -1413,22 +1202,19 @@ onMounted(() => {
   document.addEventListener('visibilitychange', handleVisibilityChange)
   pageRoot.value?.addEventListener('wheel', handleWheel, { passive: false })
   if ('fonts' in document) {
-    void document.fonts.ready.then(() => scheduleReleaseFitCheck())
+    void document.fonts.ready.then(() => scheduleStageFitCheck())
   }
 })
 
 onBeforeUnmount(() => {
   anniversaryMounted = false
-  cancelReleaseFitCheck()
+  cancelStageFitCheck()
   anniversaryRequestController?.abort()
   clearRestorationAbortHandler?.()
   restorationSessionId += 1
   cancelChapterTransition()
   clearCompactChapterNavigation()
   clearMomentTimer()
-  clearPhotoTimer()
-  clearPhotoLoopTimer()
-  clearAmbientLoopTimer()
   if (wheelResetTimer) window.clearTimeout(wheelResetTimer)
   if (momentEchoTimer) window.clearTimeout(momentEchoTimer)
   chapterObserver?.disconnect()
@@ -1448,112 +1234,363 @@ onBeforeUnmount(() => {
   --anniversary-enter-duration: 220ms;
   --anniversary-micro-duration: 180ms;
   --anniversary-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* 纪念碟、唱片盒里的碟片和归档页 CD 盒里的碟片共用的彩虹光盘面 */
+  --anniv-disc-sheen: conic-gradient(
+    from 210deg,
+    color-mix(in srgb, var(--color-echo-lavender-soft) 22%, white),
+    color-mix(in srgb, var(--color-echo-spark-rose) 26%, white),
+    color-mix(in srgb, var(--color-echo-gold-soft) 38%, white),
+    color-mix(in srgb, var(--color-echo-spark-sky) 30%, white),
+    color-mix(in srgb, var(--color-echo-lavender-soft) 30%, white),
+    color-mix(in srgb, var(--color-echo-spark-rose) 26%, white),
+    color-mix(in srgb, var(--color-echo-lavender-soft) 22%, white)
+  );
   isolation: isolate;
   width: 100%;
   overflow-x: clip;
+  background: var(--color-echo-dawn-sky-top);
+  color: var(--anniv-ink);
+}
+
+/* ---------- 时段配色 ----------
+   页面根节点的 data-time 跟随当前章节，决定页头、导航、翻章按钮；每一章自己的 data-time 固定，决定章节内的文字和卡片。
+   先给所有时段铺一套清晨的值，再逐个覆盖，保证章节不会继承到别的时段。 */
+.anniversary-page,
+[data-time] {
+  --anniv-ink: var(--color-echo-navy);
+  --anniv-body: color-mix(in srgb, var(--color-echo-navy) 80%, white);
+  --anniv-soft: color-mix(in srgb, var(--color-echo-navy) 58%, transparent);
+  --anniv-accent: var(--color-echo-lavender-deep);
+  --anniv-light: var(--color-echo-dawn-light);
+  --anniv-surface: color-mix(in srgb, var(--color-echo-dawn-horizon) 18%, rgba(255, 255, 255, 0.8));
+  --anniv-surface-border: rgba(255, 255, 255, 0.95);
+  --anniv-surface-shadow: 0 30px 60px -36px color-mix(in srgb, var(--color-echo-navy) 60%, transparent);
+  --anniv-nav-surface: transparent;
+  --anniv-nav-blur: none;
+  --anniv-nav-bar: rgba(255, 255, 255, 0.8);
+  --anniv-nav-ink: color-mix(in srgb, var(--color-echo-navy) 64%, transparent);
+  --anniv-nav-ink-active: var(--color-echo-navy);
+  --anniv-nav-no: color-mix(in srgb, var(--color-echo-navy) 48%, transparent);
+  --anniv-nav-no-active: var(--color-echo-gold-deep);
+  --anniv-nav-rule: color-mix(in srgb, var(--color-echo-navy) 14%, transparent);
+  --anniv-nav-underline: var(--color-echo-track-lavender);
+  --anniv-pill-bg: rgba(255, 255, 255, 0.62);
+  --anniv-pill-ink: var(--color-echo-navy);
+  --anniv-pill-border: rgba(255, 255, 255, 0.95);
+  --anniv-catalog: color-mix(in srgb, var(--color-echo-navy) 60%, transparent);
+  --anniv-control-bg: rgba(255, 255, 255, 0.34);
+  --anniv-control-bg-hover: rgba(255, 255, 255, 0.62);
+  --anniv-control-border: rgba(255, 255, 255, 0.85);
+  --anniv-control-ink: var(--color-echo-lavender-deep);
+}
+
+[data-time='day'] {
+  --anniv-light: var(--color-echo-sky);
+  --anniv-surface: rgba(255, 255, 255, 0.84);
+}
+
+/* 黄昏天顶对海军蓝只有 4.4:1：正文改用海军蓝本色，导航加一条浅色玻璃底 */
+[data-time='dusk'] {
+  --anniv-body: var(--color-echo-navy);
+  --anniv-soft: color-mix(in srgb, var(--color-echo-navy) 74%, transparent);
+  --anniv-accent: color-mix(in srgb, var(--color-echo-navy) 75%, var(--color-echo-track-lavender));
+  --anniv-light: var(--color-echo-gold);
+  --anniv-surface: color-mix(in srgb, var(--color-echo-cream) 86%, transparent);
+  --anniv-surface-shadow: 0 40px 70px -40px color-mix(in srgb, var(--color-echo-film-stamp) 45%, var(--color-echo-navy));
+  --anniv-nav-surface: rgba(255, 255, 255, 0.55);
+  --anniv-nav-blur: blur(10px);
+  --anniv-nav-bar: color-mix(in srgb, var(--color-echo-cream) 86%, transparent);
+  --anniv-nav-ink: color-mix(in srgb, var(--color-echo-navy) 74%, transparent);
+  --anniv-nav-no: color-mix(in srgb, var(--color-echo-navy) 60%, transparent);
+  --anniv-catalog: color-mix(in srgb, var(--color-echo-navy) 80%, transparent);
+  --anniv-control-bg: rgba(255, 255, 255, 0.42);
+}
+
+/* 夜晚：白字，卡片换成深色玻璃，用光晕代替阴影 */
+[data-time='night'] {
+  --anniv-ink: var(--color-echo-night-ink);
+  --anniv-body: color-mix(in srgb, var(--color-echo-night-ink) 82%, transparent);
+  --anniv-soft: color-mix(in srgb, var(--color-echo-night-ink) 60%, transparent);
+  --anniv-accent: var(--color-echo-lavender-pale);
+  --anniv-light: var(--color-echo-gold-soft);
+  --anniv-surface: color-mix(in srgb, var(--color-echo-night-sky-mid) 72%, transparent);
+  --anniv-surface-border: rgba(255, 255, 255, 0.14);
+  --anniv-surface-shadow: 0 0 40px -12px color-mix(in srgb, var(--color-echo-spark-lilac) 45%, transparent);
+  --anniv-nav-surface: transparent;
+  --anniv-nav-blur: none;
+  --anniv-nav-bar: color-mix(in srgb, var(--color-echo-night-sky-top) 84%, transparent);
+  --anniv-nav-ink: color-mix(in srgb, var(--color-echo-night-ink) 64%, transparent);
+  --anniv-nav-ink-active: #fff;
+  --anniv-nav-no: color-mix(in srgb, var(--color-echo-night-ink) 48%, transparent);
+  --anniv-nav-no-active: var(--color-echo-gold-soft);
+  --anniv-nav-rule: rgba(255, 255, 255, 0.14);
+  --anniv-nav-underline: var(--color-echo-lavender-soft);
+  --anniv-pill-bg: rgba(255, 255, 255, 0.08);
+  --anniv-pill-ink: var(--color-echo-night-ink);
+  --anniv-pill-border: rgba(255, 255, 255, 0.16);
+  --anniv-catalog: color-mix(in srgb, var(--color-echo-night-ink) 64%, transparent);
+  --anniv-control-bg: rgba(255, 255, 255, 0.05);
+  --anniv-control-bg-hover: rgba(255, 255, 255, 0.12);
+  --anniv-control-border: rgba(255, 255, 255, 0.14);
+  --anniv-control-ink: var(--color-echo-night-ink);
 }
 
 .anniversary-page.is-stage { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
-.anniversary-page.is-archive, .anniversary-page.is-compact { min-height: 100dvh; overflow: visible; }
-.anniversary-header { position: absolute; inset: 0 0 auto; pointer-events: none; }
-.anniversary-header .brand-pill { pointer-events: auto; }
-.is-archive .anniversary-header, .is-compact .anniversary-header { position: relative; }
-.anniversary-data-state { display: grid; min-height: 100dvh; place-items: center; padding: 7rem 1.25rem 3rem; }
-.anniversary-data-card { width: min(100%, 42rem); border: 1px solid rgba(255,255,255,.82); border-radius: 2rem; background: rgba(255,255,255,.72); padding: clamp(1.5rem,4vw,3rem); box-shadow: 0 30px 90px -58px rgba(31,43,53,.88); backdrop-filter: blur(12px); }
-.data-retry-button { min-height: 2.75rem; border: 1px solid rgba(39,109,123,.28); border-radius: 999px; background: rgba(39,109,123,.94); padding: 0 1.25rem; color: white; font-weight: 800; }
-.data-retry-button:focus-visible { outline: 3px solid rgba(49,127,141,.42); outline-offset: 4px; }
-.anniversary-wash { z-index: 0; background: radial-gradient(circle at 28% 22%,rgba(255,255,255,.96),transparent 28%), linear-gradient(135deg,#fff 0%,#eef8ff 46%,#f9f1d8 100%); }
-.anniversary-beams { z-index: 1; background: linear-gradient(112deg,transparent 0%,transparent 22%,rgba(116,183,213,.2) 28%,transparent 44%), linear-gradient(64deg,transparent 0%,transparent 48%,rgba(221,190,95,.18) 58%,transparent 74%); opacity: .72; animation: beam-arrival 1600ms ease-out 1 both; }
-.anniversary-atmosphere { z-index: 2; contain: paint; overflow: hidden; pointer-events: none; }
-.ambient-orb { --orb-opacity: .48; --orb-from-x: -1.5%; --orb-from-y: 1%; position: absolute; display: block; width: clamp(20rem,36vw,36rem); aspect-ratio: 1; border-radius: 50%; opacity: var(--orb-opacity); transform: translate3d(0,0,0) scale(1); animation: ambient-orb-arrival 1800ms var(--anniversary-ease-out) 1 both; }
-.ambient-orb.is-blue { left: -9%; top: 7%; background: radial-gradient(circle,rgba(255,255,255,.72) 0%,rgba(116,183,213,.2) 34%,rgba(116,183,213,.08) 57%,transparent 72%); }
-.ambient-orb.is-gold { --orb-opacity: .44; --orb-from-x: 1.5%; right: -7%; top: 10%; background: radial-gradient(circle,rgba(255,255,255,.68) 0%,rgba(221,190,95,.18) 35%,rgba(221,190,95,.07) 58%,transparent 73%); animation-delay: 140ms; }
-.ambient-shared-echo { --ambient-shared-opacity: .28; --ambient-shared-peak: .48; position: absolute; inset: 0; display: block; opacity: var(--ambient-shared-opacity); transform: translate3d(0,0,0) scale(1); transform-origin: center; animation-duration: 2200ms; animation-timing-function: var(--anniversary-ease-out); animation-fill-mode: both; }
-.anniversary-atmosphere.is-cycle-even .ambient-shared-echo { animation-name: ambient-shared-echo-even; }
-.anniversary-atmosphere.is-cycle-odd .ambient-shared-echo { animation-name: ambient-shared-echo-odd; }
-.ambient-shared-echo svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
-.ambient-shared-echo-compact { display: none; }
-.ambient-shared-arc { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.ambient-shared-arc.is-primary { stroke: rgba(49,127,141,.22); stroke-width: 1.5; }
-.ambient-shared-arc.is-secondary { stroke: rgba(116,183,213,.13); stroke-width: 1; }
-.ambient-shared-ticks path { fill: none; stroke: rgba(184,145,47,.42); stroke-width: 1.35; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.ambient-shared-glints circle { fill: rgba(236,213,137,.78); stroke: rgba(255,255,255,.92); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.anniversary-wave { z-index: 2; background: repeating-linear-gradient(90deg,rgba(49,127,141,.12) 0,rgba(49,127,141,.12) 1px,transparent 1px,transparent 16px), linear-gradient(180deg,rgba(255,255,255,0),rgba(49,127,141,.12)); mask-image: linear-gradient(180deg,transparent 0%,#000 28%,#000 100%); pointer-events: none; }
-.celebration-layer { z-index: 3; contain: strict; overflow: hidden; pointer-events: none; }
-.celebration-layer span { position: absolute; top: 0; display: block; width: .72rem; height: 1.35rem; border-radius: .18rem; background: rgba(221,190,95,.5); box-shadow: 0 10px 24px -18px rgba(31,43,53,.8); opacity: 0; transform: translate3d(0,-3rem,0) rotate(0deg); animation: confetti-fall 4.8s linear 1 both; will-change: transform,opacity; }
-.celebration-layer span:nth-child(3n) { width: .9rem; height: .9rem; border-radius: .2rem; background: rgba(49,127,141,.34); transform: translate3d(0,-3rem,0) rotate(45deg); }
-.celebration-layer span:nth-child(4n) { width: 1.15rem; height: .22rem; border-radius: 999px; background: rgba(140,72,85,.24); }
-.celebration-layer span:nth-child(5n) { width: .48rem; height: .48rem; border: 1px solid rgba(49,127,141,.42); border-radius: 0; background: transparent; transform: translate3d(0,-3rem,0) rotate(45deg); }
-.echo-fragments { z-index: 3; overflow: hidden; pointer-events: none; }
-.echo-fragments span { position: absolute; display: block; opacity: 0; transform: rotate(var(--fragment-rotation)); animation: fragment-echo 1700ms var(--anniversary-ease-out) var(--fragment-delay) 1 both; }
-.echo-fragments .is-wave { width: 1.7rem; height: .18rem; border-radius: 999px; background: rgba(49,127,141,.28); box-shadow: .45rem .32rem 0 rgba(49,127,141,.13); }
-.echo-fragments .is-tick { width: 1px; height: 1.4rem; background: rgba(184,145,47,.35); }
-.echo-fragments .is-ring { width: .85rem; height: .85rem; border: 1px solid rgba(49,127,141,.3); border-radius: 50%; }
-.echo-fragments .is-light { width: .42rem; height: .42rem; border-radius: 50%; background: rgba(255,255,255,.9); box-shadow: 0 0 12px rgba(221,190,95,.58); }
+.anniversary-page.is-archive,
+.anniversary-page.is-compact { min-height: 100dvh; overflow-x: clip; overflow-y: visible; }
 
+/* 归档页：黎明前的天色 */
+.anniversary-page.is-archive {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-echo-night-glow) 35%, var(--color-echo-dawn-sky-top)) 0%, var(--color-echo-dawn-sky-top) 42%, var(--color-echo-dawn-sky-mid) 78%, var(--color-echo-dawn-horizon) 100%);
+}
+
+/* ---------- 页头 ---------- */
+.anniversary-header { position: absolute; inset: 0 0 auto; pointer-events: none; }
+.is-archive .anniversary-header,
+.is-compact .anniversary-header { position: relative; }
+
+.brand-pill {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  border: 1px solid var(--anniv-pill-border);
+  border-radius: 999px;
+  background: var(--anniv-pill-bg);
+  color: var(--anniv-pill-ink);
+  font-family: var(--font-accent);
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  box-shadow: 0 10px 26px -18px color-mix(in srgb, var(--color-echo-navy) 60%, transparent);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.brand-pill:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-echo-track-lavender) 60%, transparent);
+  outline-offset: 3px;
+}
+
+.anniversary-catalog {
+  color: var(--anniv-catalog);
+  font: 600 0.69rem/1 var(--font-accent);
+  letter-spacing: 0.22em;
+}
+
+/* ---------- 章节轨道 ---------- */
 .anniversary-track.is-stage { width: 100%; height: 100%; flex-direction: row; transition: transform var(--anniversary-track-duration) var(--anniversary-ease-out); }
 .anniversary-track.no-track-transition { transition: none; }
 .anniversary-track.is-compact { width: 100%; flex-direction: column; }
-.anniversary-page.is-compact .anniversary-track :deep(.mobile-slide-shell) {
-  padding-right: max(3rem, calc(env(safe-area-inset-right, 0px) + 2.5rem));
-}
-:deep(.anniversary-slide) { display: flex; width: 100%; flex: 0 0 100%; align-items: center; }
+
+:deep(.anniversary-slide) { position: relative; display: flex; width: 100%; flex: 0 0 100%; align-items: center; }
+
 .anniversary-track.is-stage :deep(.anniversary-slide) {
   box-sizing: border-box;
   height: 100%;
   padding-block: 5.5rem 3rem;
 }
-.anniversary-track.is-stage :deep(.mobile-slide-shell) { max-height: 100%; padding-block: 0; }
-.anniversary-track.is-compact :deep(.anniversary-slide) { min-height: max(100svh, 42rem); align-items: center; padding: 2.75rem 0 5rem; }
-.anniversary-track.is-compact :deep(.mobile-slide-shell) { padding-top: 0; }
+
+.anniversary-track.is-stage :deep(.mobile-slide-shell) {
+  max-width: 77.5rem;
+  padding-inline: clamp(5.5rem, 9vw, 7.5rem);
+}
+
+.anniversary-track.is-compact :deep(.anniversary-slide) { min-height: max(100svh, 42rem); padding: 2.75rem 0 5rem; }
+
+.anniversary-track.is-compact :deep(.mobile-slide-shell) {
+  max-width: 48rem;
+  padding-left: 1.25rem;
+  padding-right: max(3rem, calc(env(safe-area-inset-right, 0px) + 2.5rem));
+}
+
+.anniversary-track.is-compact :deep(.intro-shell) { grid-template-columns: minmax(0, 1fr); }
+
+/* 纵向布局：每章自带一段天色，上一章的结尾色就是下一章的开头色 */
+.anniversary-track.is-compact :deep(.anniversary-slide-intro) {
+  background: linear-gradient(180deg, var(--color-echo-dawn-sky-top) 0%, var(--color-echo-dawn-sky-mid) 100%);
+}
+
+.anniversary-track.is-compact :deep(.anniversary-slide-year) {
+  background: linear-gradient(180deg, var(--color-echo-dawn-sky-mid) 0%, var(--color-echo-day-sky-top) 24%, var(--color-echo-day-sky-mid) 58%, var(--color-echo-day-horizon) 100%);
+}
+
+.anniversary-track.is-compact :deep(.anniversary-slide-songs) {
+  background: linear-gradient(180deg, var(--color-echo-day-horizon) 0%, var(--color-echo-dusk-horizon) 20%, var(--color-echo-dusk-coral) 46%, var(--color-echo-dusk-sky-mid) 84%, var(--color-echo-dusk-sky-top) 100%);
+}
+
+/* 换章：先淡出当前章的文字，轨道滑动后再淡入 */
 .is-content-hidden :deep(.anniversary-slide:not([aria-hidden='true']) .anniversary-copy),
 .is-content-hidden :deep(.anniversary-slide:not([aria-hidden='true']) .anniversary-body),
 .is-content-hidden :deep(.anniversary-slide:not([aria-hidden='true']) .anniversary-actions) { opacity: 0; transform: translateY(6px); transition-duration: var(--anniversary-exit-duration); }
 :deep(.anniversary-copy), :deep(.anniversary-body), :deep(.anniversary-actions) { transition: opacity var(--anniversary-enter-duration) ease, transform var(--anniversary-enter-duration) var(--anniversary-ease-out); }
 :deep(.anniversary-body) { transition-delay: 50ms; }
 :deep(.anniversary-actions) { transition-delay: 100ms; }
-.brand-pill { border: none; position: relative; display: inline-flex; min-height: 2.75rem; align-items: center; font-family: Montserrat,sans-serif; font-size: 1.1rem; background: linear-gradient(135deg,rgba(255,255,255,.94),rgba(236,247,250,.84)); clip-path: polygon(0 20%,86% 20%,100% 50%,86% 80%,0 80%,8% 50%); box-shadow: 0 14px 36px -28px rgba(31,43,53,.72); }
-.brand-pill::after { content: ''; position: absolute; right: .9rem; top: 50%; width: .42rem; height: .42rem; border-radius: 50%; background: rgba(39,109,123,.24); transform: translateY(-50%); }
-.navigation-hint { position: absolute; right: 50%; bottom: 1rem; z-index: 30; border-radius: 999px; background: rgba(255,255,255,.78); padding: .55rem 1rem; color: #60717b; font-size: .7rem; font-weight: 700; letter-spacing: .08em; transform: translateX(50%); animation: navigation-hint 2.4s ease-out 1 both; }
-button, .brand-pill { cursor: pointer; }
-@keyframes beam-arrival { from { opacity: 0; transform: translateX(-1.2%); } to { opacity: .72; transform: translateX(0); } }
-@keyframes ambient-orb-arrival { from { opacity: .08; transform: translate3d(var(--orb-from-x),var(--orb-from-y),0) scale(.9); } 48% { opacity: .58; } to { opacity: var(--orb-opacity); transform: translate3d(0,0,0) scale(1); } }
-@keyframes ambient-shared-echo-even { from { opacity: .04; transform: translate3d(-1.2%,1%,0) scale(.985); } 48% { opacity: var(--ambient-shared-peak); } to { opacity: var(--ambient-shared-opacity); transform: translate3d(0,0,0) scale(1); } }
-@keyframes ambient-shared-echo-odd { from { opacity: .04; transform: translate3d(-1.2%,1%,0) scale(.985); } 48% { opacity: var(--ambient-shared-peak); } to { opacity: var(--ambient-shared-opacity); transform: translate3d(0,0,0) scale(1); } }
-@keyframes confetti-fall { 0% { opacity: 0; transform: translate3d(-1.2rem,-4rem,0) rotate(0deg); } 12% { opacity: .58; } 70% { opacity: .46; } 100% { opacity: 0; transform: translate3d(1.8rem,calc(100dvh + 5rem),0) rotate(300deg); } }
-@keyframes fragment-echo { 0% { opacity: 0; transform: rotate(var(--fragment-rotation)) scale(.7); } 22%, 64% { opacity: .58; } 100% { opacity: 0; transform: rotate(calc(var(--fragment-rotation) + 20deg)) translateY(-1.1rem) scale(1); } }
-@keyframes navigation-hint { 0% { opacity: 0; transform: translate(50%,.4rem); } 20%, 78% { opacity: .86; transform: translate(50%,0); } 100% { opacity: .36; } }
+
+/* ---------- 四章共用的文字与按钮 ---------- */
+:deep([data-anniversary-heading]:focus),
+:deep([data-anniversary-heading]:focus-visible) { outline: none; }
+
+:deep(.anniv-eyebrow) {
+  margin: 0;
+  color: var(--anniv-accent);
+  font: 600 0.75rem/1.4 var(--font-accent);
+  letter-spacing: 0.26em;
+}
+
+:deep(.anniv-heading) {
+  margin: 0.9rem 0 0;
+  color: var(--anniv-ink);
+  font-family: var(--font-display);
+  font-size: clamp(2.125rem, 3.3vw, 2.875rem);
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-wrap: balance;
+  /* 日文标题按词组换行，避免「2026 / 年」这样拆开；不支持的浏览器照常换行 */
+  word-break: auto-phrase;
+}
+
+:deep(.anniv-heading-title) { display: block; }
+
+:deep(.anniv-kicker),
+:deep(.anniv-years) {
+  display: flex;
+  align-items: center;
+  color: var(--anniv-accent);
+}
+
+:deep(.anniv-kicker) {
+  gap: 0.65rem;
+  margin-bottom: 0.55rem;
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  letter-spacing: 0.14em;
+}
+
+:deep(.anniv-years) {
+  gap: 0.7rem;
+  margin-bottom: 0.3rem;
+  font-size: clamp(1.5rem, 2.1vw, 1.875rem);
+  line-height: 1;
+}
+
+:deep(.anniv-kicker)::before,
+:deep(.anniv-years)::before {
+  content: '';
+  width: 24px;
+  height: 2px;
+  flex: none;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--color-echo-track-lavender), var(--anniv-light));
+}
+
+:deep(.anniv-body-text) {
+  color: var(--anniv-body);
+  font-size: 1rem;
+  line-height: 1.95;
+}
+
+/* 周年页的按钮用 EchoButton，这里只换颜色：主按钮藤紫渐变 + 金色竖条，
+   描边按钮的线条和文字跟随章节时段的 --anniv-ink，夜色里自动变浅；聚焦环同样用 --anniv-ink，清晨和夜晚都看得清 */
+:deep(.anniv-primary) {
+  --btn-fill: linear-gradient(
+    135deg,
+    var(--color-echo-lavender-light),
+    var(--color-echo-lavender-button)
+  );
+  --btn-fill-hover: linear-gradient(
+    135deg,
+    var(--color-echo-lavender-light),
+    var(--color-echo-lavender-deep)
+  );
+  --btn-shadow: var(--color-echo-lavender-button);
+  --btn-focus: var(--anniv-ink);
+  --obi-track: var(--color-echo-gold);
+}
+
+:deep(.anniv-secondary) {
+  --btn-ink: var(--anniv-ink);
+  --btn-outline-fill: transparent;
+  --btn-outline-fill-hover: color-mix(in srgb, var(--anniv-ink) 8%, transparent);
+  --btn-focus: var(--anniv-ink);
+}
+
+/* 播放中的均衡器：导航当前章、曲目单当前曲 */
+:deep(.anniv-eq) {
+  display: inline-flex;
+  height: 10px;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+:deep(.anniv-eq i) {
+  width: 2px;
+  border-radius: 1px;
+  background: var(--anniv-nav-underline);
+  transform-origin: bottom;
+  animation: anniv-eq 0.9s ease-in-out infinite alternate;
+}
+
+:deep(.anniv-eq i:nth-child(1)) { height: 5px; }
+:deep(.anniv-eq i:nth-child(2)) { height: 10px; animation-delay: -0.3s; }
+:deep(.anniv-eq i:nth-child(3)) { height: 7px; animation-delay: -0.6s; }
+
+.navigation-hint {
+  position: absolute;
+  right: 50%;
+  bottom: 1rem;
+  z-index: 30;
+  border: 1px solid var(--anniv-control-border);
+  border-radius: 999px;
+  background: var(--anniv-control-bg);
+  padding: 0.55rem 1rem;
+  color: var(--anniv-nav-ink-active);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  backdrop-filter: blur(8px);
+  transform: translateX(50%);
+  animation: navigation-hint 2.4s ease-out 1 both;
+}
+
+/* ---------- 读取中 / 读取失败 ---------- */
+.anniversary-data-state { display: grid; min-height: 100dvh; place-items: center; padding: 7rem 1.25rem 3rem; }
+
+.anniversary-data-card {
+  width: min(100%, 42rem);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 2rem;
+  background: rgba(255, 255, 255, 0.72);
+  padding: clamp(1.5rem, 4vw, 3rem);
+  box-shadow: 0 30px 90px -58px color-mix(in srgb, var(--color-echo-navy) 88%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.anniversary-data-eyebrow {
+  margin-bottom: 1rem;
+  color: var(--color-echo-lavender-deep);
+  font: 600 0.75rem/1.4 var(--font-accent);
+  letter-spacing: 0.26em;
+}
+
+button { cursor: pointer; }
+
+@keyframes anniv-eq { from { transform: scaleY(0.4); } to { transform: scaleY(1); } }
+@keyframes navigation-hint { 0% { opacity: 0; transform: translate(50%, 0.4rem); } 20%, 78% { opacity: 0.92; transform: translate(50%, 0); } 100% { opacity: 0.5; } }
 
 @media (max-width: 767px), (max-height: 640px), (max-height: 699px) and (min-aspect-ratio: 3/2) {
-  .anniversary-page:not(.is-archive) { min-height: 100dvh; height: auto; overflow: visible; }
-  .anniversary-atmosphere { position: fixed; inset: 0; overflow: hidden; }
-  .ambient-orb { width: min(76vw,22rem); }
-  .ambient-orb.is-blue { left: -9rem; top: 8rem; }
-  .ambient-orb.is-gold { right: -10rem; top: 38%; }
-  .ambient-shared-echo { --ambient-shared-opacity: .23; --ambient-shared-peak: .4; right: 2.75rem; }
-  .celebration-layer { position: fixed; height: 100dvh; }
-  .celebration-layer span:nth-child(n+13) { display: none; }
-  .echo-fragments span:nth-child(n+5) { display: none; }
+  .anniversary-page:not(.is-archive) { min-height: 100dvh; height: auto; overflow-x: clip; overflow-y: visible; }
   .anniversary-track:not(.is-stage) { width: 100%; height: auto; flex-direction: column; transform: none !important; }
-  .anniversary-track:not(.is-stage) :deep(.anniversary-slide) { width: 100%; height: auto; min-height: max(100svh,42rem); flex: none; }
-  .anniversary-track:not(.is-stage) :deep(.mobile-slide-shell) { grid-template-columns: minmax(0,1fr); max-width: 48rem; padding-right: max(3rem, calc(env(safe-area-inset-right, 0px) + 2.5rem)); }
-  .anniversary-track:not(.is-stage) :deep(.anniversary-slide-intro .mobile-slide-shell > :first-child) { order: 2; }
-  .anniversary-track:not(.is-stage) :deep(.anniversary-slide-intro .mobile-slide-shell > :last-child) { order: 1; }
+  .anniversary-track:not(.is-stage) :deep(.anniversary-slide) { width: 100%; height: auto; min-height: max(100svh, 42rem); flex: none; }
 }
 
-@media (max-width: 767px) and (max-aspect-ratio: 3/2) {
-  .ambient-shared-echo-desktop { display: none; }
-  .ambient-shared-echo-compact { display: block; }
-}
-
-.is-page-hidden .anniversary-beams,
-.is-page-hidden .anniversary-atmosphere *,
-.is-page-hidden .celebration-layer span,
-.is-page-hidden .echo-fragments span { animation-play-state: paused !important; }
-.is-archive .anniversary-beams { animation: none; opacity: .38; }
-.is-archive .echo-fragments { display: none; }
+.is-page-hidden :deep(*),
+.is-page-hidden :deep(*)::before,
+.is-page-hidden :deep(*)::after { animation-play-state: paused !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .anniversary-beams, .celebration-layer span, .echo-fragments span, .navigation-hint, .anniversary-page *, .anniversary-page *::before, .anniversary-page *::after { animation: none !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
+  .anniversary-page :deep(*),
+  .anniversary-page :deep(*)::before,
+  .anniversary-page :deep(*)::after { animation: none !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
 }
 </style>

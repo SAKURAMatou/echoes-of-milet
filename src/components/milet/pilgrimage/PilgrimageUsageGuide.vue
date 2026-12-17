@@ -105,12 +105,12 @@ onBeforeUnmount(() => {
       <header
         class="flex shrink-0 items-center justify-between gap-3 border-b border-[#edf3f6] bg-gradient-to-r from-[#f3fafc] via-white to-[#faf8ff] px-6 py-4 max-sm:px-5"
       >
-        <p class="text-sm font-medium text-[#317f8d]">
+        <p class="text-sm font-medium text-echo-teal">
           {{ t('巡礼地图 · 使用说明', '巡礼マップ · 使い方') }}
         </p>
         <button
           type="button"
-          class="min-h-11 rounded-lg px-3 text-sm text-[#60717a] hover:bg-white"
+          class="min-h-11 rounded-lg px-3 text-sm text-echo-muted hover:bg-white"
           @click="emit('close')"
         >
           {{ t('关闭', '閉じる') }}
@@ -126,7 +126,7 @@ onBeforeUnmount(() => {
           type="button"
           :aria-current="index === step ? 'step' : undefined"
           :class="
-            index === step ? 'bg-[#eaf6fb] text-[#356f98]' : 'text-[#738995] hover:bg-[#f7fcff]'
+            index === step ? 'bg-[#eaf6fb] text-echo-blue-deep' : 'text-[#738995] hover:bg-echo-mist'
           "
           class="min-h-11 rounded-lg px-1 py-2 text-xs leading-5 sm:text-sm"
           @click="move(index)"
@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
         </h2>
         <p id="pilgrimage-guide-description" class="text-sm leading-7">{{ current.description }}</p>
         <ol
-          class="flex flex-wrap items-center gap-2 rounded-xl border border-[#e4eff4] bg-[#f7fcff] p-4 text-xs leading-6 text-[#356f98]"
+          class="flex flex-wrap items-center gap-2 rounded-xl border border-[#e4eff4] bg-echo-mist p-4 text-xs leading-6 text-echo-blue-deep"
         >
           <li
             v-for="(label, index) in current.preview"
@@ -166,7 +166,7 @@ onBeforeUnmount(() => {
           <a
             v-if="step === 3"
             href="mailto:dml4015@miles-dml.org"
-            class="break-all text-[#356f98] underline decoration-[#8bbddd] underline-offset-4"
+            class="break-all text-echo-blue-deep underline decoration-[#8bbddd] underline-offset-4"
             >dml4015@miles-dml.org</a
           >
         </div>
@@ -176,14 +176,14 @@ onBeforeUnmount(() => {
       >
         <button
           type="button"
-          class="min-h-11 rounded-lg px-3 text-sm text-[#60717a] hover:bg-white"
+          class="min-h-11 rounded-lg px-3 text-sm text-echo-muted hover:bg-white"
           @click="step ? move(step - 1) : emit('close')"
         >
           {{ step ? t('上一步', '戻る') : t('稍后再看', 'あとで見る') }}
         </button>
         <button
           type="button"
-          class="min-h-11 rounded-lg border border-[#8bbddd] bg-[#eaf6fb] px-5 text-sm text-[#356f98] hover:bg-white"
+          class="min-h-11 rounded-lg border border-[#8bbddd] bg-[#eaf6fb] px-5 text-sm text-echo-blue-deep hover:bg-white"
           @click="step === steps.length - 1 ? emit('close') : move(step + 1)"
         >
           {{ step === steps.length - 1 ? t('开始探索', 'マップを見る') : t('下一步 →', '次へ →') }}

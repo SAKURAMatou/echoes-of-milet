@@ -1,7 +1,7 @@
 <template>
   <section
     ref="wrapEl"
-    class="relative mx-auto min-h-[calc(100svh-5rem)] overflow-hidden rounded-lg bg-[linear-gradient(to_bottom_right,white,#ebf8ff,#bee3f8)] px-4 py-8 text-[#1e2a35] sm:px-6 md:px-8 md:py-9"
+    class="relative mx-auto min-h-[calc(100svh-5rem)] overflow-hidden rounded-lg bg-[linear-gradient(to_bottom_right,white,#ebf8ff,#bee3f8)] px-4 py-8 text-echo-text-strong sm:px-6 md:px-8 md:py-9"
   >
     <header
       class="timeline-hero relative isolate -mx-4 -mt-8 mb-8 overflow-hidden rounded-t-lg px-4 py-8 sm:-mx-6 sm:px-6 md:-mx-8 md:px-8 md:py-9"
@@ -15,11 +15,11 @@
       >
         <div>
           <p
-            class="font-montserrat text-xs font-semibold uppercase tracking-[0.18em] text-[#317f8d]"
+            class="font-accent text-xs font-semibold uppercase tracking-[0.18em] text-echo-teal"
           >
             CURRENT: Timeline
           </p>
-          <h1 class="milet-page-title-font mt-5 text-6xl leading-none text-[#143d63] md:text-7xl">
+          <h1 class="milet-page-title-font mt-5 text-6xl leading-none text-echo-ink md:text-7xl">
             Timeline
           </h1>
           <p class="mt-5 max-w-xl text-sm font-medium leading-7 text-slate-600">
@@ -32,22 +32,22 @@
           aria-label="Timeline year range"
         >
           <div class="mb-6 flex items-center justify-end gap-4 md:mb-8">
-            <span class="hidden font-serif text-base text-[#143d63] sm:inline"
+            <span class="hidden font-serif text-base text-echo-ink sm:inline"
               >years in archive</span
             >
             <span
-              class="h-px min-w-24 flex-1 bg-[linear-gradient(90deg,rgba(184,148,68,0.82),rgba(184,148,68,0.16))]"
+              class="h-px min-w-24 flex-1 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_82%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_16%,transparent))]"
             ></span>
             <span
-              class="grid h-2.5 w-2.5 shrink-0 rotate-45 place-items-center border border-[#b89444]/60 bg-white/80 shadow-[0_0_0_7px_rgba(255,255,255,0.36),0_18px_45px_-24px_rgba(20,61,99,0.72)]"
+              class="grid h-2.5 w-2.5 shrink-0 rotate-45 place-items-center border border-echo-gold-deep/60 bg-white/80 shadow-[0_0_0_7px_rgba(255,255,255,0.36),0_18px_45px_-24px_color-mix(in_srgb,var(--color-echo-ink)_72%,transparent)]"
               aria-hidden="true"
             >
-              <span class="h-1 w-1 rounded-full bg-[#b89444]/70"></span>
+              <span class="h-1 w-1 rounded-full bg-echo-gold-deep/70"></span>
             </span>
           </div>
           <div class="relative px-3 pt-6 md:pt-8">
             <div
-              class="absolute left-3 right-3 top-[2rem] h-px bg-[linear-gradient(90deg,rgba(184,148,68,0.18),rgba(49,127,141,0.42),rgba(184,148,68,0.24))] md:top-[2.5rem]"
+              class="absolute left-3 right-3 top-[2rem] h-px bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_18%,transparent),color-mix(in_srgb,var(--color-echo-teal)_42%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_24%,transparent))] md:top-[2.5rem]"
             ></div>
             <div class="relative grid grid-cols-4 gap-2">
               <div
@@ -56,20 +56,20 @@
                 class="grid justify-items-center gap-3"
               >
                 <span
-                  class="relative z-10 flex h-4 w-4 items-center justify-center rounded-full border border-[#317f8d]/70 bg-white/90 shadow-[0_0_0_5px_rgba(255,255,255,0.58)]"
+                  class="relative z-10 flex h-4 w-4 items-center justify-center rounded-full border border-echo-teal/70 bg-white/90 shadow-[0_0_0_5px_rgba(255,255,255,0.58)]"
                   :class="
-                    index === timelineHeroYears.length - 1 ? 'scale-110 border-[#b89444]' : ''
+                    index === timelineHeroYears.length - 1 ? 'scale-110 border-echo-gold-deep' : ''
                   "
                 >
                   <span
                     class="block h-1.5 w-1.5 rounded-full"
                     :class="
-                      index === timelineHeroYears.length - 1 ? 'bg-[#b89444]' : 'bg-[#317f8d]'
+                      index === timelineHeroYears.length - 1 ? 'bg-echo-gold-deep' : 'bg-echo-teal'
                     "
                   ></span>
                 </span>
                 <span
-                  class="font-montserrat text-xs font-semibold tabular-nums tracking-[0.08em] text-slate-600"
+                  class="font-accent text-xs font-semibold tabular-nums tracking-[0.08em] text-slate-600"
                 >
                   {{ year }}
                 </span>
@@ -89,7 +89,7 @@
       v-else-if="timelineError && items.length === 0"
       state="error"
       :title="currentLang === 'jp' ? 'タイムラインを表示できません' : '暂时无法显示时间线'"
-      :description="timelineError"
+      :description="getFriendlyLoadErrorMessage(timelineError, currentLang)"
       :action-label="currentLang === 'jp' ? '再試行' : '重试'"
       :disabled="isLoading"
       @action="retryInitial"
@@ -103,7 +103,7 @@
     <div v-else class="relative pb-4">
       <div class="relative h-10">
         <div
-          class="absolute left-0 right-0 top-4 h-px bg-[linear-gradient(90deg,transparent,rgba(184,148,68,0.72),rgba(184,148,68,0.34),transparent)]"
+          class="absolute left-0 right-0 top-4 h-px bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--color-echo-gold-deep)_72%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_34%,transparent),transparent)]"
         ></div>
         <div
           class="absolute top-[0.42rem] z-10 flex h-5 w-12 -translate-x-1/2 items-center justify-center"
@@ -111,22 +111,22 @@
           aria-hidden="true"
         >
           <span
-            class="absolute h-px w-12 bg-[linear-gradient(90deg,transparent,rgba(184,148,68,0.72),transparent)]"
+            class="absolute h-px w-12 bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--color-echo-gold-deep)_72%,transparent),transparent)]"
           ></span>
           <span
-            class="h-2.5 w-2.5 rotate-45 border border-[#b89444]/70 bg-white/85 shadow-[0_0_0_3px_rgba(255,255,255,0.72)]"
+            class="h-2.5 w-2.5 rotate-45 border border-echo-gold-deep/70 bg-white/85 shadow-[0_0_0_3px_rgba(255,255,255,0.72)]"
           ></span>
-          <span class="absolute h-1 w-1 rounded-full bg-[#b89444]/58"></span>
+          <span class="absolute h-1 w-1 rounded-full bg-echo-gold-deep/58"></span>
         </div>
       </div>
 
       <div class="relative">
         <div class="pointer-events-none absolute top-0 h-full w-2" :class="axisPosClass">
           <div
-            class="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-[linear-gradient(180deg,rgba(100,116,139,0.2),rgba(49,127,141,0.42),rgba(100,116,139,0.18))]"
+            class="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-[linear-gradient(180deg,rgba(100,116,139,0.2),color-mix(in_srgb,var(--color-echo-teal)_42%,transparent),rgba(100,116,139,0.18))]"
           ></div>
           <div
-            class="absolute left-1/2 top-0 w-px -translate-x-1/2 bg-[linear-gradient(180deg,rgba(49,127,141,0.9),rgba(125,211,252,0.52))] transition-[height] duration-200 ease-linear"
+            class="absolute left-1/2 top-0 w-px -translate-x-1/2 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-echo-teal)_90%,transparent),rgba(125,211,252,0.52))] transition-[height] duration-200 ease-linear"
             :style="{ height: progressPct + '%' }"
           ></div>
         </div>
@@ -146,17 +146,17 @@
             ]"
           >
             <div
-              class="timeline-node absolute top-6 z-20 h-5 w-5 -translate-x-1/2 rounded-full border-[5px] border-white bg-[#1f5f8f] shadow-[0_0_0_1px_rgba(184,148,68,0.38),0_10px_28px_-18px_rgba(20,61,99,0.9)] transition-all duration-300"
+              class="timeline-node absolute top-6 z-20 h-5 w-5 -translate-x-1/2 rounded-full border-[5px] border-white bg-[#1f5f8f] shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-echo-gold-deep)_38%,transparent),0_10px_28px_-18px_color-mix(in_srgb,var(--color-echo-ink)_90%,transparent)] transition-all duration-300"
               :class="[
                 dotPosClass,
                 i === activeIndex
-                  ? 'is-active scale-110 shadow-[0_0_0_6px_rgba(184,148,68,0.18),0_12px_30px_-18px_rgba(20,61,99,0.9)]'
+                  ? 'is-active scale-110 shadow-[0_0_0_6px_color-mix(in_srgb,var(--color-echo-gold-deep)_18%,transparent),0_12px_30px_-18px_color-mix(in_srgb,var(--color-echo-ink)_90%,transparent)]'
                   : 'scale-100',
               ]"
             ></div>
 
             <span
-              class="pointer-events-none absolute top-[2.12rem] hidden h-px w-9 bg-[linear-gradient(90deg,rgba(184,148,68,0.08),rgba(184,148,68,0.64))] md:block"
+              class="pointer-events-none absolute top-[2.12rem] hidden h-px w-9 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_8%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_64%,transparent))] md:block"
               :class="connectorClass(i)"
             ></span>
 
@@ -165,10 +165,10 @@
               :class="dateRailClass(i)"
             >
               <span
-                class="h-px w-12 shrink-0 bg-[linear-gradient(90deg,rgba(184,148,68,0.14),rgba(184,148,68,0.72))]"
+                class="h-px w-12 shrink-0 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_14%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_72%,transparent))]"
               ></span>
               <span
-                class="font-montserrat text-sm font-semibold tabular-nums tracking-[0.02em] text-[#34658f]"
+                class="font-accent text-sm font-semibold tabular-nums tracking-[0.02em] text-[#34658f]"
               >
                 {{ it.event_date }}
               </span>
@@ -182,11 +182,11 @@
                 <div :class="cardClass(i)">
                   <div>
                     <div
-                      class="font-montserrat text-xs font-semibold tracking-[0.08em] text-[#317f8d] md:hidden"
+                      class="font-accent text-xs font-semibold tracking-[0.08em] text-echo-teal md:hidden"
                     >
                       {{ it.event_date }}
                     </div>
-                    <h2 class="mt-2 text-base font-bold leading-6 text-[#143d63] md:mt-0">
+                    <h2 class="mt-2 text-base font-bold leading-6 text-echo-ink md:mt-0">
                       {{ it.timeline_title }}
                     </h2>
                     <FormattedPlainText
@@ -240,6 +240,7 @@ import { apiRoutes } from '@/config/api'
 import FormattedPlainText from '@/components/FormattedPlainText.vue'
 import ExtraInformationList from '@/components/milet/extra-information/ExtraInformationList.vue'
 import EchoAsyncState from '@/components/interaction/EchoAsyncState.vue'
+import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
 import type { RelatedArticleGroup } from '@/composables/articleType'
 import type { ExtraInformationGroup } from '@/composables/extraInformation'
 import {
@@ -397,7 +398,7 @@ function cardWrapClass(i: number) {
 
 function connectorClass(i: number) {
   if (i % 2 === 0) {
-    return 'left-[calc(50%-2.25rem)] bg-[linear-gradient(90deg,rgba(184,148,68,0.64),rgba(184,148,68,0.08))]'
+    return 'left-[calc(50%-2.25rem)] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_64%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_8%,transparent))]'
   }
   return 'left-1/2'
 }
@@ -415,7 +416,7 @@ function cardClass(i: number) {
   const quiet = 'border-slate-200/80'
   const active =
     i === activeIndex.value
-      ? 'scale-[1.018] border-[#317f8d]/48 bg-white/94 shadow-[0_26px_58px_-34px_rgba(20,61,99,0.92)] ring-4 ring-sky-100/80'
+      ? 'scale-[1.018] border-echo-teal/48 bg-white/94 shadow-[0_26px_58px_-34px_color-mix(in_srgb,var(--color-echo-ink)_92%,transparent)] ring-4 ring-sky-100/80'
       : ''
 
   return `${base} ${quiet} ${active}`
@@ -585,7 +586,7 @@ watch(items, async () => {
   pointer-events: none;
   position: absolute;
   inset: -8px;
-  border: 1px solid rgba(184, 148, 68, .5);
+  border: 1px solid color-mix(in srgb, var(--color-echo-gold-deep) 50%, transparent);
   border-radius: 9999px;
   animation: timeline-node-echo var(--echo-duration-route) var(--echo-ease-out) 1 both;
 }
@@ -619,8 +620,8 @@ watch(items, async () => {
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(184, 148, 68, 0.58),
-    rgba(184, 148, 68, 0.16),
+    color-mix(in srgb, var(--color-echo-gold-deep) 58%, transparent),
+    color-mix(in srgb, var(--color-echo-gold-deep) 16%, transparent),
     transparent
   );
 }

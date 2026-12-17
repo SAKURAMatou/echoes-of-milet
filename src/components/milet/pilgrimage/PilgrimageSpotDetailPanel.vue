@@ -28,7 +28,7 @@
       <span class="shrink-0 font-serif text-base italic text-[#c98791]">with milet</span>
       <button
         type="button"
-        class="absolute right-4 top-1 flex h-8 w-8 items-center justify-center rounded-lg border border-[#d9e7e4] bg-white/92 text-lg leading-none text-[#60717a] shadow-[0_12px_30px_-22px_rgba(31,41,55,0.9)] sm:right-6"
+        class="absolute right-4 top-1 flex h-8 w-8 items-center justify-center rounded-lg border border-[#d9e7e4] bg-white/92 text-lg leading-none text-echo-muted shadow-[0_12px_30px_-22px_rgba(31,41,55,0.9)] sm:right-6"
         aria-label="Close spot detail"
         @click="$emit('close')"
       >
@@ -58,12 +58,12 @@
             @error="coverFailed = true"
           />
           <div class="p-4">
-            <button v-if="submissionEnabled" type="button" class="mb-4 min-h-11 rounded-lg border border-[#d3e5ef] bg-[#f5fbfe] px-3 text-sm text-[#60717a] hover:bg-white" @click="$emit('correct')">{{ lang === 'jp' ? '情報の補足・修正 ↗' : '补充 / 纠正信息 ↗' }}</button>
+            <button v-if="submissionEnabled" type="button" class="mb-4 min-h-11 rounded-lg border border-[#d3e5ef] bg-[#f5fbfe] px-3 text-sm text-echo-muted hover:bg-white" @click="$emit('correct')">{{ lang === 'jp' ? '情報の補足・修正 ↗' : '补充 / 纠正信息 ↗' }}</button>
             <div>
               <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#789096]">
                 {{ selectedSpotDetail.category }}
               </p>
-              <h2 class="mt-1 break-words font-serif text-3xl leading-tight text-[#26313a]">
+              <h2 class="mt-1 break-words font-serif text-3xl leading-tight text-echo-text">
                 {{ selectedSpotDetail.title }}
               </h2>
             </div>
@@ -73,7 +73,7 @@
                 :href="navigationUrl"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#8bbddd] bg-[#eaf6fb] px-3 py-2 text-center text-sm font-semibold text-[#356f98] shadow-[0_10px_22px_-18px_rgba(58,91,119,0.58)] transition hover:border-[#6da4ca] hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-100"
+                class="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#8bbddd] bg-[#eaf6fb] px-3 py-2 text-center text-sm font-semibold text-echo-blue-deep shadow-[0_10px_22px_-18px_rgba(58,91,119,0.58)] transition hover:border-[#6da4ca] hover:bg-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-100"
               >
                 {{ pageText.navigation }}
               </a>
@@ -113,7 +113,7 @@
               <span
                 v-for="tag in selectedSpotDetail.tags"
                 :key="tag"
-                class="pilgrimage-detail-tag rounded-lg border border-[#d5e6ef] bg-[#f5fbfe] px-2.5 py-1 text-xs text-[#60717a]"
+                class="pilgrimage-detail-tag rounded-lg border border-[#d5e6ef] bg-[#f5fbfe] px-2.5 py-1 text-xs text-echo-muted"
               >
                 {{ tag }}
               </span>
@@ -188,7 +188,7 @@
           </div>
           <p
             v-else
-            class="rounded-lg border border-dashed border-[#cadbd7] bg-white/60 px-4 py-5 text-sm leading-7 text-[#60717a]"
+            class="rounded-lg border border-dashed border-[#cadbd7] bg-white/60 px-4 py-5 text-sm leading-7 text-echo-muted"
             role="status"
           >
             {{ pageText.emptyPhotos }}
@@ -211,7 +211,7 @@
             <div class="pilgrimage-detail-skeleton h-4 w-full rounded-full bg-[#e8f1ee]" />
             <div class="pilgrimage-detail-skeleton h-4 w-5/6 rounded-full bg-[#e8f1ee]" />
           </div>
-          <p class="mt-5 text-center text-sm font-semibold text-[#60717a]">
+          <p class="mt-5 text-center text-sm font-semibold text-echo-muted">
             {{ pageText.loading }}
           </p>
         </div>
@@ -233,7 +233,7 @@
 
       <div
         v-else
-        class="pilgrimage-detail-content flex min-h-[480px] min-w-0 flex-1 items-center justify-center overflow-x-hidden rounded-lg border border-dashed border-[#cadbd7] bg-white/48 p-8 text-center text-sm leading-7 text-[#60717a] lg:min-h-0"
+        class="pilgrimage-detail-content flex min-h-[480px] min-w-0 flex-1 items-center justify-center overflow-x-hidden rounded-lg border border-dashed border-[#cadbd7] bg-white/48 p-8 text-center text-sm leading-7 text-echo-muted lg:min-h-0"
       >
         {{ spotsLoading ? pageText.loading : pageText.emptySpot }}
       </div>

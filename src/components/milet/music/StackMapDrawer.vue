@@ -7,17 +7,17 @@
     >
       <div class="flex items-start justify-between gap-4">
         <div class="min-w-0">
-          <div class="text-xs font-medium uppercase tracking-[0.18em] text-[#317f8d]/80">
+          <div class="text-xs font-medium uppercase tracking-[0.18em] text-echo-teal/80">
             {{ pageText.stackMap.kicker }}
           </div>
           <div
-            class="release-drawer-title mt-2 flex items-center gap-3 font-serif text-[1.3rem] leading-none text-[#143d63]"
+            class="release-drawer-title mt-2 flex items-center gap-3 font-serif text-[1.3rem] leading-none text-echo-ink"
           >
             <span>{{ pageText.page.archiveTitle }}</span>
           </div>
         </div>
         <button
-          class="shrink-0 rounded-lg border border-slate-200 bg-white/82 px-3 py-1.5 text-sm text-[#143d63] transition hover:bg-sky-50"
+          class="shrink-0 rounded-lg border border-slate-200 bg-white/82 px-3 py-1.5 text-sm text-echo-ink transition hover:bg-sky-50"
           @click="emit('close')"
         >
           {{ pageText.stackMap.close }}
@@ -36,15 +36,15 @@
           @click="onChapterAnchorClick($event, chapter.anchorId)"
         >
           <span
-            class="relative z-[1] flex h-[0.78rem] w-[0.78rem] justify-self-center rounded-full border border-[#317f8d] bg-white/90"
+            class="relative z-[1] flex h-[0.78rem] w-[0.78rem] justify-self-center rounded-full border border-echo-teal bg-white/90"
           >
-            <span class="m-auto block h-[0.34rem] w-[0.34rem] rounded-full bg-[#317f8d]"></span>
+            <span class="m-auto block h-[0.34rem] w-[0.34rem] rounded-full bg-echo-teal"></span>
           </span>
           <span class="min-w-0">
-            <span class="block text-base font-semibold text-[#143d63]">{{ chapter.title }}</span>
+            <span class="block text-base font-semibold text-echo-ink">{{ chapter.title }}</span>
             <span class="mt-0.5 block text-xs text-slate-500">{{ chapter.subtitle }}</span>
           </span>
-          <span class="font-montserrat text-[0.86rem] tabular-nums text-slate-600/80">
+          <span class="font-accent text-[0.86rem] tabular-nums text-slate-600/80">
             {{ chapter.countLabel }}
           </span>
         </a>
@@ -97,7 +97,7 @@ function onChapterAnchorClick(event: MouseEvent, anchorId: string) {
   content: '';
   height: 1px;
   width: min(9rem, 36vw);
-  background: linear-gradient(90deg, rgba(184, 148, 68, 0.82), rgba(184, 148, 68, 0.16));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-echo-gold-deep) 82%, transparent), color-mix(in srgb, var(--color-echo-gold-deep) 16%, transparent));
 }
 
 .release-drawer-nav::before {

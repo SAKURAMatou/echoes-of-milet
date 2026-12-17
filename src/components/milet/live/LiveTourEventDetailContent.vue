@@ -2,7 +2,7 @@
   <article class="grid gap-6">
     <section class="relative overflow-hidden border-b border-[#d9b77c]/18 pb-5 pt-2">
       <div class="min-w-0">
-        <p class="font-['Montserrat','sans-serif'] text-xs font-semibold uppercase text-[#d9b77c]">
+        <p class="font-accent text-xs font-semibold uppercase text-[#d9b77c]">
           {{ formatLiveType(event.type) }}
         </p>
         <h1 class="mt-3 font-serif text-5xl leading-none text-[#f3eadf] sm:text-6xl xl:text-7xl">
@@ -149,7 +149,7 @@
             </svg>
             {{ lang === 'ja' ? '選択公演' : '选中场次' }}
           </p>
-          <p class="mt-2 font-['Montserrat','sans-serif'] text-6xl leading-none text-[#f4d397]">
+          <p class="mt-2 font-accent text-6xl leading-none text-[#f4d397]">
             {{ selectedStopNumber }}
           </p>
         </div>
@@ -200,11 +200,11 @@
           class="grid grid-cols-2 gap-3 border-[#d9b77c]/22 text-sm text-[#d8e8f3] lg:border-l lg:pl-6"
         >
           <div>
-            <dt class="font-['Montserrat','sans-serif'] text-xs uppercase text-[#d9b77c]">Open</dt>
+            <dt class="font-accent text-xs uppercase text-[#d9b77c]">Open</dt>
             <dd class="mt-1 text-lg text-[#f3eadf]">{{ selectedPerformance?.openTime || '-' }}</dd>
           </div>
           <div>
-            <dt class="font-['Montserrat','sans-serif'] text-xs uppercase text-[#d9b77c]">Start</dt>
+            <dt class="font-accent text-xs uppercase text-[#d9b77c]">Start</dt>
             <dd class="mt-1 text-lg text-[#f3eadf]">{{ selectedPerformance?.startTime || '-' }}</dd>
           </div>
         </dl>

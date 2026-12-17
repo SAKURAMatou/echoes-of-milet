@@ -171,16 +171,24 @@ Language blocks live at the record content boundary. Avoid putting `{ zh, ja }` 
 - `isAnniversaryMonth`: backend-derived flag for the current request.
 - `menu.label`: always `ANNIVERSARY`.
 - `menu.targetYear`: latest year during anniversary month, otherwise `null`.
-- `recordYears`: descending archive years.
+- `recordYears`: descending archive years. The archive page shows one CD case per year; the anniversary number on each cover is the record's own `anniversaryNo` for that year, otherwise `year - debutYear` (or counted back from the latest record when `debutDate` is missing).
 - `record.zh` / `record.ja`: complete localized content blocks.
 
 The frontend currently expects 4 chapters in this order: `greeting`, `year`, `songs`, `photos`.
 
-Recommended item counts:
+Item counts are not fixed. The frontend reads every list's length and lays it out accordingly:
 
-- `timeline`: 3-6 items.
-- `releases`: 3-5 items.
-- `photos`: 12 items for the current milet-day film animation.
+- `timeline`: any count (3-6 recommended). The ticket keeps the height of the longest entry; the desktop axis spans at least 12 months from the first entry's month and grows if the dates span longer. Dates that sit close together are spread apart slightly and their labels move to a second row. With a single entry there is no autoplay, progress bar or pause button.
+- `releases`: any count (3-5 recommended). On desktop the track list scrolls inside its column when it does not fit.
+- `anniversaryNo` drives every visible anniversary number (disc label, ring text, finale number, "HAPPY Nth ANNIVERSARY"); two-digit numbers are supported. The year range comes from `debutDate`, or `year - anniversaryNo` when it is missing.
+- Empty `timeline`, `releases` or `photos` show a "still being prepared" line in that chapter.
+- `photos`: up to 12 (the data-admin limit), 12 recommended. Each photo becomes one firework in the chapter-4 night show, so any count works (the show length grows by 0.5s per photo). The compact layout switches to 4 columns only above 12 photos.
+
+Photo text:
+
+- `caption` is shown when a visitor hovers, focuses or taps a photo after the show. Write a short sentence about that milet day, not a file name.
+- If `caption` looks like an image file name (`.jpg`, `.png`, `.webp`, `.gif`, `.avif`), the frontend falls back to `alt`, then to a fixed "no note yet" line. Some 2026 records still carry file names here and should be filled in from data-admin.
+- `month` is printed as the small LED date stamp on the photo (for example `M31`, `NOV`); keep it within 4 characters.
 
 ## Photo Final Position Ranges
 
@@ -193,19 +201,16 @@ Desktop fields:
 - `w`: `12%` to `18%`
 - `r`: `-10deg` to `10deg`
 
-Mobile fields:
+Mobile fields (`mx` / `my` / `mw` / `mr`):
 
-- `mx`: `5%` to `72%`
-- `my`: `12%` to `84%`
-- `mw`: `22%` to `28%`
-- `mr`: `-10deg` to `10deg`
+- Still part of the contract and still accepted, but the current frontend no longer reads them. On phones and other compact layouts the photos are laid out automatically: a 3-column grid (4 columns above 12 photos) split into a top half and a bottom half, leaving a center band for the finale number and greeting.
+- Keep sending them so older clients and future layouts keep working; the old ranges (`mx` `5%-72%`, `my` `12%-84%`, `mw` `22%-28%`, `mr` `-10deg`-`10deg`) are still fine.
 
-Placement rules:
+Placement rules (desktop):
 
-- Keep `x + w <= 96` on desktop.
-- Keep `mx + mw <= 96` on mobile.
+- Keep `x + w <= 96`.
 - Avoid placing all photos on a strict grid. Use staggered `x/y` and rotation to keep the final constellation distinct.
-- For important faces, avoid the center copy area: desktop roughly `38%-62%` x `34%-62%`; mobile roughly `32%-68%` x `34%-70%`.
+- Keep the center of the stage clear: the finale draws a dotted anniversary number and the "HAPPY Nth ANNIVERSARY" greeting there, roughly `38%-62%` x `30%-66%`.
 - If a photo is visually busy, use a smaller width and a lighter rotation.
 
 ## Current Frontend Mapping

@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig, loadEnv } from 'vite'
@@ -19,6 +21,44 @@ const hopByHopResponseHeaders = new Set([
   'transfer-encoding',
   'upgrade',
 ])
+
+// 自托管字体只保留 woff2：所有目标浏览器都支持 woff2，去掉 fontsource 附带的 woff 回退，
+// 让字体 CSS 体积和构建产物文件数大幅减少（CJK 字体按 unicode-range 拆成上百个子集）。
+// 以 PostCSS 插件实现，才能作用到 @import 内联进来的字体 CSS（见 src/assets/theme/cjk-fonts.css）。
+const stripWoffFontFallback = {
+  postcssPlugin: 'strip-woff-font-fallback',
+  // 用 Once 而不是 AtRule 访问器：需要在 Vite 内部的 url() 重写（同为 Once）之前执行
+  Once(root) {
+    root.walkAtRules('font-face', (atRule) => {
+      atRule.walkDecls('src', (decl) => {
+        decl.value = decl.value.replace(/,\s*url\([^)]*\.woff\)\s*format\(['"]woff['"]\)/g, '')
+      })
+    })
+  },
+}
+
+// 客户端构建（--ssrManifest）后，从 ssr-manifest 里只挑出「组件 → 路由分包 CSS」写到
+// dist/route-styles.json，由 src/server/render.ts 在服务端构建时内联，SSR / SSG 输出时补上
+// 当前页用到的样式表链接。完整清单里有上千个字体子集，约 6MB，直接内联会让服务端包膨胀几十倍；
+// 文件放在 dist/client 之外，不会作为静态资源发布。
+const routeStylesManifest = {
+  name: 'route-styles-manifest',
+  apply: 'build',
+  writeBundle(outputOptions, bundle) {
+    const asset = bundle['.vite/ssr-manifest.json']
+    if (!asset || asset.type !== 'asset' || !outputOptions.dir) return
+    const styles = {}
+    for (const [id, files] of Object.entries(JSON.parse(String(asset.source)))) {
+      // SSR 渲染时只登记 .vue 组件自身的路径（不带 ?vue&type=... 查询），其他模块用不到
+      if (!id.endsWith('.vue')) continue
+      const css = files.filter((file) => file.endsWith('.css'))
+      if (css.length) styles[id] = css
+    }
+    const target = path.resolve(outputOptions.dir, '..', 'route-styles.json')
+    mkdirSync(path.dirname(target), { recursive: true })
+    writeFileSync(target, JSON.stringify(styles))
+  },
+}
 
 function buildProxyResponseHeaders(response) {
   const responseHeaders = {}
@@ -51,6 +91,7 @@ export default defineConfig(({ mode }) => {
       vue(),
       vueDevTools(),
       tailwindcss(),
+      routeStylesManifest,
       {
         name: 'api-proxy-guard',
         configureServer(server) {
@@ -99,6 +140,15 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
+    },
+    css: {
+      postcss: {
+        plugins: [stripWoffFontFallback],
+      },
+    },
+    build: {
+      // 字体子集不内联为 base64，避免把几十 KB 字体塞进阻塞渲染的全局 CSS
+      assetsInlineLimit: (filePath) => (/\.woff2?$/.test(filePath) ? false : undefined),
     },
     ssr: {
       noExternal: ['vue3-lazyload'],

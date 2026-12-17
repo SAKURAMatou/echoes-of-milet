@@ -53,3 +53,24 @@ If `trackShowId` is missing, the page tries to match a track from the release li
 and punctuation differences can prevent a match.
 
 Use `trackShowId` for production configuration.
+
+## Hero carousel on `/milet`
+
+Highlights with `kind: "music"` or `kind: "release"` also appear in the `/milet` hero
+("album cover"). They become TRACK 01, TRACK 02, … in `priority` order, after the fixed
+TRACK 00 (the site theme). No extra field is needed.
+
+Fields used by the hero:
+
+- `badge`: the track label, e.g. `TRACK 01 · MUSIC SELECTED`. Defaults to `music selected`.
+- `trackTitle`, or `title` if it is empty: the track title and the text etched on the disc.
+- `description`: shown under the title, up to 3 lines.
+- `actionLabel`: the button label. The button does the same as the highlight card: it opens the
+  track detail modal, and falls back to `route` when no track can be found.
+- `id`: also the file name of the track's rhythm data.
+
+Rhythm data: generate `<id>.json` in data-admin (特殊操作 → 首屏律动数据) and put it in
+`src/assets/visual/hero/` of this project. Without the file the hero uses a placeholder rhythm.
+If you change a highlight's `id`, rename its data file as well.
+
+See `docs/public-ui-rebuild-two.md` section 8 for the hero design.

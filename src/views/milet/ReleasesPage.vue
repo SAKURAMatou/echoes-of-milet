@@ -1,7 +1,7 @@
 <template>
   <article
     ref="releaseRoot"
-    class="release-page overflow-visible rounded-lg bg-[linear-gradient(180deg,rgba(255,255,255,0.72),rgba(248,253,255,0.78))] text-[#1e2a35]"
+    class="release-page overflow-visible rounded-lg bg-[linear-gradient(180deg,rgba(255,255,255,0.72),rgba(248,253,255,0.78))] text-echo-text-strong"
     :data-page-scroll-target="pageScroll.state.targetKind"
   >
     <div
@@ -11,7 +11,7 @@
       <button
         v-echo-press
         type="button"
-        class="min-h-11 rounded-md border border-slate-300/80 bg-white/75 px-1.5 py-1 text-[0.86rem] font-bold leading-tight text-[#143d63] transition hover:bg-sky-50"
+        class="min-h-11 rounded-md border border-slate-300/80 bg-white/75 px-1.5 py-1 text-[0.86rem] font-bold leading-tight text-echo-ink transition hover:bg-sky-50"
         @click="drawerOpen = true"
       >
         {{ pageText.stackMap.desc }}
@@ -22,8 +22,8 @@
         class="min-h-11 rounded-md border px-1.5 py-1 text-[0.86rem] font-bold leading-tight transition hover:bg-sky-50"
         :class="
           viewMode === 'list'
-            ? 'border-[#317f8d] bg-[#317f8d] text-white hover:bg-[#317f8d]'
-            : 'border-slate-300/80 bg-white/75 text-[#143d63]'
+            ? 'border-echo-teal bg-echo-teal text-white hover:bg-echo-teal'
+            : 'border-slate-300/80 bg-white/75 text-echo-ink'
         "
         :aria-label="pageText.page.listViewAria"
         @click="viewMode = 'list'"
@@ -36,8 +36,8 @@
         class="min-h-11 rounded-md border px-1.5 py-1 text-[0.86rem] font-bold leading-tight transition hover:bg-sky-50"
         :class="
           viewMode === 'shelf'
-            ? 'border-[#317f8d] bg-[#317f8d] text-white hover:bg-[#317f8d]'
-            : 'border-slate-300/80 bg-white/75 text-[#143d63]'
+            ? 'border-echo-teal bg-echo-teal text-white hover:bg-echo-teal'
+            : 'border-slate-300/80 bg-white/75 text-echo-ink'
         "
         :aria-label="pageText.page.shelfViewAria"
         @click="viewMode = 'shelf'"
@@ -53,10 +53,10 @@
       <div class="release-hero-photo pointer-events-none absolute inset-y-0 right-0 w-[42%]"></div>
       <div class="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_282px] lg:items-start">
         <div>
-          <p class="text-xs font-medium tracking-[0.16em] text-[#317f8d]">
+          <p class="text-xs font-medium tracking-[0.16em] text-echo-teal">
             {{ pageText.page.current }}
           </p>
-          <h1 class="milet-page-title-font mt-5 text-6xl leading-none text-[#143d63] md:text-7xl">
+          <h1 class="milet-page-title-font mt-5 text-6xl leading-none text-echo-ink md:text-7xl">
             {{ pageText.page.title }}
           </h1>
           <p class="mt-5 max-w-xl text-sm leading-7 text-slate-600">
@@ -78,7 +78,7 @@
                 type="button"
                 class="min-h-11 px-4 text-sm font-semibold transition"
                 :class="
-                  viewMode === 'list' ? 'bg-[#317f8d] text-white' : 'text-slate-500 hover:bg-sky-50'
+                  viewMode === 'list' ? 'bg-echo-teal text-white' : 'text-slate-500 hover:bg-sky-50'
                 "
                 :aria-label="pageText.page.listViewAria"
                 @click="viewMode = 'list'"
@@ -91,7 +91,7 @@
                 class="min-h-11 border-l border-slate-200/80 px-4 text-sm font-semibold transition"
                 :class="
                   viewMode === 'shelf'
-                    ? 'bg-[#317f8d] text-white'
+                    ? 'bg-echo-teal text-white'
                     : 'text-slate-500 hover:bg-sky-50'
                 "
                 :aria-label="pageText.page.shelfViewAria"
@@ -106,7 +106,7 @@
             class="release-archive-map__title relative ml-[2.35rem] flex items-center gap-[0.85rem] max-lg:ml-0"
           >
             <div>
-              <div class="text-sm font-serif text-[#143d63]">
+              <div class="text-sm font-serif text-echo-ink">
                 {{ pageText.page.archiveTitle }}
               </div>
             </div>
@@ -120,21 +120,21 @@
               v-for="chapter in chapters"
               :key="chapter.key"
               :href="`#${chapter.anchorId}`"
-              class="relative grid w-auto grid-cols-[minmax(0,1fr)_auto] lg:w-full lg:grid-cols-[1.45rem_minmax(0,1fr)_auto] items-center gap-3 rounded-[0.35rem] py-0.5 pl-px text-left transition hover:translate-x-0.5 hover:text-[#317f8d]"
+              class="relative grid w-auto grid-cols-[minmax(0,1fr)_auto] lg:w-full lg:grid-cols-[1.45rem_minmax(0,1fr)_auto] items-center gap-3 rounded-[0.35rem] py-0.5 pl-px text-left transition hover:translate-x-0.5 hover:text-echo-teal"
               @click="onChapterAnchorClick($event, chapter.anchorId)"
             >
               <span
-                class="relative z-[1] hidden lg:flex h-[0.78rem] w-[0.78rem] justify-self-center rounded-full border border-[#317f8d] bg-white/85"
+                class="relative z-[1] hidden lg:flex h-[0.78rem] w-[0.78rem] justify-self-center rounded-full border border-echo-teal bg-white/85"
               >
-                <span class="m-auto block h-[0.34rem] w-[0.34rem] rounded-full bg-[#317f8d]"></span>
+                <span class="m-auto block h-[0.34rem] w-[0.34rem] rounded-full bg-echo-teal"></span>
               </span>
               <span>
-                <span class="block text-base font-semibold text-[#143d63]">{{
+                <span class="block text-base font-semibold text-echo-ink">{{
                   chapter.title
                 }}</span>
                 <span class="hidden lg:block text-xs text-slate-500">{{ chapter.subtitle }}</span>
               </span>
-              <span class="font-montserrat text-[0.86rem] tabular-nums text-slate-600/80">
+              <span class="font-accent text-[0.86rem] tabular-nums text-slate-600/80">
                 {{ chapter.countLabel }}
               </span>
             </a>
@@ -150,10 +150,10 @@
     >
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p class="text-sm font-semibold text-[#143d63]">{{ pageText.filters.title }}</p>
+          <p class="text-sm font-semibold text-echo-ink">{{ pageText.filters.title }}</p>
           <p class="mt-1 text-xs leading-5 text-slate-500">{{ pageText.filters.hint }}</p>
         </div>
-        <p class="text-xs font-medium tabular-nums text-[#317f8d]">
+        <p class="text-xs font-medium tabular-nums text-echo-teal">
           {{ pageText.filters.resultsPrefix }} {{ visibleReleaseTotal }}
           {{ pageText.filters.resultsSuffix }}
         </p>
@@ -161,7 +161,7 @@
 
       <button
         type="button"
-        class="mt-3 min-h-11 rounded-lg border border-sky-200 px-3 text-sm text-[#317f8d]"
+        class="mt-3 min-h-11 rounded-lg border border-sky-200 px-3 text-sm text-echo-teal"
         :aria-expanded="moreFiltersOpen"
         aria-controls="release-extra-filters"
         @click="moreFiltersOpen = !moreFiltersOpen"
@@ -188,7 +188,7 @@
                 class="min-h-11 rounded-md border px-3 py-2 text-sm font-semibold transition"
                 :class="
                   releaseTypeFilter === option.value
-                    ? 'border-[#317f8d] bg-[#317f8d] text-white'
+                    ? 'border-echo-teal bg-echo-teal text-white'
                     : 'border-slate-200 bg-white/80 text-slate-600 hover:border-sky-200 hover:bg-sky-50'
                 "
                 :aria-pressed="releaseTypeFilter === option.value"
@@ -205,7 +205,7 @@
             }}</span>
             <select
               v-model="yearFilter"
-              class="h-11 w-full rounded-md border border-slate-200 bg-white/90 px-3 text-sm text-slate-700 outline-none transition focus:border-[#317f8d] focus:ring-2 focus:ring-sky-100"
+              class="h-11 w-full rounded-md border border-slate-200 bg-white/90 px-3 text-sm text-slate-700 outline-none transition focus:border-echo-teal focus:ring-2 focus:ring-sky-100"
             >
               <option value="">{{ pageText.filters.allYears }}</option>
               <option v-for="year in yearOptions" :key="year" :value="year">{{ year }}</option>
@@ -219,7 +219,7 @@
           <input
             v-model="keywordInput"
             type="search"
-            class="h-11 w-full rounded-md border border-slate-200 bg-white/90 px-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#317f8d] focus:ring-2 focus:ring-sky-100"
+            class="h-11 w-full rounded-md border border-slate-200 bg-white/90 px-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-echo-teal focus:ring-2 focus:ring-sky-100"
             :placeholder="pageText.filters.namePlaceholder"
             @keyup.enter="applyReleaseFilters"
           />
@@ -229,7 +229,7 @@
           <button
             v-echo-press
             type="button"
-            class="min-h-11 rounded-md bg-[#143d63] px-4 text-sm font-semibold text-white transition hover:bg-[#1b527f] disabled:cursor-wait disabled:opacity-60"
+            class="min-h-11 rounded-md bg-echo-ink px-4 text-sm font-semibold text-white transition hover:bg-[#1b527f] disabled:cursor-wait disabled:opacity-60"
             :disabled="filtersApplying"
             @click="applyReleaseFilters"
           >
@@ -606,7 +606,7 @@ onMounted(async () => {
   flex: 1;
   height: 1px;
   min-width: 5.25rem;
-  background: linear-gradient(90deg, rgba(184, 148, 68, 0.82), rgba(184, 148, 68, 0.16));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-echo-gold-deep) 82%, transparent), color-mix(in srgb, var(--color-echo-gold-deep) 16%, transparent));
 }
 
 .release-archive-map__nav::before {

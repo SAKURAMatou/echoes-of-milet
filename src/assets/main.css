@@ -1,15 +1,9 @@
-/* @import './base.css'; */
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Montserrat:wght@400;500&family=Zen+Maru+Gothic:wght@400;700&display=swap');
-
+/* 字体文件由 src/assets/theme/fonts.ts 自托管加载；颜色与字体 token 见 ./theme/tokens.css */
 @import 'tailwindcss';
+@import './theme/tokens.css';
 @plugin "@tailwindcss/typography";
 
 :root {
-  --echo-color-ink: #1a2c50;
-  --echo-color-teal: #317f8d;
-  --echo-color-sky: #8fc5df;
-  --echo-color-gold: #ddbe5f;
-  --echo-color-paper: rgba(255, 255, 255, 0.88);
   --echo-duration-press: 120ms;
   --echo-duration-micro: 200ms;
   --echo-duration-route: 280ms;
@@ -22,7 +16,8 @@
 @layer base {
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(14, 165, 233, 0.72) rgba(226, 232, 240, 0.72);
+    scrollbar-color: color-mix(in srgb, var(--color-echo-blue) 72%, transparent)
+      rgba(226, 232, 240, 0.72);
   }
 
   *::-webkit-scrollbar {
@@ -40,15 +35,23 @@
     border: 2px solid rgba(248, 250, 252, 0.92);
     border-radius: 9999px;
     background:
-      linear-gradient(180deg, rgba(125, 211, 252, 0.96), rgba(148, 163, 184, 0.92));
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--color-echo-sky) 96%, transparent),
+        rgba(148, 163, 184, 0.92)
+      );
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.5),
-      0 6px 18px -10px rgba(14, 165, 233, 0.75);
+      0 6px 18px -10px color-mix(in srgb, var(--color-echo-blue) 75%, transparent);
   }
 
   *::-webkit-scrollbar-thumb:hover {
     background:
-      linear-gradient(180deg, rgba(56, 189, 248, 0.98), rgba(100, 116, 139, 0.94));
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--color-echo-blue) 98%, transparent),
+        rgba(100, 116, 139, 0.94)
+      );
   }
 
   *::-webkit-scrollbar-corner {
@@ -56,7 +59,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--echo-color-teal);
+    outline: 2px solid var(--color-echo-teal);
     outline-offset: 3px;
   }
 }
@@ -74,7 +77,7 @@
   }
 
   .echo-focus:focus-visible {
-    outline: 2px solid var(--echo-color-teal);
+    outline: 2px solid var(--color-echo-teal);
     outline-offset: 3px;
   }
 }
@@ -88,8 +91,8 @@
   border-radius: 9999px;
   background: white;
   padding: .65rem 1rem;
-  color: var(--echo-color-ink);
-  box-shadow: 0 10px 30px rgba(26, 44, 80, .18);
+  color: var(--color-echo-navy);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--color-echo-navy) 18%, transparent);
   transition: transform var(--echo-duration-micro) var(--echo-ease-out);
 }
 .echo-skip-link:focus { transform: translateY(0); }
@@ -105,7 +108,7 @@
   top: calc(var(--echo-press-y, 50%) - 4rem);
   z-index: -1;
   border-radius: 9999px;
-  background: radial-gradient(circle, rgba(143, 197, 223, .28), transparent 68%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-echo-sky) 28%, transparent), transparent 68%);
   opacity: 0;
   transform: scale(.18);
 }
@@ -123,24 +126,140 @@
     scroll-behavior: auto !important;
     transition-delay: 0ms !important;
   }
-  .echo-press.is-echo-pressed { background-color: rgba(143, 197, 223, .16); }
+  .echo-press.is-echo-pressed { background-color: color-mix(in srgb, var(--color-echo-sky) 16%, transparent); }
   .echo-press.is-echo-pressed::after { animation: none; }
 }
 
 @layer components {
   .milet-page-title-font {
-    font-family: 'Cormorant Garamond', serif;
+    font-family: var(--font-display);
     font-weight: 600;
     letter-spacing: 0;
   }
-}
 
-/* @theme {
-  --font-family-sans: 'Zhi Mang Xing', 'sans-serif';
-}
-
-@layer base {
-  html {
-    font-family: var(--font-family-sans);
+  /* ---------- 操作按钮：src/components/interaction/EchoButton.vue ----------
+   * 样式放在这里而不是组件的 scoped 样式：服务端渲染的 HTML 只引用 index.css，
+   * 写在组件里会被拆成单独的 CSS 文件，首屏在 JS 加载前按钮会没有样式。
+   * 处在 components 层，调用处传的 mt-*、w-full 等布局类可以正常生效。
+   * 颜色都从变量读，默认值写在 var() 的回退里；这里只声明内部用的 --btn-fill-now，
+   * 页面样式表给按钮设置的 --btn-* 变量因此不用和这里比先后。
+   */
+  .echo-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65em;
+    border-radius: var(--radius-control);
+    padding-block: 0.5rem;
+    font-family: var(--font-accent);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.12em;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color var(--echo-duration-micro) var(--echo-ease-out),
+      background-size var(--echo-duration-micro) var(--echo-ease-out),
+      border-color var(--echo-duration-micro) var(--echo-ease-out),
+      color var(--echo-duration-micro) var(--echo-ease-out),
+      box-shadow var(--echo-duration-micro) var(--echo-ease-out),
+      translate var(--echo-duration-micro) var(--echo-ease-out);
   }
-} */
+
+  .echo-btn--lg {
+    min-height: 3rem;
+    padding-inline: 1.75rem;
+    font-size: 0.875rem;
+  }
+
+  .echo-btn--md {
+    min-height: 2.75rem;
+    padding-inline: 1.375rem;
+    font-size: 0.8125rem;
+  }
+
+  /* 主按钮：竖条画在透明的左边框里，背景铺到 border-box，不占内边距 */
+  .echo-btn--primary {
+    --btn-fill-now: var(--btn-fill, var(--color-echo-navy));
+    border: 0;
+    border-left: 5px solid transparent;
+    color: var(--btn-fg, #fff);
+    background:
+      linear-gradient(90deg, var(--obi-track, var(--color-echo-track-sky)) 0 5px, transparent 5px)
+        border-box,
+      var(--btn-fill-now) border-box;
+    box-shadow: 0 14px 30px -18px
+      color-mix(in srgb, var(--btn-shadow, var(--color-echo-navy)) 85%, transparent);
+  }
+
+  .echo-btn--outline {
+    border: 1px solid color-mix(in srgb, var(--btn-ink, var(--color-echo-navy)) 26%, transparent);
+    background: var(--btn-outline-fill, color-mix(in srgb, #fff 72%, transparent));
+    color: var(--btn-ink, var(--color-echo-navy));
+  }
+
+  /* 文字链接：下划线用背景绘制，能连续地画到箭头下面 */
+  .echo-btn--link {
+    border: 0;
+    padding-inline: 0;
+    color: var(--btn-ink, var(--color-echo-navy));
+    background: linear-gradient(var(--obi-track, currentColor), var(--obi-track, currentColor)) 0
+      calc(50% + 0.95em) / 100% 1px no-repeat;
+  }
+
+  /* 悬停只在有指针的设备上生效，避免触屏点完后一直停在悬停态 */
+  @media (hover: hover) {
+    .echo-btn--primary:hover:not(:disabled) {
+      --btn-fill-now: var(--btn-fill-hover, var(--color-echo-blue-deep));
+      translate: 0 -2px;
+    }
+
+    .echo-btn--outline:hover:not(:disabled) {
+      border-color: color-mix(in srgb, var(--btn-ink, var(--color-echo-navy)) 55%, transparent);
+      background: var(--btn-outline-fill-hover, #fff);
+      translate: 0 -2px;
+    }
+
+    .echo-btn--link:hover:not(:disabled) {
+      background-size: 100% 2px;
+      color: var(--btn-ink-hover, var(--color-echo-blue-deep));
+    }
+
+    .echo-btn:hover:not(:disabled) .echo-btn__arrow {
+      translate: 3px 0;
+    }
+  }
+
+  .echo-btn--link:focus-visible {
+    background-size: 100% 2px;
+    color: var(--btn-ink-hover, var(--color-echo-blue-deep));
+  }
+
+  .echo-btn:focus-visible {
+    outline: 2px solid var(--btn-focus, var(--obi-track, var(--color-echo-track-sky)));
+    outline-offset: 3px;
+  }
+
+  .echo-btn:focus-visible .echo-btn__arrow {
+    translate: 3px 0;
+  }
+
+  .echo-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .echo-btn__arrow {
+    display: inline-block;
+    letter-spacing: 0;
+    transition: translate var(--echo-duration-micro) var(--echo-ease-out);
+  }
+
+  .echo-btn__play {
+    display: inline-block;
+    font-size: 0.72em;
+    letter-spacing: 0;
+    font-variant-emoji: text;
+  }
+}

@@ -2,8 +2,8 @@
   <section ref="root" :id="sectionId || undefined" class="mt-16 scroll-mt-24">
     <div class="flex flex-wrap gap-x-4 gap-y-2 items-baseline">
       <div class="section-kicker">official</div>
-      <h2 class="font-serif text-3xl text-[#26313a]">{{ official.title }}</h2>
-      <!-- <p class="max-w-[360px] text-sm leading-6 text-[#60707a] sm:text-right">
+      <h2 class="font-serif text-3xl text-echo-text">{{ official.title }}</h2>
+      <!-- <p class="max-w-[360px] text-sm leading-6 text-echo-muted sm:text-right">
         {{ official.body }}
       </p> -->
     </div>
@@ -13,9 +13,9 @@
         class="overflow-hidden rounded-lg border border-white/70 bg-white/58 p-4 shadow-[0_18px_54px_-44px_rgba(31,41,55,0.8)] sm:p-5"
       >
         <div class="flex items-center justify-between gap-4">
-          <div class="text-sm font-semibold uppercase text-[#8c4855]">official sns</div>
+          <div class="text-sm font-semibold uppercase text-echo-rose">official sns</div>
           <div
-            class="h-px flex-1 bg-[linear-gradient(90deg,rgba(140,72,85,0.28),transparent)]"
+            class="h-px flex-1 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-rose)_28%,transparent),transparent)]"
           ></div>
         </div>
         <div class="mt-5 grid gap-5 md:grid-cols-2">
@@ -26,11 +26,11 @@
               :href="official.instagramProfileUrl"
               target="_blank"
               rel="noreferrer"
-              class="mb-3 flex min-w-0 flex-wrap items-center gap-3 text-base font-semibold text-[#26313a]"
+              class="mb-3 flex min-w-0 flex-wrap items-center gap-3 text-base font-semibold text-echo-text"
             >
               <img :src="instagramIcon" alt="" class="h-8 w-8 object-contain" />
               Instagram
-              <span class="text-xs font-normal text-[#60707a]">@milet_music</span>
+              <span class="text-xs font-normal text-echo-muted">@milet_music</span>
             </a>
             <div
               ref="instagramContainer"
@@ -45,11 +45,11 @@
               :href="official.twitterProfileUrl"
               target="_blank"
               rel="noreferrer"
-              class="mb-3 flex min-w-0 flex-wrap items-center gap-3 text-base font-semibold text-[#26313a]"
+              class="mb-3 flex min-w-0 flex-wrap items-center gap-3 text-base font-semibold text-echo-text"
             >
               <img :src="twitterIcon" alt="" class="h-8 w-8 object-contain" />
               X / Twitter
-              <span class="text-xs font-normal text-[#60707a]">@milet_music</span>
+              <span class="text-xs font-normal text-echo-muted">@milet_music</span>
             </a>
             <div
               ref="twitterContainer"
@@ -63,9 +63,9 @@
         class="overflow-hidden rounded-lg border border-white/70 bg-white/58 p-4 shadow-[0_18px_54px_-44px_rgba(31,41,55,0.8)] sm:p-5"
       >
         <div class="flex items-center justify-between gap-4">
-          <div class="text-sm font-semibold uppercase text-[#317f8d]">official website</div>
+          <div class="text-sm font-semibold uppercase text-echo-teal">official website</div>
           <div
-            class="h-px flex-1 bg-[linear-gradient(90deg,rgba(49,127,141,0.28),transparent)]"
+            class="h-px flex-1 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-teal)_28%,transparent),transparent)]"
           ></div>
         </div>
         <div class="mt-5 grid gap-4 md:grid-cols-2">
@@ -87,9 +87,9 @@
               />
             </div>
             <div class="px-4 py-4">
-              <div class="text-sm font-semibold uppercase text-[#317f8d]">{{ site.type }}</div>
-              <h3 class="mt-1 text-base font-semibold text-[#26313a]">{{ site.label }}</h3>
-              <p class="mt-2 text-sm leading-6 text-[#60707a]">{{ site.description }}</p>
+              <div class="text-sm font-semibold uppercase text-echo-teal">{{ site.type }}</div>
+              <h3 class="mt-1 text-base font-semibold text-echo-text">{{ site.label }}</h3>
+              <p class="mt-2 text-sm leading-6 text-echo-muted">{{ site.description }}</p>
             </div>
           </a>
         </div>
@@ -177,7 +177,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .section-kicker {
-  color: #317f8d;
+  color: var(--color-echo-teal);
   font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;

@@ -42,7 +42,7 @@
 
     <div
       v-if="!selectedDistrict || (selectedDistrict && spotsCount === 0 && !spotsLoading)"
-      class="pointer-events-none absolute left-14 right-3 top-6 z-10 w-fit max-w-[calc(100%-4.25rem)] rounded-lg border border-white/80 bg-white/80 px-3 py-2.5 text-sm leading-6 text-[#60717a] shadow-[0_20px_54px_-38px_rgba(31,41,55,0.75)] backdrop-blur lg:top-7"
+      class="pointer-events-none absolute left-14 right-3 top-6 z-10 w-fit max-w-[calc(100%-4.25rem)] rounded-lg border border-white/80 bg-white/80 px-3 py-2.5 text-sm leading-6 text-echo-muted shadow-[0_20px_54px_-38px_rgba(31,41,55,0.75)] backdrop-blur lg:top-7"
     >
       {{ selectedDistrict ? pageText.emptySpot : pageText.emptyDistrict }}
     </div>

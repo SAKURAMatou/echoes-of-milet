@@ -27,6 +27,10 @@ function createDeferredResponse(): DeferredResponse {
     resolve = res
     reject = rej
   })
+  // 只有同时发起的重复请求才会等待这个 promise。没有重复请求时它被 reject，
+  // 会变成未处理的 Promise 拒绝，页面抛出 AxiosError（压缩后显示为 "ne"）；
+  // 在这里标记为已处理，等待它的重复请求照常拿到同一个错误。
+  promise.catch(() => {})
 
   return { promise, resolve, reject }
 }

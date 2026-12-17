@@ -1,6 +1,6 @@
 <template>
   <article
-    class="live-archive-page overflow-hidden rounded-lg bg-[linear-gradient(to_bottom_right,white,#ebf8ff,#bee3f8)] text-[#24323a]"
+    class="live-archive-page overflow-hidden rounded-lg bg-[linear-gradient(to_bottom_right,white,#ebf8ff,#bee3f8)] text-echo-text"
   >
     <header
       class="live-archive-hero relative isolate overflow-hidden border-b border-[#c9ddea]/70 px-4 py-8 sm:px-7 md:py-9"
@@ -17,11 +17,11 @@
       >
         <div>
           <p
-            class="font-['Montserrat','sans-serif'] text-[12px] font-semibold uppercase tracking-[.18em] text-[#317f8d]"
+            class="font-accent text-[12px] font-semibold uppercase tracking-[.18em] text-echo-teal"
           >
             CURRENT: Live Archive
           </p>
-          <h1 class="milet-page-title-font mt-5 text-6xl leading-none text-[#143d63] md:text-7xl">
+          <h1 class="milet-page-title-font mt-5 text-6xl leading-none text-echo-ink md:text-7xl">
             {{ routeLang === 'ja' ? 'Live Archive' : 'Live Archive' }}
           </h1>
           <p class="mt-5 max-w-xl text-sm font-medium leading-7 text-slate-600">
@@ -39,19 +39,19 @@
         >
           <div class="absolute right-0 top-4 flex w-72 items-center gap-4">
             <span
-              class="h-px flex-1 bg-[linear-gradient(90deg,rgba(184,148,68,0.14),rgba(184,148,68,0.72))]"
+              class="h-px flex-1 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_14%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_72%,transparent))]"
             ></span>
             <span
-              class="grid size-2.5 rotate-45 place-items-center border border-[#b89444]/60 bg-white/82 shadow-[0_0_0_5px_rgba(255,255,255,0.38)]"
+              class="grid size-2.5 rotate-45 place-items-center border border-echo-gold-deep/60 bg-white/82 shadow-[0_0_0_5px_rgba(255,255,255,0.38)]"
             >
-              <span class="size-1 rounded-full bg-[#b89444]/70"></span>
+              <span class="size-1 rounded-full bg-echo-gold-deep/70"></span>
             </span>
           </div>
           <div class="absolute bottom-3 right-5 h-24 w-72 overflow-hidden opacity-65">
             <span
               v-for="line in 9"
               :key="line"
-              class="live-archive-hero-signal absolute bottom-0 h-[18px] w-px origin-bottom bg-[#317f8d]/28"
+              class="live-archive-hero-signal absolute bottom-0 h-[18px] w-px origin-bottom bg-echo-teal/28"
               :style="{
                 left: `${line * 10}%`,
                 transform: `scaleY(${0.4 + (line % 4) * 0.2})`,
@@ -69,26 +69,26 @@
         @submit.prevent="applyFilters"
       >
         <label class="grid gap-1">
-          <span class="text-xs font-semibold uppercase tracking-[0.14em] text-[#317f8d]">
+          <span class="text-xs font-semibold uppercase tracking-[0.14em] text-echo-teal">
             {{ routeLang === 'ja' ? 'キーワード' : '关键词' }}
           </span>
           <input
             v-model.trim="keywordDraft"
             @input="scheduleFilters(320)"
             type="search"
-            class="h-11 rounded-lg border border-[#b7d6e2] bg-white/82 px-3 text-sm text-[#24323a] outline-none transition placeholder:text-slate-400 focus:border-[#317f8d] focus:ring-4 focus:ring-sky-100"
+            class="h-11 rounded-lg border border-[#b7d6e2] bg-white/82 px-3 text-sm text-echo-text outline-none transition placeholder:text-slate-400 focus:border-echo-teal focus:ring-4 focus:ring-sky-100"
             :placeholder="routeLang === 'ja' ? 'title / venue / city' : '标题 / 场馆 / 城市'"
           />
         </label>
 
         <label class="grid gap-1">
-          <span class="text-xs font-semibold uppercase tracking-[0.14em] text-[#317f8d]">
+          <span class="text-xs font-semibold uppercase tracking-[0.14em] text-echo-teal">
             {{ routeLang === 'ja' ? '種類' : '类型' }}
           </span>
           <select
             v-model="selectedType"
             @change="applyFilters"
-            class="h-11 rounded-lg border border-[#b7d6e2] bg-white/82 px-3 text-sm text-[#24323a] outline-none transition focus:border-[#317f8d] focus:ring-4 focus:ring-sky-100"
+            class="h-11 rounded-lg border border-[#b7d6e2] bg-white/82 px-3 text-sm text-echo-text outline-none transition focus:border-echo-teal focus:ring-4 focus:ring-sky-100"
           >
             <option v-for="option in liveTypeOptions" :key="option.value" :value="option.value">
               {{
@@ -103,13 +103,13 @@
         </label>
 
         <label class="grid gap-1">
-          <span class="text-xs font-semibold uppercase tracking-[0.14em] text-[#317f8d]">
+          <span class="text-xs font-semibold uppercase tracking-[0.14em] text-echo-teal">
             {{ routeLang === 'ja' ? '年' : '年份' }}
           </span>
           <select
             v-model="selectedYear"
             @change="applyFilters"
-            class="h-11 rounded-lg border border-[#b7d6e2] bg-white/82 px-3 text-sm text-[#24323a]"
+            class="h-11 rounded-lg border border-[#b7d6e2] bg-white/82 px-3 text-sm text-echo-text"
           >
             <option value="">{{ routeLang === 'ja' ? 'すべての年' : '全部年份' }}</option>
             <option v-for="year in yearOptions" :key="year" :value="String(year)">
@@ -121,7 +121,7 @@
         <button
           v-echo-press
           type="submit"
-          class="mt-auto h-11 rounded-lg border border-[#317f8d]/40 bg-[#317f8d] px-5 text-sm font-bold text-white shadow-[0_16px_28px_-22px_rgba(20,61,99,0.85)] transition hover:bg-[#246d7c]"
+          class="mt-auto h-11 rounded-lg border border-echo-teal/40 bg-echo-teal px-5 text-sm font-bold text-white shadow-[0_16px_28px_-22px_color-mix(in_srgb,var(--color-echo-ink)_85%,transparent)] transition hover:bg-[#246d7c]"
         >
           {{ routeLang === 'ja' ? '検索' : '搜索' }}
         </button>
@@ -129,7 +129,7 @@
       <div
         v-if="hasFilters"
         data-pet-avoid
-        class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-[#317f8d]"
+        class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-echo-teal"
       >
         <p class="break-words">{{ filterSummary }}</p>
         <button
@@ -173,7 +173,7 @@
         v-else-if="error && !items.length"
         state="error"
         :title="routeLang === 'ja' ? 'Live archive を表示できません' : '暂时无法显示 Live Archive'"
-        :description="error"
+        :description="getFriendlyLoadErrorMessage(error, routeLang)"
         :action-label="routeLang === 'ja' ? '再試行' : '重试'"
         :disabled="loading"
         @action="applyFilters"
@@ -214,14 +214,14 @@
               :alt="item.mainVisualAlt || item.title"
               class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.035]"
             />
-            <div v-else class="grid h-full place-items-center font-serif text-3xl text-[#317f8d]">
+            <div v-else class="grid h-full place-items-center font-serif text-3xl text-echo-teal">
               Live Archive
             </div>
             <div
               class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-[linear-gradient(0deg,rgba(3,19,34,0.4),transparent)]"
             ></div>
             <span
-              class="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] truncate rounded-full border border-white/70 bg-white/82 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-[#143d63] backdrop-blur"
+              class="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] truncate rounded-full border border-white/70 bg-white/82 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-echo-ink backdrop-blur"
               :title="formatLiveType(item.type)"
             >
               {{ formatLiveType(item.type) }}
@@ -230,17 +230,17 @@
 
           <div class="grid min-w-0 gap-3 p-4">
             <div class="min-w-0">
-              <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#317f8d]">
+              <p class="text-xs font-semibold uppercase tracking-[0.16em] text-echo-teal">
                 {{ item.year || formatLiveDateRange(item).slice(0, 4) || 'LIVE' }}
               </p>
               <h2
-                class="mt-1 line-clamp-2 break-words font-serif text-3xl leading-tight text-[#143d63] transition [overflow-wrap:anywhere] group-hover:text-[#317f8d]"
+                class="mt-1 line-clamp-2 break-words font-serif text-3xl leading-tight text-echo-ink transition [overflow-wrap:anywhere] group-hover:text-echo-teal"
                 :title="item.title"
               >
                 {{ item.title }}
               </h2>
             </div>
-            <p v-if="item.summary" class="line-clamp-2 text-sm leading-6 text-[#5f7178]">
+            <p v-if="item.summary" class="line-clamp-2 self-start text-sm leading-6 text-[#5f7178]">
               {{ item.summary }}
             </p>
             <div class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-[#546e7a]">
@@ -273,7 +273,7 @@
         v-echo-press
         v-if="hasMore"
         type="button"
-        class="mx-auto mt-2 rounded-lg border border-[#317f8d]/40 bg-white/72 px-5 py-2.5 text-sm font-bold text-[#317f8d] transition hover:bg-sky-50 disabled:cursor-wait disabled:opacity-60"
+        class="mx-auto mt-2 rounded-lg border border-echo-teal/40 bg-white/72 px-5 py-2.5 text-sm font-bold text-echo-teal transition hover:bg-sky-50 disabled:cursor-wait disabled:opacity-60"
         :disabled="loading"
         @click="loadMore"
       >
@@ -300,6 +300,7 @@ import {
 } from '@/composables/liveArchive'
 import { useAppState } from '@/composables/useAppState'
 import EchoAsyncState from '@/components/interaction/EchoAsyncState.vue'
+import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
 import { useSiteInteraction } from '@/composables/site-interaction'
 
 const route = useRoute()
@@ -312,7 +313,6 @@ const selectedType = ref(normalizeLiveEventListType(route.query.type))
 const selectedYear = ref(String(route.query.year || ''))
 const keywordDraft = ref(String(route.query.keyword || ''))
 const loading = ref(false)
-const error = ref('')
 const pageSize = 12
 const hasFilters = computed(() =>
   Boolean(selectedType.value !== 'all' || selectedYear.value || keywordDraft.value),
@@ -341,10 +341,15 @@ const queryKey = computed(() =>
 const data = ref<LiveEventListResponse | null>(
   appState.miletLiveListData?.key === queryKey.value ? appState.miletLiveListData.payload : null,
 )
+// 服务端取数失败时，用记录下来的错误还原同一个错误状态，避免水合时首屏结构不一致
+const error = ref(appState.ssrLoadErrors[queryKey.value] ?? '')
 const items = computed(() => data.value?.items || [])
-const latestKnownYear = ref(
+// 已见过的最大年份：服务端在 onServerPrefetch 之后才有数据，watch 不会在 SSR 阶段触发，
+// 所以年份选项必须由 computed 直接从当前 items 推导，保证服务端与客户端首屏一致。
+const maxSeenYear = ref(2019)
+const latestKnownYear = computed(() =>
   Math.max(
-    2019,
+    maxSeenYear.value,
     ...items.value.map((item) => Number(item.year) || 2019),
     Number(selectedYear.value) || 2019,
   ),
@@ -355,11 +360,8 @@ const yearOptions = computed(() =>
     (_, index) => latestKnownYear.value - index,
   ),
 )
-watch(items, (list) => {
-  latestKnownYear.value = Math.max(
-    latestKnownYear.value,
-    ...list.map((item) => Number(item.year) || 2019),
-  )
+watch(items, () => {
+  maxSeenYear.value = latestKnownYear.value
 })
 const hasMore = computed(() => (data.value?.page || 1) < (data.value?.totalPages || 1))
 
@@ -383,6 +385,7 @@ async function loadList(page = 1, append = false) {
 
   loading.value = true
   error.value = ''
+  delete appState.ssrLoadErrors[key]
   try {
     const payload = await fetchLiveEventList({
       lang: lang.value,
@@ -408,6 +411,7 @@ async function loadList(page = 1, append = false) {
   } catch (err) {
     if (generation !== listRequestGeneration) return
     error.value = err instanceof Error ? err.message : 'Live archive load failed.'
+    if (import.meta.env.SSR && !append) appState.ssrLoadErrors[key] = error.value
     interaction.announce(routeLang.value === 'ja' ? '読み込みに失敗しました' : '加载失败，可以重试')
   } finally {
     if (generation === listRequestGeneration) loading.value = false
@@ -449,7 +453,7 @@ function loadMore() {
 onServerPrefetch(() => loadList(1))
 
 onMounted(() => {
-  latestKnownYear.value = Math.max(latestKnownYear.value, new Date().getFullYear())
+  maxSeenYear.value = Math.max(latestKnownYear.value, new Date().getFullYear())
   if (!data.value || appState.miletLiveListData?.key !== queryKey.value) {
     void loadList(1)
   }
@@ -498,8 +502,8 @@ onBeforeUnmount(() => {
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(184, 148, 68, 0.58),
-    rgba(184, 148, 68, 0.16),
+    color-mix(in srgb, var(--color-echo-gold-deep) 58%, transparent),
+    color-mix(in srgb, var(--color-echo-gold-deep) 16%, transparent),
     transparent
   );
 }

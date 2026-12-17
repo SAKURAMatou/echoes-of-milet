@@ -7,7 +7,11 @@
     :aria-hidden="!petVisible"
   >
     <template v-if="petVisible && currentMeta">
-      <div class="pet-host-spot absolute" :style="spotStyle">
+      <div
+        class="pet-host-spot absolute"
+        :class="{ 'is-mobile-reading': mobileReading }"
+        :style="spotStyle"
+      >
         <PetAvatar
           ref="avatarCompRef"
           :action="currentAction"
@@ -117,6 +121,10 @@ const disposed = ref(false)
 const hostRootRef = ref<HTMLElement | null>(null)
 const avatarCompRef = ref<PetAvatarExpose | null>(null)
 const isMobileViewport = ref(false)
+// 手机端滚动阅读时让 Jean 暂时变淡并让出点击，停止滚动后恢复，避免遮挡正文
+const MOBILE_READING_SETTLE_MS = 900
+const mobileReading = ref(false)
+let mobileReadingTimer: number | null = null
 const viewportBox = ref<PetViewportBox>({ left: 0, top: 0, width: 0, height: 0 })
 const safeInsets = ref<PetEdgeInsets>(emptyPetInsets())
 const placed = ref(false)
@@ -577,6 +585,31 @@ function setupViewportListeners() {
   })
 }
 
+function clearMobileReadingTimer() {
+  if (mobileReadingTimer !== null) window.clearTimeout(mobileReadingTimer)
+  mobileReadingTimer = null
+}
+
+function setupMobileReadingListener() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return
+  const onScroll = () => {
+    if (!isMobileViewport.value || state.dragging || state.menuOpen) return
+    mobileReading.value = true
+    clearMobileReadingTimer()
+    mobileReadingTimer = window.setTimeout(() => {
+      mobileReading.value = false
+      mobileReadingTimer = null
+    }, MOBILE_READING_SETTLE_MS)
+  }
+  // 页面滚动发生在内部容器上，需要在捕获阶段监听
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+  cleanupListeners.push(() => {
+    document.removeEventListener('scroll', onScroll, { capture: true })
+    clearMobileReadingTimer()
+    mobileReading.value = false
+  })
+}
+
 function setupInteractionListeners() {
   if (typeof document === 'undefined' || typeof window === 'undefined') return
   document.addEventListener('pointerdown', onDocumentPointerDown, true)
@@ -668,6 +701,7 @@ onMounted(() => {
   measureViewport()
   setupViewportListeners()
   setupInteractionListeners()
+  setupMobileReadingListener()
   setupProximity()
   pet.syncEnvironment(interaction.state.motionEnabled, interaction.state.documentVisible)
   const disconnect = pet.connect()
@@ -686,6 +720,15 @@ onBeforeUnmount(() => {
 <style scoped>
 .pet-host-spot {
   will-change: transform;
+  transition: opacity var(--echo-duration-route) var(--echo-ease-standard);
+}
+
+.pet-host-spot.is-mobile-reading {
+  opacity: 0.18;
+}
+
+.pet-host-spot.is-mobile-reading :deep(.pet-avatar) {
+  pointer-events: none;
 }
 
 .pet-host-hit {

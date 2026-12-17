@@ -27,7 +27,7 @@
               style="clip-path: polygon(0 50%, 0.75rem 0, calc(100% - 1.25rem) 0, 100% 50%, calc(100% - 1.25rem) 100%, 0.75rem 100%)"
               @click="$emit('select', item.performance.id)"
             >
-              <span class="text-center font-['Montserrat','sans-serif'] text-2xl text-[#f4d397]">
+              <span class="text-center font-accent text-2xl text-[#f4d397]">
                 {{ item.number }}
               </span>
               <span class="min-w-0 border-l border-[#d9b77c]/24 pl-3">
@@ -53,7 +53,7 @@
               style="clip-path: polygon(0 50%, 0.75rem 0, calc(100% - 1.25rem) 0, 100% 50%, calc(100% - 1.25rem) 100%, 0.75rem 100%)"
               @click="$emit('select', item.performance.id)"
             >
-              <span class="text-center font-['Montserrat','sans-serif'] text-2xl text-[#f4d397]">
+              <span class="text-center font-accent text-2xl text-[#f4d397]">
                 {{ item.number }}
               </span>
               <span class="min-w-0 border-l border-[#d9b77c]/24 pl-3">
@@ -88,7 +88,7 @@
               style="clip-path: polygon(0 50%, 1.25rem 0, calc(100% - 0.75rem) 0, 100% 50%, calc(100% - 0.75rem) 100%, 1.25rem 100%)"
               @click="$emit('select', item.performance.id)"
             >
-              <span class="text-center font-['Montserrat','sans-serif'] text-2xl text-[#f4d397]">
+              <span class="text-center font-accent text-2xl text-[#f4d397]">
                 {{ item.number }}
               </span>
               <span class="min-w-0 border-l border-[#d9b77c]/24 pl-3">

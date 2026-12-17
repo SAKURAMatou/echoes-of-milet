@@ -6,8 +6,8 @@
       :to="entry.to"
       class="rounded-lg border border-white/70 bg-white/75 p-5"
     >
-      <h3 class="font-serif text-2xl text-[#26313a]">{{ entry.title }}</h3>
-      <p class="mt-2 text-sm text-[#60707a]">{{ entry.body }}</p>
+      <h3 class="font-serif text-2xl text-echo-text">{{ entry.title }}</h3>
+      <p class="mt-2 text-sm text-echo-muted">{{ entry.body }}</p>
     </RouterLink>
   </section>
 </template>

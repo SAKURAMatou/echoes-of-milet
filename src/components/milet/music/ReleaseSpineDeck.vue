@@ -18,7 +18,7 @@
         width="28"
         height="28"
       />
-      <span class="release-spine-title min-w-0 flex-1 text-xs font-semibold text-[#143d63]">
+      <span class="release-spine-title min-w-0 flex-1 text-xs font-semibold text-echo-ink">
         {{ work.title }}
       </span>
       <span class="shrink-0 text-[11px] tabular-nums text-slate-500">
@@ -27,7 +27,7 @@
     </div>
     <div
       v-if="hiddenCount > 0"
-      class="release-spine-summary absolute right-0 w-fit rounded-full border border-sky-100 bg-white/92 px-2 py-0.5 text-[10px] font-semibold text-[#317f8d] shadow-sm"
+      class="release-spine-summary absolute right-0 w-fit rounded-full border border-sky-100 bg-white/92 px-2 py-0.5 text-[10px] font-semibold text-echo-teal shadow-sm"
       :style="{
         top: `calc(2.25rem + ${Math.max(0, works.length - 1)} * var(--release-spine-step) + 0.2rem)`,
       }"

@@ -1,13 +1,13 @@
 <template>
   <div
-    class="pilgrimage-collection-panel absolute inset-0 z-[18] flex flex-col overflow-hidden border-t border-[#d4e4ed]/80 bg-[linear-gradient(135deg,rgba(255,255,255,0.9),rgba(240,253,250,0.84))] p-4 text-[#26313a] backdrop-blur"
+    class="pilgrimage-collection-panel absolute inset-0 z-[18] flex flex-col overflow-hidden border-t border-[#d4e4ed]/80 bg-[linear-gradient(135deg,rgba(255,255,255,0.9),rgba(240,253,250,0.84))] p-4 text-echo-text backdrop-blur"
   >
     <div class="flex min-w-0 items-center justify-between gap-3">
       <div class="min-w-0">
         <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#7b68a8]">
           {{ text.eyebrow }}
         </p>
-        <h2 class="mt-1 truncate font-serif text-2xl text-[#26313a] sm:text-3xl">
+        <h2 class="mt-1 truncate font-serif text-2xl text-echo-text sm:text-3xl">
           {{ activeCollection?.title || text.emptyTitle }}
         </h2>
       </div>
@@ -21,7 +21,7 @@
 
     <div
       v-if="loading"
-      class="mt-5 rounded-lg border border-white/80 bg-white/70 p-4 text-sm text-[#60717a] shadow-[0_18px_45px_-36px_rgba(31,41,55,0.7)]"
+      class="mt-5 rounded-lg border border-white/80 bg-white/70 p-4 text-sm text-echo-muted shadow-[0_18px_45px_-36px_rgba(31,41,55,0.7)]"
       aria-busy="true"
     >
       {{ text.loading }}
@@ -29,7 +29,7 @@
 
     <div
       v-else-if="collections.length === 0"
-      class="mt-5 flex flex-1 items-center justify-center rounded-lg border border-dashed border-[#cadbd7] bg-white/48 p-8 text-center text-sm leading-7 text-[#60717a]"
+      class="mt-5 flex flex-1 items-center justify-center rounded-lg border border-dashed border-[#cadbd7] bg-white/48 p-8 text-center text-sm leading-7 text-echo-muted"
     >
       {{ text.empty }}
     </div>
@@ -74,7 +74,7 @@
                     <span class="block truncate text-base font-bold text-[#34444b]">
                       {{ collection.title }}
                     </span>
-                    <span class="mt-1 block line-clamp-2 text-sm leading-6 text-[#60717a]">
+                    <span class="mt-1 block line-clamp-2 text-sm leading-6 text-echo-muted">
                       {{ collection.description || text.noDescription }}
                     </span>
                     <span
@@ -108,7 +108,7 @@
               <div class="min-w-0">
                 <button
                   type="button"
-                  class="mb-2 rounded-lg border border-[#d8e7ef]/80 bg-white/68 px-3 py-1.5 text-xs font-bold text-[#60717a] transition hover:border-[#99e6d6] hover:text-[#1d6564] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-100"
+                  class="mb-2 rounded-lg border border-[#d8e7ef]/80 bg-white/68 px-3 py-1.5 text-xs font-bold text-echo-muted transition hover:border-[#99e6d6] hover:text-[#1d6564] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-100"
                   @click="closeCollection"
                 >
                   {{ text.back }}
@@ -149,7 +149,7 @@
                 @click="$emit('selectSpot', spot.id)"
               >
                 <span
-                  class="mt-1 grid h-7 w-7 place-items-center rounded-full border border-[#7dd3fc]/60 bg-[#f0f9ff] text-xs font-black text-[#356f98]"
+                  class="mt-1 grid h-7 w-7 place-items-center rounded-full border border-[#7dd3fc]/60 bg-[#f0f9ff] text-xs font-black text-echo-blue-deep"
                 >
                   {{ index + 1 }}
                 </span>
@@ -161,11 +161,11 @@
                   loading="lazy"
                   decoding="async"
                 />
-                <span v-else class="flex h-20 items-center justify-center rounded-md border border-dashed border-[#cadbd7] bg-[#f5fbfe] px-2 text-center text-xs text-[#60717a]">
+                <span v-else class="flex h-20 items-center justify-center rounded-md border border-dashed border-[#cadbd7] bg-[#f5fbfe] px-2 text-center text-xs text-echo-muted">
                   {{ lang === 'jp' ? '写真準備中' : '暂无照片' }}
                 </span>
                 <span class="min-w-0 py-1">
-                  <span class="block truncate font-serif text-xl leading-tight text-[#26313a]">
+                  <span class="block truncate font-serif text-xl leading-tight text-echo-text">
                     {{ spot.title }}
                   </span>
                   <span class="mt-1 block truncate text-xs font-semibold text-[#7b68a8]">

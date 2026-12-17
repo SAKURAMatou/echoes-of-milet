@@ -31,10 +31,20 @@ export function isViteDevRequest(url = '/') {
   )
 }
 
-export function injectHtml(template: string, payload: { htmlLang: string; headTags: string; appHtml: string; initialState: unknown }) {
+export function injectHtml(
+  template: string,
+  payload: {
+    htmlLang: string
+    headTags: string
+    styleTags?: string
+    appHtml: string
+    initialState: unknown
+  },
+) {
   return template
     .replace('__HTML_LANG__', payload.htmlLang)
     .replace('<!--app-head-->', payload.headTags)
+    .replace('</head>', `${payload.styleTags || ''}</head>`)
     .replace('<!--app-html-->', payload.appHtml)
     .replace(
       '<!--app-state-->',

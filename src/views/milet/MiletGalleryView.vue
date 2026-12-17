@@ -7,10 +7,10 @@
         class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_0%,rgba(186,230,253,0.5),transparent_34%),linear-gradient(135deg,rgba(255,255,255,0.88),rgba(240,249,255,0.5))]"
       ></div>
       <div class="relative">
-        <p class="text-[0.68rem] font-semibold tracking-[0.2em] text-[#317f8d]">
+        <p class="text-[0.68rem] font-semibold tracking-[0.2em] text-echo-teal">
           {{ pageText.pageKicker }}
         </p>
-        <h1 class="milet-page-title-font mt-4 text-4xl leading-tight text-[#143d63] sm:text-5xl">
+        <h1 class="milet-page-title-font mt-4 text-4xl leading-tight text-echo-ink sm:text-5xl">
           {{ pageText.pageTitle }}
         </h1>
         <p class="mt-5 max-w-2xl text-sm leading-7 text-slate-600 sm:text-[0.95rem]">
@@ -205,7 +205,7 @@
       class="mx-auto max-w-3xl"
       state="error"
       :title="global.$lang.lang === 'jp' ? 'アルバムを表示できません' : '暂时无法显示相册'"
-      :description="loadError"
+      :description="getFriendlyLoadErrorMessage(loadError, global.$lang.lang)"
       :action-label="global.$lang.lang === 'jp' ? '再試行' : '重试'"
       @action="initLoad"
     />
@@ -251,7 +251,7 @@
             ></div>
             <button
               type="button"
-              class="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/80 bg-white/80 text-lg text-slate-500 transition hover:border-sky-200 hover:bg-sky-50 hover:text-[#143d63]"
+              class="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/80 bg-white/80 text-lg text-slate-500 transition hover:border-sky-200 hover:bg-sky-50 hover:text-echo-ink"
               :aria-label="pageText.noticeCloseAria"
               @click="closeNotice"
             >
@@ -260,15 +260,15 @@
 
             <div class="relative px-6 pb-6 pt-8 sm:px-8 sm:pb-8">
               <div
-                class="flex h-11 w-11 items-center justify-center rounded-full bg-sky-100 text-xl text-[#317f8d]"
+                class="flex h-11 w-11 items-center justify-center rounded-full bg-sky-100 text-xl text-echo-teal"
                 aria-hidden="true"
               >
                 i
               </div>
-              <p class="mt-5 text-[0.68rem] font-semibold tracking-[0.18em] text-[#317f8d]">
+              <p class="mt-5 text-[0.68rem] font-semibold tracking-[0.18em] text-echo-teal">
                 ECHOES OF MILET
               </p>
-              <h2 id="gallery-notice-title" class="mt-2 text-xl font-semibold text-[#143d63]">
+              <h2 id="gallery-notice-title" class="mt-2 text-xl font-semibold text-echo-ink">
                 {{ pageText.noticeTitle }}
               </h2>
               <p id="gallery-notice-description" class="mt-4 text-sm leading-7 text-slate-600">
@@ -280,7 +280,7 @@
               <button
                 type="button"
                 autofocus
-                class="mt-6 min-h-11 w-full rounded-lg bg-[#143d63] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1b527f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#317f8d] focus-visible:ring-offset-2"
+                class="mt-6 min-h-11 w-full rounded-lg bg-echo-ink px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1b527f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-echo-teal focus-visible:ring-offset-2"
                 @click="closeNotice"
               >
                 {{ pageText.noticeClose }}
@@ -305,6 +305,7 @@ import {
 } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import EchoAsyncState from '@/components/interaction/EchoAsyncState.vue'
+import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
 import MiletImageSearchPanel from '@/components/milet/gallery/MiletImageSearchPanel.vue'
 import axiosInstance from '@/AxiosUtil'
 import { withLangParam } from '@/composables/useLangRoute'
@@ -349,8 +350,10 @@ let releaseNoticeLock = null
 // 数据相关
 const topAlbumList = ref(cachedGalleryList?.topAlbums || [])
 const normalAlbumList = ref(cachedGalleryList?.normalAlbums || [])
-const loading = ref(!cachedGalleryList)
-const loadError = ref('')
+// 服务端取数失败时记录的错误：客户端水合时先还原同一个错误状态，挂载后再重新请求
+const ssrLoadError = appState.ssrLoadErrors[GALLERY_LIST_CACHE_KEY] ?? ''
+const loading = ref(!cachedGalleryList && !ssrLoadError)
+const loadError = ref(ssrLoadError)
 const isLoadingMore = ref(false)
 const currentPage = ref(1)
 const totalPages = ref(cachedGalleryList?.maxPage || 1)
@@ -472,6 +475,7 @@ const initLoad = async () => {
   currentPage.value = 1
   topAlbumList.value = []
   normalAlbumList.value = []
+  delete appState.ssrLoadErrors[GALLERY_LIST_CACHE_KEY]
 
   try {
     // 加载置顶相册
@@ -480,13 +484,18 @@ const initLoad = async () => {
     const maxPage = await loadAlbums(0, 1)
     totalPages.value = maxPage
     isLastPage.value = currentPage.value >= maxPage
-    appState.miletGalleryListData = {
-      key: GALLERY_LIST_CACHE_KEY,
-      payload: {
-        topAlbums: topAlbumList.value,
-        normalAlbums: normalAlbumList.value,
-        maxPage,
-      },
+    if (loadError.value) {
+      // 失败时不缓存空列表，否则客户端会把它当成“暂无相册”且不再重试
+      if (import.meta.env.SSR) appState.ssrLoadErrors[GALLERY_LIST_CACHE_KEY] = loadError.value
+    } else {
+      appState.miletGalleryListData = {
+        key: GALLERY_LIST_CACHE_KEY,
+        payload: {
+          topAlbums: topAlbumList.value,
+          normalAlbums: normalAlbumList.value,
+          maxPage,
+        },
+      }
     }
   } catch (error) {
     console.error('初始化加载失败:', error)

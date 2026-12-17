@@ -3,7 +3,7 @@
     <LiveEventDetailContent
       :payload="payload"
       :loading="loading"
-      :error="error"
+      :error="getFriendlyLoadErrorMessage(error, routeLang)"
       :lang="lang"
       :route-lang="routeLang"
     />
@@ -12,6 +12,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, onServerPrefetch, ref, watch } from 'vue'
+import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
 import { useRoute } from 'vue-router'
 
 import LiveDetailShell from '@/components/milet/live/LiveDetailShell.vue'
@@ -38,7 +39,8 @@ const payload = ref<LiveEventDetailPayload | null>(
     : null,
 )
 const loading = ref(false)
-const error = ref('')
+// 服务端取数失败时，用记录下来的错误还原同一个错误状态，避免水合时首屏结构不一致
+const error = ref(appState.ssrLoadErrors[detailKey.value] ?? '')
 let componentMounted = false
 let liveDetailRequestId = 0
 
@@ -103,8 +105,10 @@ async function loadDetail() {
     return
   }
 
+  const requestedKey = detailKey.value
   loading.value = true
   error.value = ''
+  delete appState.ssrLoadErrors[requestedKey]
   let loadedCurrentPayload = false
   try {
     const nextPayload = await fetchLiveEventDetail(slug.value, lang.value)
@@ -135,6 +139,7 @@ async function loadDetail() {
       return
     }
     error.value = err instanceof Error ? err.message : 'Live event load failed.'
+    if (import.meta.env.SSR) appState.ssrLoadErrors[requestedKey] = error.value
     payload.value = null
   } finally {
     if (requestId === liveDetailRequestId) {

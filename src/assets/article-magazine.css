@@ -5,7 +5,9 @@
   width: 100%;
   max-width: none;
   color: #344956;
-  font-size: 1rem;
+  /* 正文用手写体；--font-* 未定义时（例如未引入 token 的环境）回退到继承字体 */
+  font-family: var(--font-article, inherit);
+  font-size: 1.0625rem;
   line-height: 1.95;
   counter-reset: article-chapter;
   container-type: inline-size;
@@ -23,8 +25,8 @@
 .article-magazine > [data-reading-width="full"] { max-width: 100%; }
 .article-magazine > p { margin-block: 1.15rem; }
 .article-magazine :is(h1, h2, h3, h4) {
-  color: #143d63;
-  font-family: Georgia, 'Noto Serif SC', 'Noto Serif JP', 'Songti SC', serif;
+  color: var(--color-echo-ink);
+  font-family: var(--font-article-serif, var(--font-serif));
   line-height: 1.45;
   text-wrap: pretty;
 }
@@ -32,24 +34,27 @@
 .article-magazine > :first-child { margin-top: 0; }
 :is(.article-magazine, .article-editor-prose) [data-editorial-style="lead"] {
   color: #234e68;
-  font-family: Georgia, 'Noto Serif SC', 'Noto Serif JP', 'Songti SC', serif;
+  font-family: var(--font-article-serif, var(--font-serif));
   font-size: 1.2rem;
+  font-weight: 500;
   line-height: 1.9;
   text-indent: 0;
 }
 :is(.article-magazine, .article-editor-prose) [data-editorial-style="chapter"] {
   counter-increment: article-chapter;
   display: block;
-  color: #143d63;
+  color: var(--color-echo-ink);
+  font-family: var(--font-article-serif, var(--font-serif));
   font-size: 1.65rem;
   font-weight: 600;
 }
 :is(.article-magazine, .article-editor-prose) [data-editorial-style="chapter"]::before {
   content: counter(article-chapter, decimal-leading-zero);
-  color: #317f8d;
-  font-family: Georgia, serif;
+  color: var(--color-echo-teal);
+  font-family: var(--font-article-title, var(--font-serif));
   font-size: 1.8rem;
-  font-weight: 400;
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
   display: inline-block;
   margin-right: .85rem;
 }
@@ -60,8 +65,8 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #143d63;
-  font-family: Georgia, 'Noto Serif SC', 'Noto Serif JP', 'Songti SC', serif;
+  color: var(--color-echo-ink);
+  font-family: var(--font-hand, var(--font-serif));
   font-size: clamp(1.25rem, 2.5vw, 1.8rem);
   font-style: normal;
   line-height: 1.75;
@@ -72,9 +77,10 @@
   content: '“';
   display: block;
   height: 1.75rem;
-  color: #317f8d;
+  color: var(--color-echo-teal);
   font: 3rem/1 Georgia, serif;
 }
+:is(.article-magazine, .article-editor-prose) [data-editorial-style="pullquote"]:lang(ja) { font-weight: 600; }
 :is(.article-magazine, .article-editor-prose) [data-editorial-style="note"] {
   border-left: 2px solid #77aeb8;
   padding: .65rem 1rem;

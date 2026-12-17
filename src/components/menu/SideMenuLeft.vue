@@ -1,14 +1,15 @@
 <template>
   <aside class="max-lg:hidden w-[310px] pl-5 lg:pl-6 h-full overflow-hidden">
     <div
-      class="relative h-full overflow-hidden rounded-xl border border-white/40 bg-[linear-gradient(to_bottom_right,white,#ebf8ff,#bee3f8)]"
+      class="relative h-full overflow-hidden rounded-xl border border-white/40 track-menu-panel"
     >
       <div
         ref="desktopScrollRef"
         class="scrollbar-none h-full overflow-y-auto"
+        :class="{ 'is-more-masked': showDesktopScrollHint }"
         @scroll="updateDesktopHint"
       >
-        <SideMenuItems class="pl-6 pr-6 py-6" />
+        <SideMenuItems class="px-5 py-6" />
       </div>
 
       <transition name="scroll-hint">
@@ -58,14 +59,15 @@
       @keydown="onDialogKeydown"
     >
       <div
-        class="relative h-full overflow-hidden border-r border-white/30 bg-[linear-gradient(to_bottom_right,white,#ebf8ff,#bee3f8)]"
+        class="relative h-full overflow-hidden border-r border-white/30 track-menu-panel"
       >
         <div
           ref="mobileScrollRef"
           class="scrollbar-none h-full touch-pan-y overflow-y-auto overscroll-contain"
+          :class="{ 'is-more-masked': showMobileScrollHint }"
           @scroll="updateMobileHint"
         >
-          <SideMenuItems class="pl-6 pr-6 py-6" @closeMenuItem="requestClose" />
+          <SideMenuItems class="px-5 py-6" animate-entrance @closeMenuItem="requestClose" />
         </div>
 
         <transition name="scroll-hint">
@@ -276,6 +278,16 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 曲目单底纸：白 → 冷白 → 极浅天蓝，比原来的蓝色渐变更素，让曲目色更清楚 */
+.track-menu-panel {
+  background: linear-gradient(
+    to bottom right,
+    #fff,
+    var(--color-echo-mist) 55%,
+    color-mix(in srgb, var(--color-echo-sky) 22%, white)
+  );
+}
+
 .scroll-more-hint {
   pointer-events: none;
   position: absolute;
@@ -288,13 +300,23 @@ onBeforeUnmount(() => {
   gap: 0.35rem;
   padding: 2.75rem 1rem 0.9rem;
   color: rgb(71 85 105 / 0.82);
-  background: linear-gradient(to top, rgb(240 249 255 / 0.96), rgb(240 249 255 / 0));
+}
+
+/* 提示出现时让菜单内容在底部淡出，避免 MORE 提示压在菜单文字上 */
+.is-more-masked {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 5.5rem), transparent calc(100% - 2.5rem));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 5.5rem), transparent calc(100% - 2.5rem));
 }
 
 .scroll-more-hint__line {
   width: min(8rem, 58%);
   height: 1px;
-  background: linear-gradient(to right, transparent, rgb(14 165 233 / 0.42), transparent);
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in srgb, var(--color-echo-teal) 42%, transparent),
+    transparent
+  );
 }
 
 .scroll-more-hint__pill {
@@ -305,7 +327,7 @@ onBeforeUnmount(() => {
   border: 1px solid rgb(255 255 255 / 0.72);
   background: rgb(255 255 255 / 0.82);
   padding: 0.22rem 0.55rem;
-  font-family: 'Montserrat', sans-serif;
+  font-family: var(--font-accent);
   font-size: 0.62rem;
   font-weight: 500;
   letter-spacing: 0.16em;
