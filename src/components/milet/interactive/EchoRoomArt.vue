@@ -1,0 +1,40 @@
+<template>
+  <!-- 装饰图：壁纸是叠起来的画面，听歌挑战是声波 -->
+  <svg viewBox="0 0 240 120" fill="none" aria-hidden="true">
+    <template v-if="kind === 'wallpaper'">
+      <rect x="22" y="18" width="128" height="78" rx="6" class="fill-echo-sky/45" />
+      <path
+        d="M22 78 58 46l28 24 18-14 46 34v0a6 6 0 0 1-6 6H28a6 6 0 0 1-6-6Z"
+        class="fill-echo-teal/35"
+      />
+      <circle cx="122" cy="40" r="9" class="fill-white/80" />
+      <g class="stroke-white" stroke-width="3">
+        <rect x="128" y="30" width="48" height="82" rx="8" class="fill-echo-rose/35" />
+        <path
+          d="M130 88q0-20 22-20t22 20v16a6 6 0 0 1-6 6h-32a6 6 0 0 1-6-6Z"
+          class="fill-echo-teal-deep/75"
+          stroke="none"
+        />
+        <circle cx="152" cy="54" r="11" class="fill-echo-teal-deep/75" stroke="none" />
+      </g>
+      <path
+        d="M196 34v14M189 41h14M210 62v8M206 66h8"
+        class="stroke-echo-teal"
+        stroke-width="2.5"
+        stroke-linecap="round"
+      />
+    </template>
+    <g v-else class="stroke-echo-teal/55" stroke-width="5" stroke-linecap="round">
+      <path
+        v-for="(half, index) in WAVE"
+        :key="index"
+        :d="`M${22 + index * 11} ${60 - half}v${half * 2}`"
+      />
+    </g>
+  </svg>
+</template>
+
+<script setup lang="ts">
+defineProps<{ kind: 'wallpaper' | 'song-guess' }>()
+const WAVE = [8, 18, 12, 28, 16, 38, 22, 30, 12, 34, 20, 42, 18, 26, 12, 32, 22, 14, 8]
+</script>

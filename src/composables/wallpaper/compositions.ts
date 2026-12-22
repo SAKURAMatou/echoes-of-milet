@@ -6,9 +6,10 @@ import type { WallpaperPhoto, WallpaperSettings, WallpaperSticker, WallpaperTile
 
 /**
  * fusion：几张照片首尾相融；ghost：中间一张大的虚影，两侧是抠出来的人物；
- * moodboard：小图铺满背景，人物带柔和光边
+ * moodboard：小图铺满背景，人物带柔和光边；
+ * lineup：大理石底，几个人物并排，旁边淡入一张大头像
  */
-export type CompositionId = 'fusion' | 'ghost' | 'moodboard'
+export type CompositionId = 'fusion' | 'ghost' | 'moodboard' | 'lineup'
 
 export interface Composition {
   layers: WallpaperSticker[]
@@ -19,6 +20,11 @@ export interface Composition {
 
 /** 拼贴里最多放几个人物 */
 export const MAX_PEOPLE = 6
+
+/** 群像里并排的人物；第一张留给大头像，只有一张照片时两处都用它 */
+export function lineupPhotos(photos: WallpaperPhoto[], wide: boolean) {
+  return photos.length > 1 ? photos.slice(1, wide ? 6 : 4) : photos.slice(0, 1)
+}
 
 /** 虚影构图里需要抠图的照片 */
 export function cutoutPhotos(photos: WallpaperPhoto[]) {
@@ -154,6 +160,82 @@ export function moodboardLayers(
     settings: {
       backdropMode: 'tiles',
       tileCount: Math.min(60, Math.max(wide ? 28 : 24, used.length)),
+    },
+  }
+}
+
+export function lineupLayers(
+  renderer: PhotoEffectRenderer,
+  photos: WallpaperPhoto[],
+  width: number,
+  height: number,
+): Composition {
+  const wide = width > height
+  const short = Math.min(width, height)
+  const people = lineupPhotos(photos, wide).filter((photo) => photo.subject)
+  const count = people.length
+
+  const faceWidth = wide ? height * 0.98 : width
+  const faceHeight = wide ? height : height * 0.6
+  const { subject } = photos[0]
+  const limit = subject ? Math.min(1, Math.max(0.32, subject.height * 0.6)) : 1
+  const face = Object.assign(createPhotoSticker(photos[0], faceWidth / faceHeight, limit), {
+    x: wide ? 1 - faceWidth / 2 / width : 0.5,
+    y: wide ? 0.5 : 0.3,
+    size: (Math.max(faceWidth, faceHeight) / short) * 100,
+    // 太淡的话大理石纹会明显压在脸上
+    opacity: wide ? 76 : 82,
+    saturation: -60,
+    brightness: 14,
+    fadeLeft: wide ? 55 : 0,
+    fadeRight: wide ? 12 : 0,
+    fadeBottom: wide ? 0 : 34,
+  } satisfies Partial<WallpaperSticker>)
+
+  // 人物底边对齐画面底边，照片里被截断的腿或腰正好藏在画面外
+  const area = wide ? (count > 2 ? 0.86 : 0.7) : 1
+  const slot = area / count
+  // 竖屏每人分到的宽度很窄，多叠一些、两侧稍微出画，人物才不会太小
+  const overlap = count > 1 ? (wide ? 1.45 : 1.95) : 1
+  const cutouts = people.map((photo, index) => {
+    const layer = createSubjectSticker(renderer, photo, 'layers')
+    const { source } = layer
+    // 相邻的人可以略微重叠；中间的高一些，两边的低一些，避免排成一条直线
+    const middle = (count - 1) / 2
+    const depth = count > 1 ? Math.abs(index - middle) / middle : 0
+    const tall = (wide ? 0.94 : 0.56) - depth * 0.1
+    const scale = Math.min((height * tall) / source.height, (width * slot * overlap) / source.width)
+    const half = (source.width * scale) / 2 / width
+    const edge = half * (wide ? 1 : 0.72)
+    const x = slot * (index + 0.5)
+    const { x: left, width: extent } = layer.region!
+    return Object.assign(layer, {
+      x: half * 2 > area ? area / 2 : Math.min(1 - edge, Math.max(edge, x)),
+      y: 1 - (source.height * scale) / 2 / height,
+      size: (Math.max(source.width, source.height) * scale * 100) / short,
+      saturation: -18,
+      fadeLeft: left < 0.01 && index > 0 ? 14 : 0,
+      fadeRight: left + extent > 0.99 ? 14 : 0,
+    })
+  })
+  // 中间的人站在最前面
+  const order = cutouts
+    .map((layer, index) => ({ layer, depth: Math.abs(index - (count - 1) / 2) }))
+    .sort((a, b) => b.depth - a.depth)
+    .map(({ layer }) => layer)
+
+  return {
+    layers: [face, ...order],
+    settings: {
+      backdropMode: 'gradient',
+      backdrop: '#b4b9bf',
+      backdrop2: '#dfe2e5',
+      backdropAngle: 60,
+      texture: 'marble',
+      textureScope: 'backdrop',
+      textureBlend: 'hard-light',
+      textureStrength: 62,
+      textureScale: 100,
     },
   }
 }

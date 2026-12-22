@@ -2,13 +2,11 @@ import { markRaw } from 'vue'
 
 import type { PhotoEffectRenderer } from './photoEffects'
 import { context2d, createCanvas, loadImage, scaledCopy } from './photoSource'
-import type { WallpaperPhoto, WallpaperSettings, WallpaperTile } from './types'
+import { createId, type WallpaperPhoto, type WallpaperSettings, type WallpaperTile } from './types'
 
 export const MAX_TILES = 60
 /** 4K 画面分成二十几格时，每格约六七百像素 */
 const TILE_EDGE = 800
-
-let tileCount = 0
 
 export async function createTile(
   url: string,
@@ -18,7 +16,7 @@ export async function createTile(
   const image = await loadImage(url)
   const source = scaledCopy(image, image.naturalWidth, image.naturalHeight, maxEdge)
   image.src = ''
-  return { id: `tile-${(tileCount += 1)}`, name, source: markRaw(source) }
+  return { id: createId('tile'), name, source: markRaw(source) }
 }
 
 export async function createTileFromFile(file: File) {

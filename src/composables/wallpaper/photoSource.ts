@@ -1,6 +1,12 @@
 import { markRaw } from 'vue'
 
-import { createEffect, createPlacement, type ToneStats, type WallpaperPhoto } from './types'
+import {
+  createEffect,
+  createId,
+  createPlacement,
+  type ToneStats,
+  type WallpaperPhoto,
+} from './types'
 
 /** 导出最大 3840 宽，单格很少需要更大；同时控制手机内存 */
 const MAX_SOURCE_EDGE = 3072
@@ -45,6 +51,10 @@ export function scaledCopy(
   context.drawImage(source, 0, 0, canvas.width, canvas.height)
   return canvas
 }
+
+/** 屏幕预览、分割和取色用的小图 */
+export const createPreview = (source: HTMLCanvasElement) =>
+  scaledCopy(source, source.width, source.height, MAX_PREVIEW_EDGE)
 
 /** 平均亮度、对比度和色偏，用来统一多张照片的色调 */
 function measureTone(preview: HTMLCanvasElement): ToneStats {
@@ -97,8 +107,6 @@ export function photoCornerColors(photo: WallpaperPhoto): [string, string] {
   return [average(0, 0), average(sample.width - width, sample.height - height)]
 }
 
-let photoCount = 0
-
 export async function loadImage(url: string) {
   const image = new Image()
   image.src = url
@@ -116,10 +124,10 @@ export async function loadImage(url: string) {
 export async function createPhoto(url: string, name: string): Promise<WallpaperPhoto> {
   const image = await loadImage(url)
   const source = scaledCopy(image, image.naturalWidth, image.naturalHeight, MAX_SOURCE_EDGE)
-  const preview = scaledCopy(source, source.width, source.height, MAX_PREVIEW_EDGE)
+  const preview = createPreview(source)
   image.src = ''
   return {
-    id: `photo-${(photoCount += 1)}`,
+    id: createId('photo'),
     name,
     source: markRaw(source),
     preview: markRaw(preview),

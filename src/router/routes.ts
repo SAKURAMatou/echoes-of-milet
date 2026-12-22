@@ -209,6 +209,12 @@ export const routes: RouteRecordRaw[] = [
             component: () => import('@/views/milet/ReleasesPage.vue'),
           },
           {
+            path: 'interactive',
+            name: 'miletEchoRoom',
+            meta: { renderMode: 'csr', interactionPreset: 'challenge', showEchoProgress: false },
+            component: () => import('@/views/milet/interactive/EchoRoomView.vue'),
+          },
+          {
             path: 'interactive/song-guess',
             name: 'miletSongGuess',
             meta: { renderMode: 'csr', interactionPreset: 'challenge', showEchoProgress: false },
@@ -227,7 +233,6 @@ export const routes: RouteRecordRaw[] = [
             component: () => import('@/views/milet/interactive/SongGuessResultView.vue'),
           },
           {
-            // 原型阶段：只能通过地址访问，暂不放进菜单和首页入口
             path: 'interactive/wallpaper',
             name: 'miletWallpaper',
             meta: {

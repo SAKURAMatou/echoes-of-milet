@@ -159,6 +159,12 @@ export interface WallpaperPhoto {
   effect: WallpaperEffect
 }
 
+const SESSION = Date.now().toString(36)
+let idCount = 0
+
+/** 带上打开页面的时间，恢复草稿后新加的内容不会和旧的重名 */
+export const createId = (kind: string) => `${kind}-${SESSION}-${(idCount += 1)}`
+
 /** 格子拼接，或不受格子限制的自由图层 */
 export type WallpaperMode = 'grid' | 'layers'
 

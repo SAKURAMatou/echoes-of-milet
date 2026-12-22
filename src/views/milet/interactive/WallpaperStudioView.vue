@@ -1,18 +1,45 @@
 <template>
   <article class="px-4 py-6 text-echo-text sm:px-6 lg:px-8 lg:py-9">
-    <header class="mb-5 max-lg:mb-4">
-      <div class="text-[0.76rem] font-bold uppercase tracking-[0.16em] text-echo-teal">
-        {{ text.eyebrow }}
+    <header class="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:mb-4">
+      <div>
+        <div class="text-[0.76rem] font-bold uppercase tracking-[0.16em] text-echo-teal">
+          <RouterLink
+            :to="{ name: 'miletEchoRoom', params: { lang: route.params.lang || 'zh' } }"
+            class="hover:underline"
+            >echo room</RouterLink
+          >
+          / wallpaper
+        </div>
+        <h1
+          class="mt-1.5 font-serif text-[clamp(1.9rem,5vw,2.9rem)] leading-tight text-echo-text-strong"
+        >
+          {{ text.title }}
+        </h1>
+        <p class="mt-2 max-w-[640px] text-[0.92rem] leading-[1.8] text-echo-muted">
+          {{ text.lead }}
+        </p>
+        <p v-if="!unsupported" class="mt-1 text-[0.8rem] font-bold text-echo-teal-deep lg:hidden">
+          {{ text.mode.phoneHint }}
+        </p>
       </div>
-      <h1
-        class="mt-1.5 font-serif text-[clamp(1.9rem,5vw,2.9rem)] leading-tight text-echo-text-strong"
-      >
-        {{ text.title }}
-      </h1>
-      <p class="mt-2 max-w-[640px] text-[0.92rem] leading-[1.8] text-echo-muted">{{ text.lead }}</p>
-      <p v-if="!unsupported" class="mt-1 text-[0.8rem] font-bold text-echo-teal-deep lg:hidden">
-        {{ text.mode.phoneHint }}
-      </p>
+      <div v-if="!unsupported" class="flex gap-2">
+        <WallpaperToolButton
+          row
+          class="px-3.5"
+          icon="help"
+          :label="guide.open"
+          @click="guideOpen = true"
+        />
+        <WallpaperToolButton
+          row
+          class="px-3.5"
+          icon="restart"
+          :label="text.restart"
+          :title="text.restartNote"
+          :disabled="!hasContent"
+          @click="restart"
+        />
+      </div>
     </header>
 
     <p v-if="unsupported" class="rounded-control bg-echo-paper p-4 text-sm">
@@ -29,15 +56,18 @@
         <div
           class="grid gap-5 lg:gap-7"
           :class="
-            expanded
-              ? 'lg:grid-cols-[minmax(0,1fr)_400px]'
-              : 'lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]'
+            expanded ? 'lg:grid-cols-[minmax(0,1fr)_400px]' : 'xl:grid-cols-[minmax(0,1fr)_380px]'
           "
         >
           <!-- 画面：手机上吸顶，调参数时始终能看到结果 -->
           <section
             ref="stageSectionRef"
-            class="z-10 max-lg:sticky max-lg:top-16 max-lg:-mx-4 max-lg:border-b max-lg:border-echo-line-soft max-lg:bg-white max-lg:px-4 max-lg:py-2 lg:sticky lg:top-4 lg:self-start"
+            class="z-10 max-lg:sticky max-lg:top-16 max-lg:-mx-4 max-lg:border-b max-lg:border-echo-line-soft max-lg:bg-white max-lg:px-4 max-lg:py-2 lg:sticky lg:self-start"
+            :class="
+              expanded
+                ? ''
+                : 'lg:max-xl:top-0 lg:max-xl:bg-white lg:max-xl:pb-2 lg:max-xl:pt-4 xl:top-4'
+            "
           >
             <div
               ref="stageBoxRef"
@@ -46,8 +76,8 @@
                 expanded
                   ? 'h-[calc(100dvh-108px)]'
                   : device === 'phone'
-                    ? 'h-[44dvh] lg:h-[min(68dvh,760px)]'
-                    : 'max-h-[60dvh]'
+                    ? 'h-[44dvh] xl:h-[min(68dvh,760px)]'
+                    : 'max-h-[60dvh] lg:max-xl:max-h-[44dvh]'
               "
               :style="
                 device === 'pc' && !expanded
@@ -106,12 +136,54 @@
                   @sticker="transformSticker"
                   @dragging="overlayDragging = $event"
                 />
-                <p
-                  v-if="mode === 'grid' ? !photos.length : !stickers.length && !backdropShown"
-                  class="pointer-events-none absolute inset-0 grid place-items-center p-4 text-center text-sm text-echo-muted"
+                <span
+                  v-for="line in guides"
+                  :key="line.axis + line.at"
+                  class="pointer-events-none absolute bg-echo-rose"
+                  :class="line.axis === 'x' ? 'inset-y-0 w-px' : 'inset-x-0 h-px'"
+                  :style="
+                    line.axis === 'x'
+                      ? { left: `min(${line.at * 100}%, 100% - 1px)` }
+                      : { top: `min(${line.at * 100}%, 100% - 1px)` }
+                  "
+                  aria-hidden="true"
+                ></span>
+                <div
+                  v-if="draft && !hasContent"
+                  class="absolute inset-0 grid place-content-center justify-items-center gap-2 overflow-auto bg-white/85 p-3 text-center [text-wrap:balance]"
                 >
-                  {{ mode === 'grid' ? text.emptyStage : text.mode.emptyLayers }}
-                </p>
+                  <strong class="text-[0.92rem]">{{ text.draft.found }}</strong>
+                  <span class="text-[0.76rem] text-echo-muted">
+                    {{ fillText(text.draft.savedAt, { time: draft.time }) }}
+                  </span>
+                  <EchoButton :disabled="restoring" @click="resumeDraft">
+                    {{ restoring ? text.draft.loading : text.draft.resume }}
+                  </EchoButton>
+                  <EchoButton variant="link" :disabled="restoring" @click="discardDraft">
+                    {{ text.draft.discard }}
+                  </EchoButton>
+                  <span class="text-[0.74rem] text-echo-muted">{{ text.draft.replaceNote }}</span>
+                </div>
+                <div
+                  v-else-if="mode === 'grid' ? !photos.length : !stickers.length && !backdropShown"
+                  class="pointer-events-none absolute inset-0 grid place-content-center justify-items-center gap-2.5 p-4 text-center text-sm text-echo-muted [text-wrap:balance]"
+                >
+                  <p>
+                    {{
+                      mode === 'layers' && photos.length ? text.mode.emptyLayers : text.emptyStage
+                    }}
+                  </p>
+                  <template v-if="!photos.length">
+                    <EchoButton
+                      class="pointer-events-auto whitespace-nowrap"
+                      :disabled="loadingPhotos"
+                      @click="fileInputRef?.click()"
+                    >
+                      {{ text.choosePhotos }}
+                    </EchoButton>
+                    <p class="text-[0.78rem] max-lg:hidden">{{ text.dropHint }}</p>
+                  </template>
+                </div>
                 <div
                   v-if="screenPreview"
                   class="pointer-events-none absolute inset-0 text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.5)]"
@@ -152,20 +224,8 @@
                 </div>
               </div>
             </div>
-            <div class="mt-2 flex items-center justify-between gap-3 lg:mt-4">
-              <label class="flex min-h-11 cursor-pointer items-center gap-2 text-[0.84rem]">
-                <input v-model="screenPreview" type="checkbox" class="h-4 w-4 accent-echo-teal" />
-                {{ text.screenPreview }}
-              </label>
-              <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  class="mr-2 min-h-11 cursor-pointer whitespace-nowrap px-2 text-[0.84rem] font-bold text-echo-teal-deep hover:underline max-lg:hidden"
-                  :aria-pressed="expanded"
-                  @click="expanded = !expanded"
-                >
-                  {{ expanded ? text.mode.collapse : text.mode.expand }}
-                </button>
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-2 lg:mt-3">
+              <div class="flex items-center">
                 <button
                   v-for="item in ['undo', 'redo'] as const"
                   :key="item"
@@ -190,6 +250,29 @@
                     <path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4" />
                   </svg>
                 </button>
+                <label
+                  class="ml-1.5 flex min-h-11 cursor-pointer items-center gap-2 text-[0.82rem] leading-tight lg:ml-3"
+                >
+                  <input v-model="screenPreview" type="checkbox" class="h-4 w-4 accent-echo-teal" />
+                  {{ text.screenPreview }}
+                </label>
+              </div>
+              <div class="flex items-center gap-2">
+                <WallpaperToolButton
+                  v-if="expanded"
+                  row
+                  icon="help"
+                  :label="guide.open"
+                  @click="guideOpen = true"
+                />
+                <WallpaperToolButton
+                  row
+                  class="px-3 max-lg:hidden"
+                  icon="fill"
+                  :label="expanded ? text.mode.collapse : text.mode.expand"
+                  :aria-pressed="expanded"
+                  @click="expanded = !expanded"
+                />
                 <EchoButton
                   class="whitespace-nowrap"
                   track="sky"
@@ -214,20 +297,33 @@
           </section>
 
           <section class="min-w-0">
-            <div class="mb-4 grid grid-cols-2 gap-1 rounded-full bg-echo-mist p-1 max-lg:hidden">
-              <button
-                v-for="item in ['grid', 'layers'] as const"
-                :key="item"
-                type="button"
-                class="min-h-10 cursor-pointer rounded-full text-[0.88rem] font-bold"
-                :class="
-                  mode === item ? 'bg-white text-echo-teal-deep shadow-sm' : 'text-echo-muted'
-                "
-                :aria-pressed="mode === item"
-                @click="chooseMode(item)"
+            <WallpaperSegmented
+              class="mb-2.5 max-lg:hidden"
+              :model-value="mode"
+              :items="modes"
+              :label="text.mode.label"
+              @update:model-value="chooseMode"
+            />
+            <!-- 尺寸和格式决定成品，放在最上面，不随标签页切换 -->
+            <div
+              class="mb-3 grid grid-cols-2 items-center gap-2 lg:grid-cols-[auto_minmax(0,1fr)_auto]"
+            >
+              <WallpaperSegmented
+                :model-value="device"
+                :items="devices"
+                :label="text.device"
+                @update:model-value="chooseDevice"
+              />
+              <select
+                v-model="chosenSize"
+                class="h-11 min-w-0 rounded-control border border-echo-line bg-white px-1.5 text-[0.8rem] max-lg:order-last max-lg:col-span-2 max-lg:px-3 max-lg:text-base"
+                :aria-label="text.size"
               >
-                {{ text.mode[item] }}
-              </button>
+                <option v-for="size in sizes" :key="size.id" :value="size.id">
+                  {{ size.label }}
+                </option>
+              </select>
+              <WallpaperSegmented v-model="format" :items="FORMATS" :label="text.format" />
             </div>
             <div
               class="mb-5 grid auto-cols-fr grid-flow-col border-b border-echo-line-soft"
@@ -270,7 +366,7 @@
               :aria-labelledby="`wallpaper-tab-${activeTab}`"
             >
               <!-- 当前照片：除“版式”外的标签页都要知道正在改哪一张 -->
-              <div v-if="photos.length" class="flex flex-wrap items-center gap-2.5">
+              <div v-if="photos.length" class="flex flex-wrap items-center gap-2">
                 <button
                   v-for="(photo, index) in photos"
                   :key="photo.id"
@@ -289,42 +385,55 @@
                     class="absolute inset-0 animate-pulse bg-white/60"
                   ></span>
                 </button>
+                <button
+                  v-if="photos.length < maxPhotos && activeTab !== 'photos'"
+                  type="button"
+                  class="grid h-16 w-14 cursor-pointer place-items-center rounded-control border border-dashed border-echo-line text-echo-teal-deep hover:border-echo-teal hover:bg-echo-mist/60 disabled:opacity-40"
+                  :disabled="loadingPhotos"
+                  :aria-label="text.addMore"
+                  :title="text.addMore"
+                  @click="activeTab = 'photos'"
+                >
+                  <WallpaperIcon name="plus" class="h-5 w-5" />
+                </button>
               </div>
 
               <template v-if="activeTab === 'photos'">
-                <div class="flex flex-wrap items-center gap-2.5">
-                  <EchoButton
-                    variant="outline"
-                    :disabled="loadingPhotos || photos.length >= maxPhotos"
-                    @click="openPicker('photos')"
-                  >
-                    {{ text.addAlbum }}
-                  </EchoButton>
-                  <EchoButton
-                    variant="outline"
-                    :disabled="loadingPhotos || photos.length >= maxPhotos"
-                    @click="fileInputRef?.click()"
-                  >
-                    {{ text.addLocal }}
-                  </EchoButton>
-                  <input
-                    ref="fileInputRef"
-                    type="file"
-                    class="hidden"
-                    multiple
-                    accept="image/jpeg,image/png,image/webp"
-                    @change="onFiles"
-                  />
-                  <span class="font-accent text-[0.78rem] text-echo-muted">
-                    {{ fillText(text.photoCount, { count: photos.length, max: maxPhotos }) }}
-                  </span>
+                <div class="grid gap-2">
+                  <div class="grid grid-cols-2 gap-2">
+                    <EchoButton
+                      variant="outline"
+                      :disabled="loadingPhotos || photos.length >= maxPhotos"
+                      @click="fileInputRef?.click()"
+                    >
+                      {{ text.addLocal }}
+                    </EchoButton>
+                    <EchoButton
+                      variant="outline"
+                      :disabled="loadingPhotos || photos.length >= maxPhotos"
+                      @click="openPicker('photos')"
+                    >
+                      {{ text.addAlbum }}
+                    </EchoButton>
+                  </div>
+                  <p class="flex justify-between gap-3 text-[0.78rem] text-echo-muted">
+                    <span class="font-accent">
+                      {{ fillText(text.photoCount, { count: photos.length, max: maxPhotos }) }}
+                    </span>
+                    <span v-if="photos.length" class="max-lg:hidden">{{ text.dropHint }}</span>
+                  </p>
                 </div>
                 <div v-if="mode === 'layers'" class="grid gap-3">
                   <p class="text-[0.82rem] leading-relaxed text-echo-muted">
                     {{ text.mode.photosNote }}
                   </p>
-                  <div v-if="active" class="flex flex-wrap gap-2">
-                    <button :class="chipClass()" @click="removeActive">{{ text.remove }}</button>
+                  <div v-if="active" class="grid grid-cols-3 gap-1.5">
+                    <WallpaperToolButton
+                      row
+                      icon="remove"
+                      :label="text.remove"
+                      @click="removeActive"
+                    />
                   </div>
                 </div>
                 <template v-else-if="active">
@@ -351,34 +460,56 @@
                     :step="0.5"
                     suffix="°"
                   />
-                  <div class="flex flex-wrap gap-2">
-                    <button :class="chipClass()" @click="rotateActive">{{ text.rotate }}</button>
-                    <button
-                      :class="chipClass(active.placement.flip)"
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <WallpaperToolButton
+                      row
+                      icon="rotate"
+                      :label="text.rotate"
+                      @click="rotateActive"
+                    />
+                    <WallpaperToolButton
+                      row
+                      icon="flip"
+                      :label="text.flip"
+                      :active="active.placement.flip"
                       :aria-pressed="active.placement.flip"
                       @click="active.placement.flip = !active.placement.flip"
-                    >
-                      {{ text.flip }}
-                    </button>
-                    <button :class="chipClass()" :disabled="activeIndex === 0" @click="move(-1)">
-                      {{ text.moveEarlier }}
-                    </button>
-                    <button
-                      :class="chipClass()"
+                    />
+                    <WallpaperToolButton
+                      row
+                      icon="recenter"
+                      :label="text.recenter"
+                      @click="recenter"
+                    />
+                    <WallpaperToolButton
+                      row
+                      icon="earlier"
+                      :label="text.moveEarlier"
+                      :disabled="activeIndex === 0"
+                      @click="move(-1)"
+                    />
+                    <WallpaperToolButton
+                      row
+                      icon="later"
+                      :label="text.moveLater"
                       :disabled="activeIndex === photos.length - 1"
                       @click="move(1)"
-                    >
-                      {{ text.moveLater }}
-                    </button>
-                    <button :class="chipClass()" @click="recenter">{{ text.recenter }}</button>
-                    <button :class="chipClass()" @click="removeActive">{{ text.remove }}</button>
+                    />
+                    <WallpaperToolButton
+                      row
+                      icon="remove"
+                      :label="text.remove"
+                      @click="removeActive"
+                    />
                   </div>
                 </template>
                 <p class="text-[0.78rem] leading-relaxed text-echo-muted">{{ text.personalUse }}</p>
               </template>
 
               <p
-                v-else-if="!photos.length && mode === 'grid' && activeTab !== 'layout'"
+                v-else-if="
+                  !photos.length && mode === 'grid' && !['layout', 'backdrop'].includes(activeTab)
+                "
                 class="py-6 text-center text-sm text-echo-muted"
               >
                 {{ text.needPhoto }}
@@ -552,6 +683,7 @@
                 @compose="composeLayers"
                 @reorder="reorderSticker"
                 @fill="fillSticker"
+                @center="centerSticker"
                 @edit-mask="editLayerMask"
                 @refine-mask="refineLayerMask"
                 @duplicate="duplicateSticker"
@@ -586,86 +718,62 @@
                 </div>
               </template>
 
-              <template v-else-if="activeTab === 'layout' || activeTab === 'canvas'">
+              <template v-else-if="activeTab === 'layout'">
                 <WallpaperDividerPanel
                   ref="dividerPanelRef"
                   v-if="activeDividerId"
                   v-model:selected="activeDividerId"
                   v-model:layout="layout"
                 />
-                <div class="grid grid-cols-2 gap-2">
-                  <button
-                    v-for="item in ['phone', 'pc'] as const"
-                    :key="item"
-                    type="button"
-                    :class="chipClass(device === item)"
-                    :aria-pressed="device === item"
-                    @click="chooseDevice(item)"
-                  >
-                    {{ text[item] }}
-                  </button>
-                </div>
-                <label class="grid gap-1.5 text-[0.86rem]">
-                  {{ text.size }}
-                  <select
-                    v-model="chosenSize"
-                    class="h-11 rounded-control border border-echo-line bg-white px-3 text-base"
-                  >
-                    <option v-for="size in sizes" :key="size.id" :value="size.id">
-                      {{ size.label }}
-                    </option>
-                  </select>
-                </label>
-                <template v-if="mode === 'grid'">
-                  <fieldset>
-                    <legend class="mb-2 text-[0.86rem]">{{ text.layouts }}</legend>
-                    <div class="flex flex-wrap gap-3">
-                      <button
-                        v-for="(paths, index) in layoutThumbs"
-                        :key="index"
-                        type="button"
-                        class="cursor-pointer rounded-control border-2 bg-white p-px"
-                        :class="
-                          layoutIndex === index ? 'border-echo-teal' : 'border-echo-line-soft'
-                        "
-                        :aria-label="`${text.layouts} ${index + 1}`"
-                        :aria-pressed="layoutIndex === index"
-                        @click="chooseLayout(index)"
+                <fieldset>
+                  <legend class="mb-2 text-[0.86rem]">{{ text.layouts }}</legend>
+                  <div class="flex flex-wrap gap-3">
+                    <button
+                      v-for="(paths, index) in layoutThumbs"
+                      :key="index"
+                      type="button"
+                      class="cursor-pointer rounded-control border-2 bg-white p-px"
+                      :class="layoutIndex === index ? 'border-echo-teal' : 'border-echo-line-soft'"
+                      :aria-label="`${text.layouts} ${index + 1}`"
+                      :aria-pressed="layoutIndex === index"
+                      @click="chooseLayout(index)"
+                    >
+                      <svg
+                        class="block fill-echo-sky/60"
+                        :width="thumbSize.width"
+                        :height="thumbSize.height"
+                        aria-hidden="true"
                       >
-                        <svg
-                          class="block fill-echo-sky/60"
-                          :width="thumbSize.width"
-                          :height="thumbSize.height"
-                          aria-hidden="true"
-                        >
-                          <path v-for="path in paths" :key="path" :d="path" />
-                        </svg>
-                      </button>
-                    </div>
-                    <p class="mt-2.5 text-[0.8rem] text-echo-muted">{{ text.dividerHint }}</p>
-                  </fieldset>
-                  <WallpaperSlider
-                    v-model="settings.gap"
-                    :label="text.gap"
-                    :max="8"
-                    :step="0.1"
-                    suffix="%"
-                  />
-                  <WallpaperSlider
-                    v-model="settings.margin"
-                    :label="text.margin"
-                    :max="12"
-                    :step="0.1"
-                    suffix="%"
-                  />
-                  <WallpaperSlider
-                    v-model="settings.radius"
-                    :label="text.radius"
-                    :max="12"
-                    :step="0.1"
-                    suffix="%"
-                  />
-                </template>
+                        <path v-for="path in paths" :key="path" :d="path" />
+                      </svg>
+                    </button>
+                  </div>
+                  <p class="mt-2.5 text-[0.8rem] text-echo-muted">{{ text.dividerHint }}</p>
+                </fieldset>
+                <WallpaperSlider
+                  v-model="settings.gap"
+                  :label="text.gap"
+                  :max="8"
+                  :step="0.1"
+                  suffix="%"
+                />
+                <WallpaperSlider
+                  v-model="settings.margin"
+                  :label="text.margin"
+                  :max="12"
+                  :step="0.1"
+                  suffix="%"
+                />
+                <WallpaperSlider
+                  v-model="settings.radius"
+                  :label="text.radius"
+                  :max="12"
+                  :step="0.1"
+                  suffix="%"
+                />
+              </template>
+
+              <template v-else-if="activeTab === 'backdrop'">
                 <WallpaperBackdropPanel
                   v-model:tiles="tiles"
                   :settings="settings"
@@ -691,21 +799,6 @@
                   <WallpaperSlider v-model="settings.vignette" :label="text.vignette" />
                   <WallpaperSlider v-model="settings.grain" :label="text.grain" />
                 </template>
-                <fieldset>
-                  <legend class="mb-2 text-[0.86rem]">{{ text.format }}</legend>
-                  <div class="flex gap-2">
-                    <button
-                      v-for="item in ['image/jpeg', 'image/png'] as const"
-                      :key="item"
-                      type="button"
-                      :class="chipClass(format === item)"
-                      :aria-pressed="format === item"
-                      @click="format = item"
-                    >
-                      {{ item === 'image/png' ? 'PNG' : 'JPEG' }}
-                    </button>
-                  </div>
-                </fieldset>
               </template>
             </div>
           </section>
@@ -713,6 +806,22 @@
       </div>
     </Teleport>
 
+    <!-- 空画面上的“选择照片”也用它，所以放在标签页外面 -->
+    <input
+      ref="fileInputRef"
+      type="file"
+      class="hidden"
+      multiple
+      accept="image/jpeg,image/png,image/webp"
+      @change="onFiles"
+    />
+    <div
+      v-if="dropping"
+      class="pointer-events-none fixed inset-0 z-[130] grid place-items-center border-4 border-dashed border-echo-teal bg-white/80 text-xl font-bold text-echo-teal-deep"
+    >
+      {{ text.dropHere }}
+    </div>
+    <WallpaperGuide v-if="guideOpen" @close="guideOpen = false" />
     <WallpaperAlbumPicker
       v-if="pickerOpen"
       :remaining="pickerTarget === 'tiles' ? MAX_TILES - tiles.length : maxPhotos - photos.length"
@@ -771,7 +880,7 @@ import {
   toRaw,
   watch,
 } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { onBeforeRouteLeave, RouterLink, useRoute } from 'vue-router'
 
 import EchoButton from '@/components/interaction/EchoButton.vue'
 import WallpaperAlbumPicker, {
@@ -779,15 +888,20 @@ import WallpaperAlbumPicker, {
 } from '@/components/milet/wallpaper/WallpaperAlbumPicker.vue'
 import WallpaperBackdropPanel from '@/components/milet/wallpaper/WallpaperBackdropPanel.vue'
 import WallpaperDialog from '@/components/milet/wallpaper/WallpaperDialog.vue'
+import WallpaperGuide from '@/components/milet/wallpaper/WallpaperGuide.vue'
+import WallpaperIcon from '@/components/milet/wallpaper/WallpaperIcon.vue'
 import WallpaperLayerPanel from '@/components/milet/wallpaper/WallpaperLayerPanel.vue'
 import WallpaperMaskEditor from '@/components/milet/wallpaper/WallpaperMaskEditor.vue'
 import WallpaperDividerPanel from '@/components/milet/wallpaper/WallpaperDividerPanel.vue'
+import WallpaperSegmented from '@/components/milet/wallpaper/WallpaperSegmented.vue'
 import WallpaperStageOverlay from '@/components/milet/wallpaper/WallpaperStageOverlay.vue'
 import WallpaperStickerPanel from '@/components/milet/wallpaper/WallpaperStickerPanel.vue'
 import WallpaperTexturePanel from '@/components/milet/wallpaper/WallpaperTexturePanel.vue'
 import WallpaperThumb from '@/components/milet/wallpaper/WallpaperThumb.vue'
 import WallpaperSlider from '@/components/milet/wallpaper/WallpaperSlider.vue'
+import WallpaperToolButton from '@/components/milet/wallpaper/WallpaperToolButton.vue'
 import { fillText, useWallpaperText } from '@/composables/lang/wallpaper'
+import { useWallpaperGuide } from '@/composables/lang/wallpaperGuide'
 import { usePetOverlay } from '@/composables/pet'
 import {
   backdropPhotoOf,
@@ -833,7 +947,15 @@ import {
   stickerBox,
 } from '@/composables/wallpaper/stickers'
 import type { MattingProgress } from '@/composables/wallpaper/fineMask'
+import {
+  clearDraft,
+  findDraft,
+  loadDraft,
+  saveDraft,
+  type DraftContent,
+} from '@/composables/wallpaper/draft'
 import { createRefit } from '@/composables/wallpaper/refit'
+import { snapPosition, type SnapGuide } from '@/composables/wallpaper/snap'
 import {
   createTextureImage,
   hasTexture,
@@ -865,17 +987,25 @@ import {
 } from '@/composables/wallpaper/types'
 
 const TABS = {
-  grid: ['photos', 'style', 'subject', 'sticker', 'tone', 'layout'],
-  layers: ['photos', 'layers', 'canvas'],
+  grid: ['photos', 'style', 'subject', 'sticker', 'tone', 'layout', 'backdrop'],
+  layers: ['photos', 'layers', 'backdrop'],
 } as const
 const BACKGROUNDS: WallpaperBackground[] = ['original', 'blur', 'mono', 'dim', 'color', 'gradient']
+const FORMATS: { id: WallpaperFormat; label: string }[] = [
+  { id: 'image/jpeg', label: 'JPEG' },
+  { id: 'image/png', label: 'PNG' },
+]
 const TONES = ['brightness', 'contrast', 'saturation', 'warmth'] as const
 /** 预览按屏幕像素绘制即可，单张照片不需要更大 */
 const PREVIEW_EDGE = 960
 /** 照片实际放大超过这个倍数时提示可能模糊 */
 const UPSCALE_WARNING = 1.7
+/** 拖动图层时的吸附距离，屏幕像素 */
+const SNAP_REACH = 6
 
+const route = useRoute()
 const text = useWallpaperText()
+const guide = useWallpaperGuide()
 const today = `${new Date().getMonth() + 1} / ${new Date().getDate()}`
 const photos = ref<WallpaperPhoto[]>([])
 const activeIndex = ref(0)
@@ -898,6 +1028,7 @@ const activeTab = ref<(typeof TABS)[WallpaperMode][number]>('photos')
 const activePreset = ref<WallpaperPresetId | null>('plain')
 const screenPreview = ref(false)
 const pickerOpen = ref(false)
+const guideOpen = ref(false)
 const pickerTarget = ref<'photos' | 'tiles'>('photos')
 /** 铺底用的小图，整组替换，不会原地修改 */
 const tiles = shallowRef<WallpaperTile[]>([])
@@ -945,6 +1076,12 @@ const layoutThumbs = computed(() => {
   )
 })
 const tabs = computed(() => TABS[mode.value])
+const modes = computed(() =>
+  (['grid', 'layers'] as const).map((id) => ({ id, label: text.value.mode[id] })),
+)
+const devices = computed(() =>
+  (['phone', 'pc'] as const).map((id) => ({ id, label: text.value[id] })),
+)
 const maxPhotos = computed(() => (mode.value === 'layers' ? MAX_LAYER_PHOTOS : MAX_PHOTOS))
 const activeLayout = computed(() => (mode.value === 'grid' ? layout.value : null))
 
@@ -962,6 +1099,7 @@ const {
   compose: composeLayers,
   transform: transformSticker,
   fill: fillSticker,
+  center: centerSticker,
   reorder: reorderSticker,
   duplicate: duplicateSticker,
   remove: removeSticker,
@@ -1293,6 +1431,7 @@ function commitHistory() {
     loadedPhotos.delete(id)
     releasePhoto(photo)
   }
+  queueDraft()
 }
 
 /** 停手一小会儿才记一步，拖一次滑块不会产生几十步 */
@@ -1363,7 +1502,7 @@ function onLayerKey(event: KeyboardEvent) {
 function onKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement
   const typing = target.matches('textarea, input[type="search"], input[type="text"]')
-  if (typing || pickerOpen.value || maskEditorOpen.value || result.value) return
+  if (typing || dialogOpen.value) return
   if (event.metaKey || event.ctrlKey) {
     if (event.key.toLowerCase() !== 'z') return
     event.preventDefault()
@@ -1379,21 +1518,145 @@ function onKeydown(event: KeyboardEvent) {
 watch(
   [photos, stickerLists, tiles, textureImage, mode, settings, layout, size],
   () => {
-    if (hasContent.value) unsaved.value = true
+    if (hasContent.value || draftStored) unsaved.value = true
     queueCommit()
   },
   { deep: true },
 )
 
+/* ---------- 草稿 ---------- */
+
+/** 上次留下、还没决定要不要接着做的草稿 */
+const draft = shallowRef<{ time: string } | null>(null)
+const restoring = ref(false)
+let draftTimer = 0
+/** 浏览器里已经有这次编辑的草稿，清空画面时要一起删掉 */
+let draftStored = false
+let draftSaving = false
+/** 存储依次进行，不会让旧内容盖掉新内容 */
+let draftQueue: Promise<boolean> = Promise.resolve(true)
+
+function queueDraft() {
+  window.clearTimeout(draftTimer)
+  if (unsaved.value && !restoring.value) draftTimer = window.setTimeout(flushDraft, 1200)
+}
+
+/** 立即存一次，返回是否已经安全存下 */
+function flushDraft() {
+  window.clearTimeout(draftTimer)
+  if (commitTimer) commitHistory()
+  window.clearTimeout(draftTimer)
+  draftQueue = draftQueue.then(async () => {
+    if (!unsaved.value || disposed) return true
+    // 存的过程中又有改动时会重新标记，下一轮再存
+    unsaved.value = false
+    draftSaving = true
+    try {
+      if (hasContent.value) {
+        const { photos: states, sources, ...rest } = takeSnapshot()
+        await saveDraft({
+          ...rest,
+          photos: sources.map((source, index) => ({ ...source, ...states[index] })),
+        })
+        draftStored = true
+        draft.value = null
+      } else {
+        await clearDraft()
+        draftStored = false
+      }
+      return true
+    } catch (error) {
+      // 无痕模式或空间不足时存不了，离开页面前会照常提醒
+      console.warn('wallpaper draft not saved', error)
+      unsaved.value = hasContent.value
+      return false
+    } finally {
+      draftSaving = false
+    }
+  })
+  return draftQueue
+}
+
+function applyContent(content: DraftContent) {
+  // 遮罩编号接着往后数，避免和恢复出来的重复而用到旧缓存
+  maskVersion = Math.max(maskVersion, ...content.photos.map((photo) => photo.maskVersion))
+  photos.value = content.photos
+  for (const photo of content.photos) loadedPhotos.set(photo.id, photo)
+  mode.value = content.mode
+  stickerLists.grid = content.stickers.grid
+  stickerLists.layers = content.stickers.layers
+  activeStickerId.value = null
+  activeDividerId.value = null
+  activeIndex.value = 0
+  tiles.value = content.tiles
+  textureImage.value = content.textureImage
+  Object.assign(settings, content.settings)
+  device.value = content.device
+  sizeId.value = content.sizeId
+  layoutIndex.value = content.layoutIndex
+  layout.value = content.layout
+  activePreset.value = content.preset as WallpaperPresetId | null
+  activeTab.value = content.mode === 'layers' ? 'layers' : 'photos'
+}
+
+async function resumeDraft() {
+  restoring.value = true
+  messages.value = []
+  try {
+    const content = await loadDraft()
+    if (disposed) return
+    applyContent(content)
+    draftStored = true
+    draft.value = null
+    await nextTick()
+    // 恢复是新的起点，不能撤销回空白页
+    history.reset()
+    commitHistory()
+    unsaved.value = false
+  } catch (error) {
+    console.error('wallpaper draft restore failed', error)
+    messages.value = [text.value.draft.failed]
+    discardDraft()
+  } finally {
+    restoring.value = false
+  }
+}
+
+function discardDraft() {
+  draft.value = null
+  clearDraft().catch((error) => console.warn('wallpaper draft not cleared', error))
+}
+
+/** 清空画面，可以撤销；尺寸和模式保留 */
+function restart() {
+  photos.value = []
+  stickerLists.grid = []
+  stickerLists.layers = []
+  activeStickerId.value = null
+  tiles.value = []
+  textureImage.value = null
+  messages.value = []
+  Object.assign(settings, createSettings())
+  activePreset.value = 'plain'
+  activeIndex.value = 0
+  activeTab.value = 'photos'
+  layerCache.clear()
+  chooseLayout(0)
+}
+
 /* ---------- 照片 ---------- */
 
 async function addPhotos(sources: { name: string; load: () => Promise<WallpaperPhoto> }[]) {
+  if (loadingPhotos.value || !sources.length) return
   loadingPhotos.value = true
   messages.value = []
+  const room = maxPhotos.value - photos.value.length
+  if (sources.length > room)
+    messages.value.push(fillText(text.value.tooMany, { max: maxPhotos.value }))
   const preset = activePreset.value
   try {
     // 逐张解码，避免几张大图同时占用手机内存
-    for (const source of sources.slice(0, maxPhotos.value - photos.value.length)) {
+    for (const source of sources.slice(0, Math.max(0, room))) {
       try {
         const photo = await source.load()
         if (disposed) {
@@ -1418,11 +1681,50 @@ async function addPhotos(sources: { name: string; load: () => Promise<WallpaperP
   }
 }
 
+const addPhotoFiles = (files: File[]) =>
+  addPhotos(files.map((file) => ({ name: file.name, load: () => createPhotoFromFile(file) })))
+
 function onFiles(event: Event) {
   const input = event.target as HTMLInputElement
   const files = [...(input.files || [])]
   input.value = ''
-  void addPhotos(files.map((file) => ({ name: file.name, load: () => createPhotoFromFile(file) })))
+  void addPhotoFiles(files)
+}
+
+/* ---------- 拖入和粘贴照片 ---------- */
+
+const dropping = ref(false)
+const dialogOpen = computed(
+  () => guideOpen.value || pickerOpen.value || maskEditorOpen.value || Boolean(result.value),
+)
+const carriesFiles = (event: DragEvent) =>
+  !unsupported.value && !dialogOpen.value && event.dataTransfer?.types.includes('Files') === true
+
+function onDragOver(event: DragEvent) {
+  if (!carriesFiles(event)) return
+  event.preventDefault()
+  dropping.value = true
+}
+
+function onDragLeave(event: DragEvent) {
+  // 在页面内的元素之间移动也会触发，只有真正离开窗口才收起提示
+  if (!event.relatedTarget) dropping.value = false
+}
+
+function onDrop(event: DragEvent) {
+  dropping.value = false
+  if (!carriesFiles(event)) return
+  event.preventDefault()
+  void addPhotoFiles([...event.dataTransfer!.files])
+}
+
+function onPaste(event: ClipboardEvent) {
+  const files = [...(event.clipboardData?.files || [])].filter(({ type }) =>
+    type.startsWith('image/'),
+  )
+  if (!files.length || unsupported.value || dialogOpen.value) return
+  event.preventDefault()
+  void addPhotoFiles(files)
 }
 
 function openPicker(target: 'photos' | 'tiles') {
@@ -1471,7 +1773,6 @@ function removeActive() {
   layerCache.delete(removed.id)
   chooseLayout(0)
   activeIndex.value = Math.max(0, Math.min(activeIndex.value, photos.value.length - 1))
-  if (!hasContent.value) unsaved.value = false
 }
 
 function move(step: -1 | 1) {
@@ -1708,6 +2009,9 @@ function chooseDevice(value: WallpaperDevice) {
 const pointers = new Map<number, { x: number; y: number }>()
 /** 双指旋转贴图时未吸附的原始角度，避免一直卡在吸附位置 */
 let twist = 0
+/** 拖动时没有吸附的位置，离开对齐线后能继续跟手 */
+let loose = { x: 0, y: 0 }
+const guides = shallowRef<SnapGuide[]>([])
 
 function stagePoint(event: MouseEvent) {
   const box = stageRef.value!.getBoundingClientRect()
@@ -1742,6 +2046,7 @@ function onPointerDown(event: PointerEvent) {
     if (sticker) {
       activeTab.value = mode.value === 'layers' ? 'layers' : 'sticker'
       twist = sticker.rotation
+      loose = { x: sticker.x, y: sticker.y }
     }
     const index = sticker ? -1 : cellAt(point)
     if (index >= 0 && photos.value[index]) activeIndex.value = index
@@ -1754,13 +2059,22 @@ function moveSticker(
   previous: { x: number; y: number },
   point: { x: number; y: number },
   other: { x: number; y: number } | null,
+  free: boolean,
 ) {
   const share = other ? 0.5 : 1
   // 放大的图层中心可以移到画面外，只露出一部分
   const reach = mode.value === 'layers' ? 1.5 : 0.1
   const clamp = (value: number) => Math.min(1 + reach, Math.max(-reach, value))
-  sticker.x = clamp(sticker.x + ((point.x - previous.x) * share) / size.value.width)
-  sticker.y = clamp(sticker.y + ((point.y - previous.y) * share) / size.value.height)
+  loose = {
+    x: clamp(loose.x + ((point.x - previous.x) * share) / size.value.width),
+    y: clamp(loose.y + ((point.y - previous.y) * share) / size.value.height),
+  }
+  const others = stickers.value.filter((item) => item.id !== sticker.id && item.visible)
+  const snapped = snapPosition(sticker, loose, others, size.value, SNAP_REACH / stage.value.scale)
+  const { x, y } = free || other ? loose : snapped
+  sticker.x = x
+  sticker.y = y
+  guides.value = free || other ? [] : snapped.guides
   if (!other) return
   const before = Math.hypot(previous.x - other.x, previous.y - other.y)
   const after = Math.hypot(point.x - other.x, point.y - other.y)
@@ -1779,7 +2093,7 @@ function onPointerMove(event: PointerEvent) {
   if (previous && activeSticker.value) {
     const point = stagePoint(event)
     const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1] || null
-    moveSticker(activeSticker.value, previous, point, other)
+    moveSticker(activeSticker.value, previous, point, other, event.altKey)
     pointers.set(event.pointerId, point)
     return
   }
@@ -1805,6 +2119,7 @@ function onPointerMove(event: PointerEvent) {
 
 function onPointerEnd(event: PointerEvent) {
   pointers.delete(event.pointerId)
+  guides.value = []
 }
 
 function onWheel(event: WheelEvent) {
@@ -1859,7 +2174,6 @@ async function save() {
       window.matchMedia('(pointer: coarse)').matches &&
       Boolean(navigator.canShare?.({ files: [file] }))
     result.value = { url: URL.createObjectURL(blob), file }
-    unsaved.value = false
   } catch (error) {
     console.error('wallpaper export failed', error)
     messages.value = [text.value.errors.export]
@@ -1887,14 +2201,23 @@ function closeResult() {
 let resizeObserver: ResizeObserver | null = null
 
 function onBeforeUnload(event: BeforeUnloadEvent) {
-  if (unsaved.value) event.preventDefault()
+  if ((unsaved.value || draftSaving) && hasContent.value) event.preventDefault()
 }
 
 watch(expanded, (value) => {
   document.documentElement.style.overflow = value ? 'hidden' : ''
 })
 
-onBeforeRouteLeave(() => !unsaved.value || window.confirm(text.value.leave))
+onBeforeRouteLeave(async () => {
+  if (!unsaved.value && !draftSaving) return true
+  if (await flushDraft()) return true
+  return window.confirm(text.value.leave)
+})
+
+/** 切到别的应用时系统可能直接关掉页面，先存一次 */
+function onHidden() {
+  if (document.visibilityState === 'hidden' && unsaved.value) void flushDraft()
+}
 
 onMounted(() => {
   const ratio = window.devicePixelRatio || 1
@@ -1918,6 +2241,26 @@ onMounted(() => {
   if (stageBoxRef.value) resizeObserver.observe(stageBoxRef.value)
   window.addEventListener('beforeunload', onBeforeUnload)
   window.addEventListener('keydown', onKeydown)
+  window.addEventListener('dragover', onDragOver)
+  window.addEventListener('dragleave', onDragLeave)
+  window.addEventListener('drop', onDrop)
+  window.addEventListener('paste', onPaste)
+  document.addEventListener('visibilitychange', onHidden)
+  findDraft()
+    .then((found) => {
+      if (!found || disposed || hasContent.value) return
+      const time = new Date(found.savedAt).toLocaleString(
+        route.params.lang === 'ja' ? 'ja' : 'zh',
+        {
+          month: 'long',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        },
+      )
+      draft.value = { time }
+    })
+    .catch(() => undefined)
   commitHistory()
   schedule()
 })
@@ -1929,6 +2272,12 @@ onBeforeUnmount(() => {
   window.clearTimeout(commitTimer)
   window.removeEventListener('beforeunload', onBeforeUnload)
   window.removeEventListener('keydown', onKeydown)
+  window.clearTimeout(draftTimer)
+  window.removeEventListener('dragover', onDragOver)
+  window.removeEventListener('dragleave', onDragLeave)
+  window.removeEventListener('drop', onDrop)
+  window.removeEventListener('paste', onPaste)
+  document.removeEventListener('visibilitychange', onHidden)
   closeResult()
   loadedPhotos.forEach(releasePhoto)
   layerCache.clear()

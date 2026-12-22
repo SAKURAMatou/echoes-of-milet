@@ -2,7 +2,13 @@ import { markRaw } from 'vue'
 
 import { context2d, createCanvas, loadImage, scaledCopy } from './photoSource'
 import type { PhotoEffectRenderer } from './photoEffects'
-import type { WallpaperMode, WallpaperPhoto, WallpaperRect, WallpaperSticker } from './types'
+import {
+  createId,
+  type WallpaperMode,
+  type WallpaperPhoto,
+  type WallpaperRect,
+  type WallpaperSticker,
+} from './types'
 
 export const MAX_STICKERS = 8
 /** 自由图层只在电脑上开放，可以更多、更清晰 */
@@ -13,8 +19,6 @@ const MAX_LAYER_EDGE = 2600
 export const MIN_SIZE = 6
 export const MAX_SIZE = 600
 
-let stickerCount = 0
-
 export function createSticker(
   kind: WallpaperSticker['kind'],
   name: string,
@@ -22,7 +26,7 @@ export function createSticker(
   options: Partial<WallpaperSticker> = {},
 ): WallpaperSticker {
   return {
-    id: `sticker-${(stickerCount += 1)}`,
+    id: createId('sticker'),
     kind,
     name,
     source: markRaw(source),

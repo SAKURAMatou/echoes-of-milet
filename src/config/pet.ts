@@ -103,6 +103,7 @@ export const PET_QUIET_ROUTES = new Set<string>([
   'miletAnniversary',
   'miletAnniversaryYear',
   'aboutMe',
+  'miletEchoRoom',
   'miletSongGuess',
   'miletSongGuessResult',
 ])

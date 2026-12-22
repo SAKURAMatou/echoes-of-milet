@@ -1,19 +1,24 @@
 <template>
   <div class="grid gap-5">
-    <div class="flex flex-wrap gap-2.5">
-      <EchoButton
-        variant="outline"
+    <div class="grid grid-cols-3 gap-1.5">
+      <WallpaperToolButton
+        icon="person"
+        :label="text.sticker.addSubject"
         :disabled="full || busy || !hasPhoto"
         @click="$emit('add-subject')"
-      >
-        {{ text.sticker.addSubject }}
-      </EchoButton>
-      <EchoButton variant="outline" :disabled="full || busy" @click="fileInputRef?.click()">
-        {{ text.sticker.addImage }}
-      </EchoButton>
-      <EchoButton variant="outline" :disabled="full || busy" @click="$emit('add-text')">
-        {{ text.sticker.addText }}
-      </EchoButton>
+      />
+      <WallpaperToolButton
+        icon="image"
+        :label="text.sticker.addImage"
+        :disabled="full || busy"
+        @click="fileInputRef?.click()"
+      />
+      <WallpaperToolButton
+        icon="text"
+        :label="text.sticker.addText"
+        :disabled="full || busy"
+        @click="$emit('add-text')"
+      />
       <input
         ref="fileInputRef"
         type="file"
@@ -27,6 +32,23 @@
     </p>
 
     <template v-if="sticker">
+      <div class="grid grid-cols-3 gap-1.5">
+        <WallpaperToolButton
+          row
+          icon="flip"
+          :label="text.flip"
+          :active="sticker.flip"
+          :aria-pressed="sticker.flip"
+          @click="sticker.flip = !sticker.flip"
+        />
+        <WallpaperToolButton row icon="front" :label="text.sticker.front" @click="$emit('front')" />
+        <WallpaperToolButton
+          row
+          icon="remove"
+          :label="text.sticker.remove"
+          @click="$emit('remove')"
+        />
+      </div>
       <WallpaperTextFields v-if="sticker.kind === 'text'" :sticker="sticker" />
       <WallpaperSlider
         v-model="sticker.size"
@@ -53,13 +75,6 @@
         <input v-model="sticker.shadow" type="checkbox" class="h-5 w-5 accent-echo-teal" />
         {{ text.sticker.shadow }}
       </label>
-      <div class="flex flex-wrap gap-x-5 gap-y-2">
-        <EchoButton variant="link" @click="sticker.flip = !sticker.flip">{{
-          text.flip
-        }}</EchoButton>
-        <EchoButton variant="link" @click="$emit('front')">{{ text.sticker.front }}</EchoButton>
-        <EchoButton variant="link" @click="$emit('remove')">{{ text.sticker.remove }}</EchoButton>
-      </div>
     </template>
   </div>
 </template>
@@ -67,13 +82,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import EchoButton from '@/components/interaction/EchoButton.vue'
 import { fillText, useWallpaperText } from '@/composables/lang/wallpaper'
 import { MAX_STICKERS } from '@/composables/wallpaper/stickers'
 import type { WallpaperSticker } from '@/composables/wallpaper/types'
 import WallpaperOutlineFields from './WallpaperOutlineFields.vue'
 import WallpaperSlider from './WallpaperSlider.vue'
 import WallpaperTextFields from './WallpaperTextFields.vue'
+import WallpaperToolButton from './WallpaperToolButton.vue'
 
 defineProps<{ full: boolean; busy: boolean; hasPhoto: boolean }>()
 const emit = defineEmits<{

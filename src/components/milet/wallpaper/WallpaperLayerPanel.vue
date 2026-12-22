@@ -1,34 +1,31 @@
 <template>
   <div class="grid gap-5">
     <div class="grid gap-2.5">
-      <div class="flex flex-wrap gap-2">
-        <button
-          type="button"
-          :class="chip()"
+      <div class="grid grid-cols-4 gap-1.5">
+        <WallpaperToolButton
+          icon="photo"
+          :label="text.layer.addPhoto"
           :disabled="full || busy || !hasPhoto"
           @click="$emit('add-photo')"
-        >
-          {{ text.layer.addPhoto }}
-        </button>
-        <button
-          type="button"
-          :class="chip()"
+        />
+        <WallpaperToolButton
+          icon="person"
+          :label="text.layer.addSubject"
           :disabled="full || busy || !hasPhoto"
           @click="$emit('add-subject')"
-        >
-          {{ text.layer.addSubject }}
-        </button>
-        <button type="button" :class="chip()" :disabled="full || busy" @click="$emit('add-text')">
-          {{ text.sticker.addText }}
-        </button>
-        <button
-          type="button"
-          :class="chip()"
+        />
+        <WallpaperToolButton
+          icon="text"
+          :label="text.sticker.addText"
+          :disabled="full || busy"
+          @click="$emit('add-text')"
+        />
+        <WallpaperToolButton
+          icon="image"
+          :label="text.layer.addImage"
           :disabled="full || busy"
           @click="fileInputRef?.click()"
-        >
-          {{ text.layer.addImage }}
-        </button>
+        />
         <input
           ref="fileInputRef"
           type="file"
@@ -59,17 +56,36 @@
 
     <fieldset v-if="hasPhoto">
       <legend class="mb-2 text-[0.86rem] font-bold">{{ text.layer.compositions }}</legend>
-      <div class="grid grid-cols-2 gap-2.5">
+      <!-- 画面上还没有内容时展示说明；有了内容就收成一排，把位置让给图层 -->
+      <div class="grid gap-1.5" :class="layers.length ? 'grid-cols-4' : 'grid-cols-2'">
         <button
           v-for="id in COMPOSITIONS"
           :key="id"
           type="button"
-          class="cursor-pointer rounded-control border border-echo-line-soft bg-white p-3 text-left hover:border-echo-teal/50 disabled:cursor-not-allowed disabled:opacity-40"
+          class="cursor-pointer rounded-control border border-echo-line-soft bg-white hover:border-echo-teal/50 disabled:cursor-not-allowed disabled:opacity-40"
+          :class="layers.length ? 'p-1.5 text-center' : 'p-2.5 text-left'"
           :disabled="busy || (id === 'fusion' && photoCount < 2)"
+          :title="text.layer.composition[id][1]"
           @click="$emit('compose', id)"
         >
-          <strong class="block text-[0.9rem]">{{ text.layer.composition[id][0] }}</strong>
-          <span class="mt-1 block text-[0.76rem] leading-snug text-echo-muted">
+          <svg
+            class="block w-full rounded-[3px] bg-echo-mist text-echo-teal-deep"
+            viewBox="0 0 64 36"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path v-for="shape in SKETCHES[id]" :key="shape[0]" :d="shape[0]" :opacity="shape[1]" />
+          </svg>
+          <strong
+            class="mt-1.5 block leading-tight"
+            :class="layers.length ? 'text-[0.74rem]' : 'text-[0.88rem]'"
+          >
+            {{ text.layer.composition[id][0] }}
+          </strong>
+          <span
+            v-if="!layers.length"
+            class="mt-1 block text-[0.76rem] leading-snug text-echo-muted"
+          >
             {{ text.layer.composition[id][1] }}
           </span>
         </button>
@@ -78,7 +94,7 @@
 
     <fieldset v-if="layers.length">
       <legend class="mb-2 text-[0.86rem] font-bold">{{ text.layer.list }}</legend>
-      <ul class="grid gap-1">
+      <ul ref="listRef" class="grid max-h-[17rem] gap-1 overflow-y-auto">
         <li
           v-for="layer in [...layers].reverse()"
           :key="layer.id"
@@ -92,6 +108,7 @@
           <button
             type="button"
             class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
+            data-row
             :aria-pressed="layer.id === activeId"
             @click="activeId = layer.id === activeId ? null : layer.id"
           >
@@ -156,17 +173,82 @@
       </ul>
     </fieldset>
 
-    <div v-if="active" class="grid gap-5 border-t border-echo-line-soft pt-5">
+    <div v-if="active" class="grid gap-4 border-t border-echo-line-soft pt-4">
+      <div class="grid grid-cols-4 gap-1.5">
+        <WallpaperToolButton icon="fill" :label="text.layer.fill" @click="$emit('fill')" />
+        <WallpaperToolButton icon="center" :label="text.layer.center" @click="$emit('center')" />
+        <WallpaperToolButton
+          icon="flip"
+          :label="text.flip"
+          :active="active.flip"
+          :aria-pressed="active.flip"
+          @click="active.flip = !active.flip"
+        />
+        <WallpaperToolButton
+          icon="copy"
+          :label="text.layer.duplicate"
+          :disabled="full"
+          @click="$emit('duplicate')"
+        />
+        <template v-if="active.kind === 'subject'">
+          <WallpaperToolButton
+            icon="brush"
+            :label="text.editMask"
+            :disabled="busy"
+            @click="$emit('edit-mask')"
+          />
+          <WallpaperToolButton
+            icon="fine"
+            :label="refined ? text.fine.redo : text.fine.action"
+            :disabled="busy"
+            @click="$emit('refine-mask')"
+          />
+        </template>
+        <WallpaperToolButton icon="remove" :label="text.layer.remove" @click="$emit('remove')" />
+      </div>
+
       <WallpaperTextFields v-if="active.kind === 'text'" :sticker="active" />
 
-      <fieldset class="grid gap-3">
-        <legend class="mb-2 text-[0.86rem] font-bold">{{ text.layer.blend }}</legend>
+      <WallpaperSegmented v-model="section" :items="sections" :label="text.layer.adjust" />
+
+      <div v-if="section === 'look'" class="grid gap-3">
+        <div class="grid grid-cols-2 gap-x-5 gap-y-2">
+          <WallpaperSlider
+            v-model="active.size"
+            :label="text.sticker.size"
+            :min="MIN_SIZE"
+            :max="400"
+            suffix="%"
+          />
+          <WallpaperSlider
+            v-model="active.rotation"
+            :label="text.sticker.rotation"
+            :min="-180"
+            :max="180"
+            suffix="°"
+          />
+          <WallpaperSlider
+            v-model="active.opacity"
+            class="col-span-2"
+            :label="text.sticker.opacity"
+            :min="5"
+            suffix="%"
+          />
+          <WallpaperOutlineFields class="col-span-2" :sticker="active" />
+          <label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-[0.86rem]">
+            <input v-model="active.shadow" type="checkbox" class="h-5 w-5 accent-echo-teal" />
+            {{ text.sticker.shadow }}
+          </label>
+        </div>
+      </div>
+
+      <div v-else-if="section === 'blend'" class="grid gap-3">
         <div class="flex flex-wrap gap-1.5">
           <button
             v-for="blend in BLENDS"
             :key="blend"
             type="button"
-            :class="chip(active.blend === blend, true)"
+            :class="chip(active.blend === blend)"
             :aria-pressed="active.blend === blend"
             @click="active.blend = blend"
           >
@@ -174,16 +256,9 @@
           </button>
         </div>
         <p class="text-[0.8rem] text-echo-muted">{{ text.layer.blends[active.blend][1] }}</p>
-        <WallpaperSlider
-          v-model="active.opacity"
-          :label="text.sticker.opacity"
-          :min="5"
-          suffix="%"
-        />
-      </fieldset>
+      </div>
 
-      <fieldset class="grid gap-3">
-        <legend class="mb-2 text-[0.86rem] font-bold">{{ text.layer.fade }}</legend>
+      <div v-else-if="section === 'fade'" class="grid gap-3">
         <div class="grid grid-cols-2 gap-x-5 gap-y-2">
           <WallpaperSlider
             v-for="key in FADES"
@@ -194,17 +269,16 @@
           />
         </div>
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" :class="chip(false, true)" @click="setFades(30)">
+          <button type="button" :class="chip()" @click="setFades(30)">
             {{ text.layer.fadeAll }}
           </button>
-          <button type="button" :class="chip(false, true)" @click="setFades(0)">
+          <button type="button" :class="chip()" @click="setFades(0)">
             {{ text.layer.fadeNone }}
           </button>
         </div>
-      </fieldset>
+      </div>
 
-      <fieldset class="grid gap-3">
-        <legend class="mb-2 text-[0.86rem] font-bold">{{ text.layer.color }}</legend>
+      <div v-else class="grid gap-3">
         <div class="flex items-end gap-3">
           <WallpaperSlider v-model="active.tintAmount" class="flex-1" :label="text.layer.tint" />
           <input
@@ -223,91 +297,55 @@
             :min="-100"
           />
         </div>
-      </fieldset>
-
-      <fieldset class="grid gap-3">
-        <legend class="mb-2 text-[0.86rem] font-bold">{{ text.layer.shape }}</legend>
-        <div class="grid grid-cols-2 gap-x-5 gap-y-2">
-          <WallpaperSlider
-            v-model="active.size"
-            :label="text.sticker.size"
-            :min="MIN_SIZE"
-            :max="400"
-            suffix="%"
-          />
-          <WallpaperSlider
-            v-model="active.rotation"
-            :label="text.sticker.rotation"
-            :min="-180"
-            :max="180"
-            suffix="°"
-          />
-          <WallpaperOutlineFields class="col-span-2" :sticker="active" />
-          <label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-[0.86rem]">
-            <input v-model="active.shadow" type="checkbox" class="h-5 w-5 accent-echo-teal" />
-            {{ text.sticker.shadow }}
-          </label>
-        </div>
-        <div class="flex flex-wrap gap-1.5">
-          <button type="button" :class="chip(false, true)" @click="$emit('fill')">
-            {{ text.layer.fill }}
-          </button>
-          <button
-            type="button"
-            :class="chip(active.flip, true)"
-            :aria-pressed="active.flip"
-            @click="active.flip = !active.flip"
-          >
-            {{ text.flip }}
-          </button>
-          <button
-            v-if="active.kind === 'subject'"
-            type="button"
-            :class="chip(false, true)"
-            @click="$emit('edit-mask')"
-          >
-            {{ text.editMask }}
-          </button>
-          <button
-            v-if="active.kind === 'subject'"
-            type="button"
-            :class="chip(false, true)"
-            :disabled="busy"
-            @click="$emit('refine-mask')"
-          >
-            {{ refined ? text.fine.redo : text.fine.action }}
-          </button>
-          <button
-            type="button"
-            :class="chip(false, true)"
-            :disabled="full"
-            @click="$emit('duplicate')"
-          >
-            {{ text.layer.duplicate }}
-          </button>
-          <button type="button" :class="chip(false, true)" @click="$emit('remove')">
-            {{ text.layer.remove }}
-          </button>
-        </div>
-      </fieldset>
-      <p class="text-[0.8rem] leading-relaxed text-echo-muted">{{ text.layer.shortcuts }}</p>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { useWallpaperText } from '@/composables/lang/wallpaper'
 import type { CompositionId } from '@/composables/wallpaper/compositions'
 import { MIN_SIZE } from '@/composables/wallpaper/stickers'
 import type { WallpaperBlend, WallpaperSticker } from '@/composables/wallpaper/types'
 import WallpaperOutlineFields from './WallpaperOutlineFields.vue'
+import WallpaperSegmented from './WallpaperSegmented.vue'
 import WallpaperSlider from './WallpaperSlider.vue'
 import WallpaperTextFields from './WallpaperTextFields.vue'
 import WallpaperThumb from './WallpaperThumb.vue'
+import WallpaperToolButton from './WallpaperToolButton.vue'
 
-const COMPOSITIONS: CompositionId[] = ['fusion', 'ghost', 'moodboard']
+const COMPOSITIONS: CompositionId[] = ['ghost', 'fusion', 'moodboard', 'lineup']
+/** 构图示意：每个形状是路径和不透明度 */
+const person = (x: number, top: number, width: number) =>
+  `M${x} ${top}a${width * 0.28} ${width * 0.28} 0 1 0 .01 0ZM${x - width / 2} 36V${top + width * 0.9}q0-${width * 0.26} ${width * 0.26}-${width * 0.26}h${width * 0.48}q${width * 0.26} 0 ${width * 0.26} ${width * 0.26}V36Z`
+const SKETCHES: Record<CompositionId, [path: string, opacity: number][]> = {
+  fusion: [
+    ['M0 0h30v36H0z', 0.55],
+    ['M22 0h22v36H22z', 0.35],
+    ['M38 0h26v36H38z', 0.55],
+  ],
+  ghost: [
+    [person(32, 2, 30), 0.22],
+    [person(11, 13, 14), 0.9],
+    [person(53, 13, 14), 0.9],
+  ],
+  moodboard: [
+    [
+      'M1 1h14v10H1zM17 1h18v10H17zM37 1h11v10H37zM50 1h13v10H50zM1 13h9v10H1zM12 13h15v10H12zM29 13h10v10H29zM41 13h22v10H41zM1 25h18v10H1zM21 25h12v10H21zM35 25h16v10H35zM53 25h10v10H53z',
+      0.25,
+    ],
+    [person(20, 11, 14), 0.9],
+    [person(43, 8, 16), 0.9],
+  ],
+  lineup: [
+    [person(51, 2, 28), 0.22],
+    [person(8, 14, 10), 0.8],
+    [person(20, 10, 11), 0.95],
+    [person(32, 14, 10), 0.8],
+  ],
+}
 const BLENDS: WallpaperBlend[] = [
   'source-over',
   'screen',
@@ -351,6 +389,7 @@ const emit = defineEmits<{
   compose: [id: CompositionId]
   reorder: [step: number, id: string]
   fill: []
+  center: []
   'edit-mask': []
   'refine-mask': []
   duplicate: []
@@ -363,11 +402,30 @@ const fine = defineModel<boolean>('fine', { required: true })
 const text = useWallpaperText()
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const active = computed(() => props.layers.find((layer) => layer.id === activeId.value) || null)
+/** 图层属性分组显示；换选其他图层时停在同一组，方便连续调整 */
+const section = ref<'look' | 'blend' | 'fade' | 'color'>('look')
+const sections = computed(() => [
+  { id: 'look' as const, label: text.value.layer.look },
+  { id: 'blend' as const, label: text.value.layer.blend },
+  { id: 'fade' as const, label: text.value.layer.fade },
+  { id: 'color' as const, label: text.value.layer.color },
+])
 
-function chip(selected = false, small = false) {
+// 在画面上点选图层后，列表里对应的一行也要看得到
+const listRef = ref<HTMLElement | null>(null)
+watch(activeId, async () => {
+  await nextTick()
+  const row = listRef.value?.querySelector<HTMLElement>('[aria-pressed="true"][data-row]')
+  const list = listRef.value
+  if (!row || !list) return
+  const [box, frame] = [row.getBoundingClientRect(), list.getBoundingClientRect()]
+  if (box.top < frame.top) list.scrollTop -= frame.top - box.top
+  else if (box.bottom > frame.bottom) list.scrollTop += box.bottom - frame.bottom
+})
+
+function chip(selected = false) {
   return [
-    'cursor-pointer rounded-full border font-bold disabled:cursor-not-allowed disabled:opacity-40',
-    small ? 'min-h-9 px-3 text-[0.8rem]' : 'min-h-11 px-4 text-[0.86rem]',
+    'min-h-9 cursor-pointer rounded-full border px-3 text-[0.8rem] font-bold',
     selected
       ? 'border-echo-teal-deep bg-echo-teal-deep text-white'
       : 'border-echo-line bg-white hover:border-echo-teal',

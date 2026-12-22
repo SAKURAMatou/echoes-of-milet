@@ -28,8 +28,15 @@ export function createHistory<T>(limit = 40) {
     return target.snapshot
   }
 
+  /** 换成一份全新的内容，之前的步骤不再能撤销 */
+  function reset() {
+    entries.value = []
+    cursor.value = -1
+  }
+
   return {
     commit,
+    reset,
     undo: () => step(-1),
     redo: () => step(1),
     snapshots: () => entries.value.map((entry) => entry.snapshot),

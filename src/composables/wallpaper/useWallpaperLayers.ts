@@ -4,6 +4,8 @@ import {
   cutoutPhotos,
   fusionLayers,
   ghostLayers,
+  lineupLayers,
+  lineupPhotos,
   MAX_PEOPLE,
   moodboardLayers,
   type Composition,
@@ -22,13 +24,14 @@ import {
   replaceSubject,
 } from './stickers'
 import { createTextSticker } from './stickerText'
-import type {
-  WallpaperMode,
-  WallpaperPhoto,
-  WallpaperSettings,
-  WallpaperSize,
-  WallpaperSticker,
-  WallpaperTile,
+import {
+  createId,
+  type WallpaperMode,
+  type WallpaperPhoto,
+  type WallpaperSettings,
+  type WallpaperSize,
+  type WallpaperSticker,
+  type WallpaperTile,
 } from './types'
 
 /** 失败原因，由页面换成对应语言的提示 */
@@ -49,8 +52,6 @@ interface Options {
   report: (issue: LayerIssue | null) => void
   disposed: () => boolean
 }
-
-let copyCount = 0
 
 /** 贴图和自由图层的增删、排序；两种模式各有一份列表，切换时互不影响 */
 export function useWallpaperLayers(options: Options) {
@@ -152,6 +153,17 @@ export function useWallpaperLayers(options: Options) {
           width,
           height,
         )
+      } else if (id === 'lineup') {
+        const wide = width > height
+        const people = lineupPhotos(photos.value, wide)
+        for (const photo of new Set([photos.value[0], ...people])) await options.extract(photo)
+        if (options.disposed()) return
+        // 个别照片没有识别到人物时跳过它，全都没有才提示
+        if (!people.some((photo) => photo.subject)) {
+          options.report({ code: 'no-subject' })
+          return
+        }
+        composition = lineupLayers(options.renderer(), photos.value, width, height)
       } else {
         for (const photo of new Set([photos.value[0], ...cutoutPhotos(photos.value)])) {
           if (!(await ensureSubject(photo))) return
@@ -178,6 +190,10 @@ export function useWallpaperLayers(options: Options) {
     sticker.size = clampSize(coverSize(sticker, size.value.width, size.value.height))
   }
 
+  function center() {
+    if (activeSticker.value) activeSticker.value.x = activeSticker.value.y = 0.5
+  }
+
   /** 正数往上层移，负数往下层移，Infinity 移到最上层 */
   function reorder(step: number, id = activeId.value) {
     const list = stickers.value
@@ -192,7 +208,7 @@ export function useWallpaperLayers(options: Options) {
     if (!sticker || full.value) return
     const copy = {
       ...sticker,
-      id: `${sticker.id}-copy-${(copyCount += 1)}`,
+      id: createId('sticker'),
       x: sticker.x + 0.03,
       y: sticker.y + 0.03,
     }
@@ -230,6 +246,7 @@ export function useWallpaperLayers(options: Options) {
     compose,
     transform,
     fill,
+    center,
     reorder,
     duplicate,
     remove,

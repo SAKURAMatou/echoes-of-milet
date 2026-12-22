@@ -1,10 +1,5 @@
 export const SONG_GUESS_TEXT = {
   jp: {
-    homeTitle: 'Song Guess Challenge',
-    homeDescription:
-      '新しいインタラクティブなエコールーム。難易度を選び、音源を聴いて、制限時間内に曲名を当てます。',
-    homeCta: '曲当てに挑戦',
-    homeMeta: '10問 / 即時フィードバック',
     introEyebrow: 'echo room',
     introTitle: 'Song Guess Challenge',
     introLead: 'miletの楽曲クリップを聴いて、カウントダウンが終わる前に正しい曲名を選びます。',
@@ -52,10 +47,6 @@ export const SONG_GUESS_TEXT = {
     replay: 'Replay the echoes',
   },
   zh: {
-    homeTitle: 'Song Guess Challenge',
-    homeDescription: '新增的互动回声室。选择难度，听一段音频，在倒计时结束前猜出是哪首歌。',
-    homeCta: '开始听歌识曲',
-    homeMeta: '10 questions / instant feedback',
     introEyebrow: 'echo room',
     introTitle: 'Song Guess Challenge',
     introLead: '听一段 milet 的歌曲片段，在倒计时结束前选择正确曲目。',
