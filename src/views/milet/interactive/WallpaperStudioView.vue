@@ -107,7 +107,7 @@
                   @dragging="overlayDragging = $event"
                 />
                 <p
-                  v-if="mode === 'grid' ? !photos.length : !stickers.length && !tilesShown"
+                  v-if="mode === 'grid' ? !photos.length : !stickers.length && !backdropShown"
                   class="pointer-events-none absolute inset-0 grid place-items-center p-4 text-center text-sm text-echo-muted"
                 >
                   {{ mode === 'grid' ? text.emptyStage : text.mode.emptyLayers }}
@@ -595,7 +595,7 @@
                 <label class="grid gap-1.5 text-[0.86rem]">
                   {{ text.size }}
                   <select
-                    v-model="sizeId"
+                    v-model="chosenSize"
                     class="h-11 rounded-control border border-echo-line bg-white px-3 text-base"
                   >
                     <option v-for="size in sizes" :key="size.id" :value="size.id">
@@ -667,6 +667,13 @@
                     {{ text.backdropNote }}
                   </p>
                 </WallpaperBackdropPanel>
+                <WallpaperTexturePanel
+                  :settings="settings"
+                  :image="textureImage"
+                  :grid="mode === 'grid'"
+                  :sample="textureSample"
+                  @upload="addTexture"
+                />
                 <template v-if="mode === 'layers'">
                   <WallpaperSlider v-model="settings.vignette" :label="text.vignette" />
                   <WallpaperSlider v-model="settings.grain" :label="text.grain" />
@@ -764,6 +771,7 @@ import WallpaperMaskEditor from '@/components/milet/wallpaper/WallpaperMaskEdito
 import WallpaperDividerPanel from '@/components/milet/wallpaper/WallpaperDividerPanel.vue'
 import WallpaperStageOverlay from '@/components/milet/wallpaper/WallpaperStageOverlay.vue'
 import WallpaperStickerPanel from '@/components/milet/wallpaper/WallpaperStickerPanel.vue'
+import WallpaperTexturePanel from '@/components/milet/wallpaper/WallpaperTexturePanel.vue'
 import WallpaperThumb from '@/components/milet/wallpaper/WallpaperThumb.vue'
 import WallpaperSlider from '@/components/milet/wallpaper/WallpaperSlider.vue'
 import { fillText, useWallpaperText } from '@/composables/lang/wallpaper'
@@ -795,6 +803,8 @@ import {
   createPhotoFromFile,
   PhotoError,
   releasePhoto,
+  context2d,
+  createCanvas,
 } from '@/composables/wallpaper/photoSource'
 import {
   applyPreset,
@@ -809,6 +819,13 @@ import {
   normalizeRotation,
   stickerBox,
 } from '@/composables/wallpaper/stickers'
+import { createRefit } from '@/composables/wallpaper/refit'
+import {
+  createTextureImage,
+  hasTexture,
+  renderTexture,
+  textureKey,
+} from '@/composables/wallpaper/textures'
 import {
   createTile,
   createTileFromFile,
@@ -828,6 +845,7 @@ import {
   type WallpaperPhoto,
   type WallpaperSize,
   type WallpaperSticker,
+  type WallpaperTextureKind,
   type WallpaperTile,
 } from '@/composables/wallpaper/types'
 
@@ -869,6 +887,8 @@ const pickerTarget = ref<'photos' | 'tiles'>('photos')
 /** 铺底用的小图，整组替换，不会原地修改 */
 const tiles = shallowRef<WallpaperTile[]>([])
 const loadingTiles = ref(false)
+/** 用户自己上传的纹理图 */
+const textureImage = shallowRef<WallpaperTile | null>(null)
 const maskEditorOpen = ref(false)
 const loadingPhotos = ref(false)
 const exporting = ref(false)
@@ -949,8 +969,12 @@ const {
 })
 /** 自由图层里只放文字也可以保存 */
 const tilesShown = computed(() => settings.backdropMode === 'tiles' && tiles.value.length > 0)
+/** 自由图层里只有铺底或纹理也算一张完整的壁纸 */
+const backdropShown = computed(
+  () => tilesShown.value || (mode.value === 'layers' && hasTexture(settings, textureImage.value)),
+)
 const hasContent = computed(
-  () => photos.value.length > 0 || stickers.value.length > 0 || tilesShown.value,
+  () => photos.value.length > 0 || stickers.value.length > 0 || backdropShown.value,
 )
 const stage = computed(() => {
   const scale = Math.min(stageBox.width / size.value.width, stageBox.height / size.value.height)
@@ -1011,6 +1035,7 @@ function chipClass(selected = false) {
 
 let renderer: PhotoEffectRenderer | null = null
 let backdropCache: { key: string; canvas: HTMLCanvasElement } | null = null
+let textureCache: { key: string; canvas: HTMLCanvasElement } | null = null
 let frame = 0
 let disposed = false
 const layerCache = new Map<string, { key: string; layers: PhotoLayers }>()
@@ -1022,6 +1047,7 @@ function getRenderer() {
     layerCache.clear()
     stickerCache.clear()
     backdropCache = null
+    textureCache = null
   }
   return renderer
 }
@@ -1042,6 +1068,56 @@ function cachedBackdrop(effects: PhotoEffectRenderer, width: number, height: num
   return backdropCache.canvas
 }
 
+/** 预览按不低于 1280 的尺寸生成再缩小，细纹和导出的观感更接近 */
+function cachedTexture(effects: PhotoEffectRenderer, width: number, height: number) {
+  if (!hasTexture(settings, textureImage.value)) return null
+  const scale = Math.max(1, 1280 / Math.max(width, height))
+  const [w, h] = [Math.round(width * scale), Math.round(height * scale)]
+  const key = `${w}x${h}/${textureKey(settings, textureImage.value)}`
+  if (textureCache?.key !== key) {
+    const canvas = renderTexture(effects, settings, textureImage.value, w, h)
+    textureCache = canvas && { key, canvas }
+  }
+  return textureCache?.canvas ?? null
+}
+
+function textureSample(kind: WallpaperTextureKind) {
+  try {
+    const sample = { texture: kind, textureScale: kind === 'leak' ? 100 : 260, textureSeed: 1 }
+    const texture = renderTexture(getRenderer(), sample, null, 224, 256)
+    if (!texture || kind === 'leak') return texture
+    // 叠在浅灰底上，小样才接近实际效果
+    const canvas = createCanvas(224, 256)
+    const context = context2d(canvas)
+    context.fillStyle = '#c9ced3'
+    context.fillRect(0, 0, 224, 256)
+    context.globalCompositeOperation = 'hard-light'
+    context.drawImage(texture, 0, 0)
+    return canvas
+  } catch {
+    return null
+  }
+}
+
+async function addTexture(file: File) {
+  messages.value = []
+  try {
+    const { image, blend } = await createTextureImage(file)
+    if (disposed) return
+    textureImage.value = image
+    Object.assign(settings, {
+      texture: 'image',
+      textureBlend: blend,
+      textureStrength: 70,
+      textureScale: 100,
+      textureScope: mode.value === 'grid' ? 'all' : 'backdrop',
+    })
+  } catch (error) {
+    const code = error instanceof PhotoError ? error.code : 'decode'
+    messages.value.push(fillText(text.value.errors[code], { name: file.name }))
+  }
+}
+
 function draw() {
   frame = 0
   const canvas = stageRef.value
@@ -1056,6 +1132,7 @@ function draw() {
     composeWallpaper(canvas, {
       stickers: stickers.value,
       backdrop: cachedBackdrop(effects, width, height),
+      texture: cachedTexture(effects, width, height),
       width,
       height,
       layout: activeLayout.value,
@@ -1083,7 +1160,9 @@ function schedule() {
   if (!frame) frame = requestAnimationFrame(draw)
 }
 
-watch([photos, stickers, tiles, settings, stage, activeLayout], schedule, { deep: true })
+watch([photos, stickers, tiles, textureImage, settings, stage, activeLayout], schedule, {
+  deep: true,
+})
 
 /* ---------- 撤销 ---------- */
 
@@ -1096,6 +1175,7 @@ interface StudioSnapshot {
   mode: WallpaperMode
   stickers: Record<WallpaperMode, WallpaperSticker[]>
   tiles: WallpaperTile[]
+  textureImage: WallpaperTile | null
   settings: typeof settings
   layout: WallpaperLayout
   layoutIndex: number
@@ -1130,6 +1210,7 @@ function takeSnapshot(): StudioSnapshot {
       layers: copyStickers(stickerLists.layers),
     },
     tiles: tiles.value,
+    textureImage: textureImage.value,
     settings: { ...settings },
     layout: layout.value,
     layoutIndex: layoutIndex.value,
@@ -1154,6 +1235,7 @@ function snapshotKey(snapshot: StudioSnapshot) {
       source: null,
     })),
     snapshot.tiles.map(({ id }) => id),
+    snapshot.textureImage?.id,
     snapshot.settings,
     snapshot.layout,
     snapshot.device,
@@ -1216,6 +1298,7 @@ function travel(direction: 'undo' | 'redo') {
   stickerLists.layers = copyStickers(snapshot.stickers.layers)
   if (!tabs.value.some((tab) => tab === activeTab.value)) activeTab.value = 'photos'
   tiles.value = snapshot.tiles
+  textureImage.value = snapshot.textureImage
   Object.assign(settings, snapshot.settings)
   layout.value = snapshot.layout
   layoutIndex.value = snapshot.layoutIndex
@@ -1264,7 +1347,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 watch(
-  [photos, stickerLists, tiles, mode, settings, layout, size],
+  [photos, stickerLists, tiles, textureImage, mode, settings, layout, size],
   () => {
     if (hasContent.value) unsaved.value = true
     queueCommit()
@@ -1518,10 +1601,26 @@ async function openDividerPanel() {
   window.scrollBy({ top: panel.top - stageBottom - 12, behavior: reduced ? 'auto' : 'smooth' })
 }
 
+const refit = createRefit()
+
+/** 换尺寸时让铺到边缘的照片图层跟着新比例缩放，避免两侧露底 */
+function resize(action: () => void) {
+  const from = size.value
+  action()
+  refit(stickerLists.layers, from, size.value)
+}
+
+const chosenSize = computed({
+  get: () => sizeId.value,
+  set: (value) => resize(() => (sizeId.value = value)),
+})
+
 function chooseDevice(value: WallpaperDevice) {
-  device.value = value
-  chooseLayout(0)
-  sizeId.value = deviceSize.value?.device === value ? 'device' : WALLPAPER_SIZES[value][0].id
+  resize(() => {
+    device.value = value
+    chooseLayout(0)
+    sizeId.value = deviceSize.value?.device === value ? 'device' : WALLPAPER_SIZES[value][0].id
+  })
 }
 
 /* ---------- 手势 ---------- */
@@ -1666,6 +1765,7 @@ async function save() {
         photos: photos.value,
         stickers: stickers.value,
         tiles: tiles.value,
+        textureImage: textureImage.value,
         settings,
       },
       format.value,

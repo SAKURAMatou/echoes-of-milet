@@ -4,6 +4,7 @@ import { averageTone, type PhotoEffectRenderer, type PhotoLayers } from './photo
 import { context2d, createCanvas } from './photoSource'
 import { drawLayer, renderLayerImage, type LayerImage } from './layerImage'
 import { stickerBox } from './stickers'
+import { renderTexture } from './textures'
 import { renderTiles } from './tiles'
 import type {
   WallpaperLayout,
@@ -71,6 +72,20 @@ export function backdropPhotoOf(photos: WallpaperPhoto[], settings: WallpaperSet
   return photos.find((photo) => photo.id === settings.backdropPhoto) || photos[0] || null
 }
 
+function drawTexture(
+  context: CanvasRenderingContext2D,
+  texture: HTMLCanvasElement,
+  settings: WallpaperSettings,
+  width: number,
+  height: number,
+) {
+  context.save()
+  context.globalCompositeOperation = settings.textureBlend
+  context.globalAlpha = settings.textureStrength / 100
+  context.drawImage(texture, 0, 0, width, height)
+  context.restore()
+}
+
 export interface ComposeInput {
   width: number
   height: number
@@ -81,13 +96,16 @@ export interface ComposeInput {
   settings: WallpaperSettings
   /** 底色选择照片模糊时传入，铺满整个画面 */
   backdrop: HTMLCanvasElement | null
+  /** 已按画面比例生成好的纹理 */
+  texture: HTMLCanvasElement | null
   layersOf: (photo: WallpaperPhoto, drawnEdge: number) => PhotoLayers
   imageOf: (sticker: WallpaperSticker, drawnEdge: number) => LayerImage
 }
 
 /** 预览和导出共用同一套绘制逻辑，只是画布尺寸不同 */
 export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput) {
-  const { width, height, layout, photos, stickers, settings, backdrop, layersOf, imageOf } = input
+  const { width, height, layout, photos, stickers, settings, layersOf, imageOf } = input
+  const { backdrop, texture } = input
   if (canvas.width !== width) canvas.width = width
   if (canvas.height !== height) canvas.height = height
   const context = context2d(canvas)
@@ -116,6 +134,10 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
     )
     context.fillStyle = `rgba(0, 0, 0, ${(dim / 100) * 0.9})`
     context.fillRect(0, 0, width, height)
+  }
+
+  if (texture && settings.textureScope === 'backdrop') {
+    drawTexture(context, texture, settings, width, height)
   }
 
   cells.forEach((cell, index) => {
@@ -161,6 +183,10 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
     drawLayer(context, sticker, imageOf(sticker, Math.max(box.width, box.height)), width, height)
   }
 
+  if (texture && settings.textureScope === 'all') {
+    drawTexture(context, texture, settings, width, height)
+  }
+
   if (settings.vignette > 0) {
     const gradient = context.createRadialGradient(
       width / 2,
@@ -195,7 +221,10 @@ export type WallpaperFormat = 'image/png' | 'image/jpeg'
 
 export async function exportWallpaper(
   renderer: PhotoEffectRenderer,
-  input: Omit<ComposeInput, 'layersOf' | 'imageOf' | 'backdrop'> & { tiles: WallpaperTile[] },
+  input: Omit<ComposeInput, 'layersOf' | 'imageOf' | 'backdrop' | 'texture'> & {
+    tiles: WallpaperTile[]
+    textureImage: WallpaperTile | null
+  },
   type: WallpaperFormat,
 ): Promise<Blob> {
   const canvas = createCanvas(input.width, input.height)
@@ -216,10 +245,12 @@ export async function exportWallpaper(
       : backdropPhoto
         ? renderer.blurredBackdrop(backdropPhoto, settings.backdropBlur)
         : null
+  const texture = renderTexture(renderer, settings, input.textureImage, width, height)
   try {
     composeWallpaper(canvas, {
       ...input,
       backdrop,
+      texture,
       layersOf: (photo, drawnEdge) => {
         const edge = Math.ceil(
           drawnEdge * (photo.effect.popOut ? photo.effect.subjectScale / 100 : 1),
@@ -243,6 +274,7 @@ export async function exportWallpaper(
     canvas.width = canvas.height = 0
     release()
     if (backdrop) backdrop.width = backdrop.height = 0
+    if (texture) texture.width = texture.height = 0
     for (const { base, subject } of temporary) {
       base.width = base.height = 0
       if (subject) subject.width = subject.height = 0

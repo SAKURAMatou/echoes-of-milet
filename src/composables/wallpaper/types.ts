@@ -59,6 +59,16 @@ export interface WallpaperEffect {
   warmth: number
 }
 
+export type WallpaperTextureKind =
+  | 'marble'
+  | 'paper'
+  | 'crumple'
+  | 'linen'
+  | 'plaster'
+  | 'film'
+  | 'leak'
+export type WallpaperTextureBlend = 'hard-light' | 'soft-light' | 'multiply' | 'screen'
+
 export interface WallpaperSettings {
   /** 间距、外边距、圆角都是画面短边的百分比 */
   gap: number
@@ -86,6 +96,15 @@ export interface WallpaperSettings {
   tileSaturation: number
   tileTint: string
   tileTintAmount: number
+  /** 叠在背景或整张画面上的纹理 */
+  texture: 'none' | 'image' | WallpaperTextureKind
+  textureScope: 'backdrop' | 'all'
+  textureBlend: WallpaperTextureBlend
+  /** 0–100 */
+  textureStrength: number
+  /** 纹路大小，百分比 */
+  textureScale: number
+  textureSeed: number
   vignette: number
   grain: number
   /** 0–100，把所有照片往共同色调拉近的程度 */
@@ -256,6 +275,12 @@ export function createSettings(): WallpaperSettings {
     tileTintAmount: 0,
     vignette: 0,
     grain: 0,
+    texture: 'none',
+    textureScope: 'backdrop',
+    textureBlend: 'hard-light',
+    textureStrength: 60,
+    textureScale: 100,
+    textureSeed: 1,
     unify: 0,
   }
 }

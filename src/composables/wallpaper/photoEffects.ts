@@ -1,4 +1,5 @@
 import { createCanvas } from './photoSource'
+import { TEXTURE_FRAGMENT } from './textureShader'
 import type { ToneStats, WallpaperBackground, WallpaperPhoto, WallpaperSticker } from './types'
 
 /** 模糊始终在固定尺寸上计算，预览和导出的虚化程度才会一致 */
@@ -372,6 +373,33 @@ export class PhotoEffectRenderer {
     gl.uniform1f(uniform('tintAmount'), sticker.tintAmount / 100)
     this.draw(null, width, height)
     const output = createCanvas(width, height)
+    output.getContext('2d')?.drawImage(canvas, 0, 0)
+    return output
+  }
+
+  /** 生成内置纹理；着色器较大，第一次用到时才编译 */
+  texture(kind: number, width: number, height: number, zoom: number, seed: number) {
+    const { gl, canvas } = this
+    if (!this.programs.has('texture')) {
+      this.programs.set('texture', this.createProgram(TEXTURE_FRAGMENT))
+    }
+    const scale = Math.min(1, this.maxEdge / Math.max(width, height))
+    canvas.width = Math.max(1, Math.round(width * scale))
+    canvas.height = Math.max(1, Math.round(height * scale))
+    const short = Math.min(canvas.width, canvas.height)
+    const uniform = this.use('texture')
+    gl.uniform1i(uniform('kind'), kind)
+    gl.uniform2f(
+      uniform('extent'),
+      width / Math.min(width, height),
+      height / Math.min(width, height),
+    )
+    // 换编号就是移到同一片无限纹理的另一处
+    gl.uniform2f(uniform('shift'), (seed * 7.31) % 97, (seed * 13.77) % 89)
+    gl.uniform1f(uniform('zoom'), zoom)
+    gl.uniform1f(uniform('pixel'), 1 / (short * zoom))
+    this.draw(null, canvas.width, canvas.height)
+    const output = createCanvas(canvas.width, canvas.height)
     output.getContext('2d')?.drawImage(canvas, 0, 0)
     return output
   }

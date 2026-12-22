@@ -10,9 +10,13 @@ const TILE_EDGE = 800
 
 let tileCount = 0
 
-export async function createTile(url: string, name: string): Promise<WallpaperTile> {
+export async function createTile(
+  url: string,
+  name: string,
+  maxEdge = TILE_EDGE,
+): Promise<WallpaperTile> {
   const image = await loadImage(url)
-  const source = scaledCopy(image, image.naturalWidth, image.naturalHeight, TILE_EDGE)
+  const source = scaledCopy(image, image.naturalWidth, image.naturalHeight, maxEdge)
   image.src = ''
   return { id: `tile-${(tileCount += 1)}`, name, source: markRaw(source) }
 }
