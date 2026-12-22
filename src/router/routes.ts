@@ -227,6 +227,18 @@ export const routes: RouteRecordRaw[] = [
             component: () => import('@/views/milet/interactive/SongGuessResultView.vue'),
           },
           {
+            // 原型阶段：只能通过地址访问，暂不放进菜单和首页入口
+            path: 'interactive/wallpaper',
+            name: 'miletWallpaper',
+            meta: {
+              renderMode: 'csr',
+              widePage: true,
+              interactionPreset: 'quiet',
+              showEchoProgress: false,
+            },
+            component: () => import('@/views/milet/interactive/WallpaperStudioView.vue'),
+          },
+          {
             path: 'pilgrimage',
             name: 'miletPilgrimage',
             meta: {

@@ -29,6 +29,7 @@
     "@fontsource/noto-serif-sc": "^5.3.2",
     "@fontsource/shippori-mincho": "^5.3.1",
     "@jsquash/webp": "1.5.0",
+    "@mediapipe/tasks-vision": "0.10.21",
     "@tailwindcss/vite": "^4.1.8",
     "axios": "^1.10.0",
     "leaflet": "1.9.4",
