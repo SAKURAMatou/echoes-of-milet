@@ -4,6 +4,7 @@ import type { ImageSegmenter } from '@mediapipe/tasks-vision'
 import wasmBinaryPath from '../../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm?url'
 import wasmLoaderPath from '../../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.js?url'
 
+import { keepMainSubjects } from './maskShapes'
 import { context2d, createCanvas } from './photoSource'
 import type { WallpaperRect } from './types'
 
@@ -101,41 +102,6 @@ function refineEdges(mask: Float32Array, pixels: Uint8ClampedArray, width: numbe
   return output
 }
 
-/** 去掉零散的误识别（灯光、麦克风架等）：只保留最大的一块，以及面积与它相当的其他人 */
-function keepMainSubjects(mask: Float32Array, width: number, height: number) {
-  const labels = new Int32Array(mask.length)
-  const stack = new Int32Array(mask.length)
-  const areas = [0]
-  for (let start = 0; start < mask.length; start += 1) {
-    if (labels[start] || mask[start] < 0.15) continue
-    const label = areas.length
-    let size = 1
-    let area = 0
-    stack[0] = start
-    labels[start] = label
-    while (size) {
-      const index = stack[(size -= 1)]
-      const x = index % width
-      if (mask[index] > 0.5) area += 1
-      const visit = (next: number) => {
-        if (labels[next] || mask[next] < 0.15) return
-        labels[next] = label
-        stack[size] = next
-        size += 1
-      }
-      if (x > 0) visit(index - 1)
-      if (x < width - 1) visit(index + 1)
-      if (index >= width) visit(index - width)
-      if (index < width * (height - 1)) visit(index + width)
-    }
-    areas.push(area)
-  }
-  const threshold = areas.reduce((max, area) => Math.max(max, area), 0) * 0.12
-  for (let i = 0; i < mask.length; i += 1) {
-    if (areas[labels[i]] < threshold || !labels[i]) mask[i] = 0
-  }
-}
-
 /** 人物范围；按行列累计而不是取极值，避免零星误识别把范围撑大 */
 export function measureSubject(mask: HTMLCanvasElement): WallpaperRect | null {
   const sample = createCanvas(96, 96)
@@ -196,7 +162,7 @@ export async function extractSubject(photo: HTMLCanvasElement): Promise<SubjectM
     }
   }
   result.close()
-  keepMainSubjects(coarse, width, height)
+  keepMainSubjects(coarse, width)
 
   const refined = refineEdges(coarse, pixels.data, width, height)
   for (let i = 0; i < refined.length; i += 1) {

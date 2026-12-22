@@ -38,3 +38,5 @@ test2.html
 test3.html
 /agent
 .wrangler/
+# 构建前由 scripts/fetch-matting-model.mjs 下载
+/public/wallpaper/matting/

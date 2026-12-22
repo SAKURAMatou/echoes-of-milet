@@ -38,8 +38,23 @@
         />
       </div>
       <p class="text-[0.8rem] leading-relaxed text-echo-muted" role="status">
-        {{ busy ? text.layer.working : text.layer.addNote }}
+        {{ busy ? status || text.layer.working : text.layer.addNote }}
       </p>
+      <label
+        v-if="hasPhoto"
+        class="flex min-h-11 cursor-pointer items-center gap-2.5 text-[0.86rem] font-bold"
+      >
+        <input
+          v-model="fine"
+          type="checkbox"
+          class="h-5 w-5 shrink-0 accent-echo-teal"
+          :disabled="busy"
+        />
+        <span>
+          {{ text.fine.auto }}
+          <span class="block text-[0.76rem] font-normal text-echo-muted">{{ text.fine.note }}</span>
+        </span>
+      </label>
     </div>
 
     <fieldset v-if="hasPhoto">
@@ -254,6 +269,15 @@
             {{ text.editMask }}
           </button>
           <button
+            v-if="active.kind === 'subject'"
+            type="button"
+            :class="chip(false, true)"
+            :disabled="busy"
+            @click="$emit('refine-mask')"
+          >
+            {{ refined ? text.fine.redo : text.fine.action }}
+          </button>
+          <button
             type="button"
             :class="chip(false, true)"
             :disabled="full"
@@ -314,6 +338,10 @@ const props = defineProps<{
   busy: boolean
   hasPhoto: boolean
   photoCount: number
+  /** 抠图进度，为空时显示通用的处理提示 */
+  status: string
+  /** 选中的人物已经是精细抠图 */
+  refined: boolean
 }>()
 const emit = defineEmits<{
   'add-photo': []
@@ -324,10 +352,13 @@ const emit = defineEmits<{
   reorder: [step: number, id: string]
   fill: []
   'edit-mask': []
+  'refine-mask': []
   duplicate: []
   remove: []
 }>()
 const activeId = defineModel<string | null>('activeId', { required: true })
+/** 之后抠人物都用精细模型 */
+const fine = defineModel<boolean>('fine', { required: true })
 
 const text = useWallpaperText()
 const fileInputRef = ref<HTMLInputElement | null>(null)

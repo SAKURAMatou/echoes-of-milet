@@ -502,13 +502,22 @@
                       {{ text.editMask }}
                     </EchoButton>
                     <EchoButton
+                      class="max-lg:hidden"
+                      variant="outline"
+                      :disabled="active.maskStatus === 'loading'"
+                      @click="refineMask(active)"
+                    >
+                      {{ active.fineMask ? text.fine.redo : text.fine.action }}
+                    </EchoButton>
+                    <EchoButton
                       variant="link"
                       :disabled="active.maskStatus === 'loading'"
-                      @click="extract(active, true)"
+                      @click="extract(active, true, false)"
                     >
                       {{ text.retryMask }}
                     </EchoButton>
                   </div>
+                  <p class="text-[0.8rem] text-echo-muted max-lg:hidden">{{ text.fine.note }}</p>
                 </template>
               </template>
 
@@ -528,9 +537,12 @@
               <WallpaperLayerPanel
                 v-else-if="activeTab === 'layers'"
                 v-model:active-id="activeStickerId"
+                v-model:fine="fineMatting"
+                :status="mattingMessage"
+                :refined="Boolean(layerPhoto?.fineMask)"
                 :layers="stickers"
                 :full="stickersFull"
-                :busy="addingSticker"
+                :busy="addingSticker || Boolean(matting)"
                 :has-photo="Boolean(active)"
                 :photo-count="photos.length"
                 @add-photo="addPhotoLayer"
@@ -541,6 +553,7 @@
                 @reorder="reorderSticker"
                 @fill="fillSticker"
                 @edit-mask="editLayerMask"
+                @refine-mask="refineLayerMask"
                 @duplicate="duplicateSticker"
                 @remove="removeSticker"
               />
@@ -819,6 +832,7 @@ import {
   normalizeRotation,
   stickerBox,
 } from '@/composables/wallpaper/stickers'
+import type { MattingProgress } from '@/composables/wallpaper/fineMask'
 import { createRefit } from '@/composables/wallpaper/refit'
 import {
   createTextureImage,
@@ -837,6 +851,7 @@ import { useWallpaperLayers } from '@/composables/wallpaper/useWallpaperLayers'
 import {
   createPlacement,
   createSettings,
+  featherFor,
   needsMask,
   type WallpaperBackground,
   type WallpaperDevice,
@@ -890,6 +905,8 @@ const loadingTiles = ref(false)
 /** 用户自己上传的纹理图 */
 const textureImage = shallowRef<WallpaperTile | null>(null)
 const maskEditorOpen = ref(false)
+const fineMatting = ref(false)
+const matting = shallowRef<MattingProgress | null>(null)
 const loadingPhotos = ref(false)
 const exporting = ref(false)
 const unsupported = ref(false)
@@ -1007,8 +1024,19 @@ const lowResolution = computed<(number | string)[]>(() => {
     .filter(Boolean)
 })
 
+const mattingMessage = computed(() => {
+  if (!matting.value) return ''
+  if (matting.value.phase === 'running') return text.value.fine.running
+  return fillText(text.value.fine.download, { percent: matting.value.percent })
+})
+
+/** 选中的人物图层来自哪张照片；照片已移除时为空 */
+const layerPhoto = computed(() =>
+  photos.value.find((photo) => photo.id === activeSticker.value?.photoId),
+)
+
 const maskMessage = computed(() => {
-  if (active.value?.maskStatus === 'loading') return text.value.maskLoading
+  if (active.value?.maskStatus === 'loading') return mattingMessage.value || text.value.maskLoading
   if (active.value?.maskStatus === 'empty') return text.value.maskEmpty
   if (active.value?.maskStatus === 'error') return text.value.maskError
   return ''
@@ -1169,7 +1197,7 @@ watch([photos, stickers, tiles, textureImage, settings, stage, activeLayout], sc
 interface StudioSnapshot {
   photos: Pick<
     WallpaperPhoto,
-    'placement' | 'effect' | 'mask' | 'maskEdits' | 'maskStatus' | 'subject'
+    'placement' | 'effect' | 'mask' | 'maskEdits' | 'maskStatus' | 'fineMask' | 'subject'
   >[]
   sources: WallpaperPhoto[]
   mode: WallpaperMode
@@ -1201,6 +1229,7 @@ function takeSnapshot(): StudioSnapshot {
       mask: photo.mask,
       maskEdits: photo.maskEdits,
       maskStatus: photo.maskStatus,
+      fineMask: photo.fineMask,
       subject: photo.subject,
     })),
     sources: photos.value.map((photo) => toRaw(photo)),
@@ -1288,6 +1317,7 @@ function travel(direction: 'undo' | 'redo') {
       photo.mask = state.mask
       photo.maskEdits = state.maskEdits
       photo.maskStatus = state.mask ? state.maskStatus : 'none'
+      photo.fineMask = state.fineMask
       photo.subject = state.subject
       photo.maskVersion = maskVersion += 1
     }
@@ -1480,24 +1510,72 @@ watch([rects, () => photos.value.map((photo) => photo.id).join()], () => {
 
 /* ---------- 人物 ---------- */
 
-async function extract(photo: WallpaperPhoto, force = false) {
-  if (photo.maskStatus === 'loading' || (photo.mask && !force)) return
+async function extract(photo: WallpaperPhoto, force = false, fine = fineMatting.value) {
+  if (photo.maskStatus === 'loading') return false
+  // 勾选精细抠图后，之前快速抠过的照片自动升级；手动修补过的不覆盖
+  const upgradable = fine && !photo.fineMask && !photo.maskEdits
+  if (photo.mask && !force && !upgradable) return false
+  const previous = photo.maskStatus
   photo.maskStatus = 'loading'
   // 让“正在提取”先显示出来，再开始占用主线程
   await new Promise((resolve) => setTimeout(resolve, 30))
   try {
-    const { extractSubject } = await import('@/composables/wallpaper/subjectMask')
-    const { mask, subject } = await extractSubject(photo.preview)
-    if (disposed || !photos.value.includes(photo)) return
-    photo.mask = markRaw(mask)
+    const result = (fine && (await extractFine(photo))) || (await extractFast(photo, fine))
+    if (disposed || !photos.value.includes(photo)) return false
+    if (!result) {
+      photo.maskStatus = previous
+      return false
+    }
+    photo.mask = markRaw(result.mask)
     photo.maskVersion = maskVersion += 1
-    photo.subject = subject
-    photo.maskStatus = subject ? 'ready' : 'empty'
+    photo.subject = result.subject
+    photo.maskStatus = result.subject ? 'ready' : 'empty'
+    photo.fineMask = result.fine
+    photo.effect.feather = featherFor(photo.effect.feather, result.fine)
     frameAt(photos.value.indexOf(photo))
+    return true
   } catch (error) {
     console.error('subject extraction failed', error)
     photo.maskStatus = 'error'
+    return false
   }
+}
+
+async function extractFine(photo: WallpaperPhoto) {
+  matting.value = { phase: 'running' }
+  try {
+    const { extractFineSubject } = await import('@/composables/wallpaper/fineMask')
+    const result = await extractFineSubject(toRaw(photo).source, (progress) => {
+      matting.value = progress
+    })
+    return { ...result, fine: true }
+  } catch (error) {
+    console.error('fine matting failed', error)
+    fineMatting.value = false
+    messages.value = [text.value.fine.failed]
+    return null
+  } finally {
+    matting.value = null
+  }
+}
+
+/** 精细抠图失败时，已有遮罩的照片保持原样，没有的改用快速抠图 */
+async function extractFast(photo: WallpaperPhoto, fallback: boolean) {
+  if (fallback && photo.mask) return null
+  const { extractSubject } = await import('@/composables/wallpaper/subjectMask')
+  return { ...(await extractSubject(photo.preview)), fine: false }
+}
+
+/** 重新抠图算一步操作，可以撤销；画面上的人物同时换成新的边缘 */
+async function refineMask(photo: WallpaperPhoto) {
+  if (!(await extract(photo, true, true))) return
+  photo.maskEdits += 1
+  if (mode.value === 'layers') refreshSubject(photo)
+}
+
+function refineLayerMask() {
+  if (layerPhoto.value) void refineMask(layerPhoto.value)
+  else messages.value = [text.value.layer.photoRemoved]
 }
 
 /** 逐张提取：分割会占用主线程，并行没有好处 */
@@ -1528,10 +1606,12 @@ async function onMaskSaved(mask: HTMLCanvasElement) {
   maskEditorOpen.value = false
   if (!active.value) return
   const { measureSubject } = await import('@/composables/wallpaper/subjectMask')
+  const { measureFineMask } = await import('@/composables/wallpaper/fineMask')
+  const measure = active.value.fineMask ? measureFineMask : measureSubject
   active.value.mask = markRaw(mask)
   active.value.maskVersion = maskVersion += 1
   active.value.maskEdits += 1
-  active.value.subject = measureSubject(mask)
+  active.value.subject = measure(mask)
   active.value.maskStatus = active.value.subject ? 'ready' : 'empty'
   if (mode.value === 'layers') refreshSubject(active.value)
 }
@@ -1855,5 +1935,6 @@ onBeforeUnmount(() => {
   stickerCache.clear()
   document.documentElement.style.overflow = ''
   renderer?.dispose()
+  void import('@/composables/wallpaper/fineMask').then(({ releaseMatting }) => releaseMatting())
 })
 </script>

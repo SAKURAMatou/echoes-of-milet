@@ -1,6 +1,8 @@
 <template>
   <WallpaperDialog :title="text.brush.title" :close-label="text.cancel" @close="$emit('close')">
-    <p class="shrink-0 px-4 py-2 text-[0.82rem] text-echo-muted sm:px-5">{{ text.brush.hint }}</p>
+    <p class="shrink-0 px-4 py-2 text-[0.82rem] text-echo-muted sm:px-5">
+      {{ brushMode === 'region' ? text.brush.regionHint : text.brush.hint }}
+    </p>
     <div
       ref="viewportRef"
       class="relative min-h-0 flex-1 touch-none overflow-hidden bg-echo-night-water-deep"
@@ -22,7 +24,7 @@
     >
       <div class="flex gap-2">
         <button
-          v-for="item in ['keep', 'erase'] as const"
+          v-for="item in ['keep', 'erase', 'region'] as const"
           :key="item"
           type="button"
           class="min-h-11 flex-1 cursor-pointer rounded-full border px-4 text-sm font-bold"
@@ -37,7 +39,13 @@
           {{ text.brush[item] }}
         </button>
       </div>
-      <WallpaperSlider v-model="brushSize" :label="text.brush.size" :min="8" :max="120" />
+      <WallpaperSlider
+        v-model="brushSize"
+        :class="brushMode === 'region' ? 'invisible' : ''"
+        :label="text.brush.size"
+        :min="8"
+        :max="120"
+      />
       <div class="flex justify-end gap-2">
         <EchoButton variant="outline" :disabled="!history.length" @click="undo">
           {{ text.brush.undo }}
@@ -53,6 +61,7 @@ import { nextTick, onMounted, onUnmounted, reactive, ref, shallowRef } from 'vue
 
 import EchoButton from '@/components/interaction/EchoButton.vue'
 import { useWallpaperText } from '@/composables/lang/wallpaper'
+import { eraseRegion } from '@/composables/wallpaper/maskShapes'
 import { context2d, createCanvas } from '@/composables/wallpaper/photoSource'
 import type { WallpaperPhoto } from '@/composables/wallpaper/types'
 import WallpaperDialog from './WallpaperDialog.vue'
@@ -66,7 +75,7 @@ const emit = defineEmits<{ close: []; save: [mask: HTMLCanvasElement] }>()
 const text = useWallpaperText()
 const viewportRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
-const brushMode = ref<'keep' | 'erase'>('keep')
+const brushMode = ref<'keep' | 'erase' | 'region'>('keep')
 /** 屏幕像素，放大后画笔相对照片会变细，方便修细节 */
 const brushSize = ref(36)
 const history = shallowRef<ImageData[]>([])
@@ -149,6 +158,23 @@ function undo() {
   schedule()
 }
 
+/** 点一下擦掉整块不相连的区域，例如旁边的人 */
+function eraseAt(point: { x: number; y: number }) {
+  const context = context2d(mask)
+  const image = context.getImageData(0, 0, mask.width, mask.height)
+  const ratio = mask.width / photo.width / view.scale
+  const erased = eraseRegion(
+    image.data,
+    mask.width,
+    (point.x - view.x) * ratio,
+    (point.y - view.y) * ratio,
+  )
+  if (!erased) return
+  snapshot()
+  context.putImageData(image, 0, 0)
+  schedule()
+}
+
 function zoomAt(point: { x: number; y: number }, factor: number) {
   const next = Math.min(12, Math.max(0.05, view.scale * factor))
   const ratio = next / view.scale
@@ -162,7 +188,9 @@ function onPointerDown(event: PointerEvent) {
   viewportRef.value?.setPointerCapture(event.pointerId)
   const point = localPoint(event)
   pointers.set(event.pointerId, point)
-  if (pointers.size === 1) {
+  if (brushMode.value === 'region') {
+    if (pointers.size === 1) eraseAt(point)
+  } else if (pointers.size === 1) {
     snapshot()
     last = point
     stampLine(point, point)

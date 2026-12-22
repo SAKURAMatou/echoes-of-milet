@@ -181,7 +181,7 @@ let pointerController: ReturnType<typeof createPetPointerController> | null = nu
 let proximityController: ReturnType<typeof createPetProximityController> | null = null
 let pointerElement: HTMLElement | null = null
 let pointerGrabOffset: PetPoint | null = null
-let menuTimer: ReturnType<typeof setTimeout> | null = null
+let menuTimer: number | null = null
 let fullscreenRelease: (() => void) | null = null
 let cleanupListeners: Array<() => void> = []
 const assetJobs = new Map<string, Promise<boolean>>()

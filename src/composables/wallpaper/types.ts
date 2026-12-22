@@ -150,6 +150,8 @@ export interface WallpaperPhoto {
   /** 手动修补次数；自动识别不计入，用来判断是否产生一步撤销 */
   maskEdits: number
   maskStatus: MaskStatus
+  /** 当前遮罩来自精细抠图 */
+  fineMask: boolean
   /** 人物范围，相对整张照片的比例 */
   subject: WallpaperRect | null
   stats: ToneStats
@@ -232,6 +234,9 @@ export interface WallpaperTile {
   source: HTMLCanvasElement
 }
 
+const FAST_FEATHER = 40
+const FINE_FEATHER = 90
+
 export function createPlacement(): WallpaperPlacement {
   return { zoom: 1, x: 0, y: 0, quarter: 0, tilt: 0, flip: false, touched: false }
 }
@@ -245,7 +250,7 @@ export function createEffect(): WallpaperEffect {
     color2: '#f3eadf',
     popOut: false,
     subjectScale: 112,
-    feather: 40,
+    feather: FAST_FEATHER,
     brightness: 0,
     contrast: 0,
     saturation: 0,
@@ -287,4 +292,10 @@ export function createSettings(): WallpaperSettings {
 
 export function needsMask(effect: WallpaperEffect) {
   return effect.background !== 'original' || effect.popOut
+}
+
+/** 精细抠图自带准确的半透明边缘，不需要再收紧；用户手动调过的值不动 */
+export function featherFor(current: number, fine: boolean) {
+  if (current !== FAST_FEATHER && current !== FINE_FEATHER) return current
+  return fine ? FINE_FEATHER : FAST_FEATHER
 }

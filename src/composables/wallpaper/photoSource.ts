@@ -127,6 +127,7 @@ export async function createPhoto(url: string, name: string): Promise<WallpaperP
     maskVersion: 0,
     maskEdits: 0,
     maskStatus: 'none',
+    fineMask: false,
     subject: null,
     stats: measureTone(preview),
     placement: createPlacement(),

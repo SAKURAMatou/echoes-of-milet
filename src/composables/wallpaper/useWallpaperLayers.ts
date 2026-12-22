@@ -44,7 +44,8 @@ interface Options {
   tiles: Ref<WallpaperTile[]>
   settings: WallpaperSettings
   renderer: () => PhotoEffectRenderer
-  extract: (photo: WallpaperPhoto) => Promise<void>
+  /** 需要时才真正计算，已有合适的遮罩会直接返回 */
+  extract: (photo: WallpaperPhoto) => Promise<unknown>
   report: (issue: LayerIssue | null) => void
   disposed: () => boolean
 }
@@ -91,7 +92,7 @@ export function useWallpaperLayers(options: Options) {
 
   /** 确保照片已经抠好图；没有人物时报告原因并返回 false */
   async function ensureSubject(photo: WallpaperPhoto) {
-    if (!photo.mask) await options.extract(photo)
+    await options.extract(photo)
     while (photo.maskStatus === 'loading') await new Promise((done) => setTimeout(done, 80))
     if (options.disposed()) return false
     if (photo.subject) return true
@@ -134,14 +135,14 @@ export function useWallpaperLayers(options: Options) {
       if (id === 'fusion') {
         // 识别到人物后裁切会对准头肩；没有人物也能照常相融
         for (const photo of photos.value.slice(0, 3)) {
-          if (!photo.mask) await options.extract(photo)
+          await options.extract(photo)
         }
         if (options.disposed()) return
         composition = fusionLayers(photos.value, width, height)
       } else if (id === 'moodboard') {
         // 没有识别到人物的照片只用来铺底
         for (const photo of photos.value.slice(0, MAX_PEOPLE)) {
-          if (!photo.mask) await options.extract(photo)
+          await options.extract(photo)
         }
         if (options.disposed()) return
         composition = moodboardLayers(
