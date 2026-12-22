@@ -1,5 +1,5 @@
 import { createCanvas } from './photoSource'
-import type { ToneStats, WallpaperBackground, WallpaperPhoto } from './types'
+import type { ToneStats, WallpaperBackground, WallpaperPhoto, WallpaperSticker } from './types'
 
 /** 模糊始终在固定尺寸上计算，预览和导出的虚化程度才会一致 */
 const BLUR_EDGE = 512
@@ -45,6 +45,19 @@ void main() {
   color = sum / total;
 }`
 
+const TONE = `
+const vec3 LUMA = vec3(0.299, 0.587, 0.114);
+
+vec3 adjustTone(vec3 rgb, vec4 tone) {
+  rgb *= vec3(1.0 + tone.w * 0.18, 1.0 + tone.w * 0.02, 1.0 - tone.w * 0.18);
+  rgb = max(rgb, 0.0);
+  rgb = pow(rgb, vec3(exp2(-tone.x * 0.9)));
+  rgb = (rgb - 0.5) * (1.0 + tone.y * 0.6) + 0.5;
+  rgb = mix(vec3(dot(rgb, LUMA)), rgb, 1.0 + tone.z);
+  return clamp(rgb, 0.0, 1.0);
+}
+`
+
 const COMPOSE = `#version 300 es
 precision highp float;
 uniform sampler2D photo;
@@ -64,9 +77,7 @@ uniform vec4 targetStats;
 uniform float unify;
 in vec2 uv;
 out vec4 color;
-
-const vec3 LUMA = vec3(0.299, 0.587, 0.114);
-
+${TONE}
 vec3 grade(vec3 rgb) {
   float y = dot(rgb, LUMA);
   vec2 chroma = vec2((rgb.b - y) * 0.564, (rgb.r - y) * 0.713);
@@ -79,12 +90,7 @@ vec3 grade(vec3 rgb) {
   float b = y + chroma.x / 0.564;
   rgb = vec3(r, (y - 0.299 * r - 0.114 * b) / 0.587, b);
 
-  rgb *= vec3(1.0 + tone.w * 0.18, 1.0 + tone.w * 0.02, 1.0 - tone.w * 0.18);
-  rgb = max(rgb, 0.0);
-  rgb = pow(rgb, vec3(exp2(-tone.x * 0.9)));
-  rgb = (rgb - 0.5) * (1.0 + tone.y * 0.6) + 0.5;
-  rgb = mix(vec3(dot(rgb, LUMA)), rgb, 1.0 + tone.z);
-  return clamp(rgb, 0.0, 1.0);
+  return adjustTone(rgb, tone);
 }
 
 void main() {
@@ -119,6 +125,24 @@ void main() {
   if (background >= 1 && background <= 3) back *= 1.0 - dim;
 
   color = vec4(layer == 2 ? back : mix(back, subject, alpha), 1.0);
+}`
+
+/** 单个图层的调色和着色；着色保留明暗，亮部偏白、暗部偏黑 */
+const LAYER = `#version 300 es
+precision highp float;
+uniform sampler2D photo;
+uniform vec4 tone;
+uniform vec3 tint;
+uniform float tintAmount;
+in vec2 uv;
+out vec4 color;
+${TONE}
+void main() {
+  vec4 source = texture(photo, uv);
+  vec3 rgb = adjustTone(source.rgb, tone);
+  float y = dot(rgb, LUMA);
+  vec3 toned = y < 0.5 ? 2.0 * y * tint : 1.0 - 2.0 * (1.0 - y) * (1.0 - tint);
+  color = vec4(mix(rgb, toned, tintAmount) * source.a, source.a);
 }`
 
 const COPY = `#version 300 es
@@ -196,6 +220,7 @@ export class PhotoEffectRenderer {
     this.programs.set('extract', this.createProgram(EXTRACT))
     this.programs.set('blur', this.createProgram(BLUR))
     this.programs.set('copy', this.createProgram(COPY))
+    this.programs.set('layer', this.createProgram(LAYER))
     this.programs.set('compose', this.createProgram(COMPOSE))
   }
 
@@ -316,6 +341,30 @@ export class PhotoEffectRenderer {
     const uniform = this.use('copy')
     this.bind(2, this.targets[0].texture)
     gl.uniform1i(uniform('image'), 2)
+    this.draw(null, width, height)
+    const output = createCanvas(width, height)
+    output.getContext('2d')?.drawImage(canvas, 0, 0)
+    return output
+  }
+
+  /** 给自由图层调色和着色，保留透明度；尺寸与 source 相同 */
+  gradeLayer(source: HTMLCanvasElement, sticker: WallpaperSticker) {
+    const { gl, canvas } = this
+    const { width, height } = source
+    this.upload(0, this.photoTexture, source)
+    canvas.width = width
+    canvas.height = height
+    const uniform = this.use('layer')
+    gl.uniform1i(uniform('photo'), 0)
+    gl.uniform4f(
+      uniform('tone'),
+      sticker.brightness / 100,
+      sticker.contrast / 100,
+      sticker.saturation / 100,
+      sticker.warmth / 100,
+    )
+    gl.uniform3fv(uniform('tint'), hexToRgb(sticker.tint))
+    gl.uniform1f(uniform('tintAmount'), sticker.tintAmount / 100)
     this.draw(null, width, height)
     const output = createCanvas(width, height)
     output.getContext('2d')?.drawImage(canvas, 0, 0)

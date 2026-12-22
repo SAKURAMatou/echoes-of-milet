@@ -11,8 +11,11 @@ export const MAX_DECODE_PIXELS = 50_000_000
 export type PhotoErrorCode = 'decode' | 'too-large'
 
 export class PhotoError extends Error {
-  constructor(readonly code: PhotoErrorCode) {
+  readonly code: PhotoErrorCode
+
+  constructor(code: PhotoErrorCode) {
     super(code)
+    this.code = code
   }
 }
 
@@ -70,6 +73,28 @@ function measureTone(preview: HTMLCanvasElement): ToneStats {
     cr: (mean[0] - luma) * 0.713,
     mean,
   }
+}
+
+/** 左上角和右下角的平均色，用作与照片相融的渐变背景 */
+export function photoCornerColors(photo: WallpaperPhoto): [string, string] {
+  const sample = scaledCopy(photo.preview, photo.preview.width, photo.preview.height, 64)
+  const context = context2d(sample)
+  const width = Math.max(1, Math.round(sample.width * 0.16))
+  const height = Math.max(1, Math.round(sample.height * 0.16))
+  const average = (x: number, y: number) => {
+    const { data } = context.getImageData(x, y, width, height)
+    const sum = [0, 0, 0]
+    for (let i = 0; i < data.length; i += 4) {
+      for (let channel = 0; channel < 3; channel += 1) sum[channel] += data[i + channel]
+    }
+    const hex = sum.map((value) =>
+      Math.round(value / (data.length / 4))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    return `#${hex.join('')}`
+  }
+  return [average(0, 0), average(sample.width - width, sample.height - height)]
 }
 
 let photoCount = 0

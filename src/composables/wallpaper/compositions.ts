@@ -1,0 +1,95 @@
+import { photoCornerColors } from './photoSource'
+import type { PhotoEffectRenderer } from './photoEffects'
+import { createPhotoSticker, createSubjectSticker } from './stickers'
+import type { WallpaperPhoto, WallpaperSettings, WallpaperSticker } from './types'
+
+/** fusion：几张照片首尾相融；ghost：中间一张大的虚影，两侧是抠出来的人物 */
+export type CompositionId = 'fusion' | 'ghost'
+
+export interface Composition {
+  layers: WallpaperSticker[]
+  settings: Partial<WallpaperSettings>
+}
+
+/** 虚影构图里需要抠图的照片 */
+export function cutoutPhotos(photos: WallpaperPhoto[]) {
+  return photos.length > 1 ? photos.slice(1, 3) : photos.slice(0, 1)
+}
+
+export function fusionLayers(photos: WallpaperPhoto[], width: number, height: number): Composition {
+  const wide = width > height
+  const used = photos.slice(0, 3)
+  const count = used.length
+  // 每张照片占的长度比平分多一些，多出来的就是相融的部分
+  const share = count > 1 ? 1 / count + (count > 2 ? 0.08 : 0.12) : 1
+  const step = count > 1 ? (1 - share) / (count - 1) : 0
+  const fade = count > 1 ? ((share - step) / share) * 100 : 0
+  const bandWidth = wide ? width * share : width
+  const bandHeight = wide ? height : height * share
+  const layers = used.map((photo, index) => {
+    const center = index * step + share / 2
+    return Object.assign(createPhotoSticker(photo, bandWidth / bandHeight), {
+      x: wide ? center : 0.5,
+      y: wide ? 0.5 : center,
+      size: (Math.max(bandWidth, bandHeight) / Math.min(width, height)) * 100,
+      // 下层保持完整，上层渐隐，相融处才不会透出底色
+      [wide ? 'fadeLeft' : 'fadeTop']: index ? fade : 0,
+    })
+  })
+  return { layers, settings: {} }
+}
+
+export function ghostLayers(
+  renderer: PhotoEffectRenderer,
+  photos: WallpaperPhoto[],
+  width: number,
+  height: number,
+): Composition {
+  const wide = width > height
+  const short = Math.min(width, height)
+  const people = cutoutPhotos(photos).filter((photo) => photo.subject)
+  const pair = people.length > 1
+
+  const ghostWidth = wide ? height * 1.05 : width
+  const ghostHeight = wide ? height : height * 0.68
+  // 虚影只取头肩，远景照片里的人物也能放大
+  const { subject } = photos[0]
+  const limit = subject ? Math.min(1, Math.max(0.35, subject.height * 0.66)) : 1
+  const ghost = Object.assign(createPhotoSticker(photos[0], ghostWidth / ghostHeight, limit), {
+    x: wide && !pair ? 0.36 : 0.5,
+    y: wide ? 0.5 : 0.34,
+    size: (Math.max(ghostWidth, ghostHeight) / short) * 100,
+    blend: 'luminosity',
+    opacity: 62,
+    fadeLeft: wide ? 40 : 0,
+    fadeRight: wide ? 40 : 0,
+    fadeBottom: 45,
+  } satisfies Partial<WallpaperSticker>)
+
+  const cutouts = people.map((photo, index) => {
+    const layer = createSubjectSticker(renderer, photo, 'layers')
+    const { source } = layer
+    const scale = Math.min(
+      (height * (wide ? 0.94 : 0.52)) / source.height,
+      (width * (wide ? 0.46 : pair ? 0.66 : 0.9)) / source.width,
+    )
+    const x = pair ? [wide ? 0.21 : 0.3, wide ? 0.79 : 0.7][index] : wide ? 0.74 : 0.5
+    // 照片边缘截断身体的一侧会留下竖直硬边，朝画面内的那一侧渐隐掉
+    const { x: left, width: extent } = layer.region!
+    const cutLeft = left < 0.01
+    const cutRight = left + extent > 0.99
+    return Object.assign(layer, {
+      fadeLeft: cutLeft && x > 0.3 ? 16 : 0,
+      fadeRight: cutRight && x < 0.7 ? 16 : 0,
+      x,
+      y: 1 - (source.height * scale) / 2 / height,
+      size: (Math.max(source.width, source.height) * scale * 100) / short,
+    })
+  })
+
+  const [from, to] = photoCornerColors(people[0] ?? photos[0])
+  return {
+    layers: [ghost, ...cutouts],
+    settings: { backdropMode: 'gradient', backdrop: from, backdrop2: to, backdropAngle: 135 },
+  }
+}

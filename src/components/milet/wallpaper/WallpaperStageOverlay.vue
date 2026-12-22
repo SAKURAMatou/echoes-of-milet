@@ -63,8 +63,10 @@
       :style="stickerFrame"
     >
       <button
+        v-if="transformCorner && !sticker?.locked"
         type="button"
-        class="pointer-events-auto absolute -bottom-5 -right-5 grid h-10 w-10 cursor-grab touch-none place-items-center active:cursor-grabbing"
+        class="pointer-events-auto absolute grid h-10 w-10 cursor-grab touch-none place-items-center active:cursor-grabbing"
+        :style="transformCorner"
         :aria-label="text.sticker.handle"
         @pointerdown="startTransform"
         @pointermove="dragTransform"
@@ -93,7 +95,7 @@ import {
   type DividerLine,
   type DividerPart,
 } from '@/composables/wallpaper/dividers'
-import { normalizeRotation, stickerBox } from '@/composables/wallpaper/stickers'
+import { clampSize, normalizeRotation, stickerBox } from '@/composables/wallpaper/stickers'
 import type { WallpaperLayout, WallpaperSticker } from '@/composables/wallpaper/types'
 
 const props = defineProps<{
@@ -257,6 +259,32 @@ const stickerFrame = computed(() => {
   }
 })
 
+/** 放大的图层四角常在画面外，挑一个看得见的角放手柄；都看不见时用滚轮或滑块 */
+const transformCorner = computed(() => {
+  if (!props.sticker) return undefined
+  const box = stickerBox(props.sticker, props.width, props.height)
+  const angle = (props.sticker.rotation * Math.PI) / 180
+  const corner = (
+    [
+      [1, 1],
+      [-1, 1],
+      [1, -1],
+      [-1, -1],
+    ] as const
+  ).find(([sideX, sideY]) => {
+    const dx = (sideX * box.width) / 2
+    const dy = (sideY * box.height) / 2
+    const x = box.x + dx * Math.cos(angle) - dy * Math.sin(angle)
+    const y = box.y + dx * Math.sin(angle) + dy * Math.cos(angle)
+    return x > -4 && y > -4 && x < props.width + 4 && y < props.height + 4
+  })
+  if (!corner) return undefined
+  return {
+    [corner[0] > 0 ? 'right' : 'left']: '-20px',
+    [corner[1] > 0 ? 'bottom' : 'top']: '-20px',
+  }
+})
+
 const transform = shallowRef<{
   x: number
   y: number
@@ -292,7 +320,7 @@ function dragTransform(event: PointerEvent) {
   const turned = ((Math.atan2(dy, dx) - start.angle) * 180) / Math.PI
   emit(
     'sticker',
-    Math.min(200, Math.max(6, (start.size * Math.hypot(dx, dy)) / start.distance)),
+    clampSize((start.size * Math.hypot(dx, dy)) / start.distance),
     normalizeRotation(start.rotation + turned),
   )
 }

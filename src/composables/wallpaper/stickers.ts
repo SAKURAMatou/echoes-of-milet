@@ -2,10 +2,22 @@ import { markRaw } from 'vue'
 
 import { context2d, createCanvas, loadImage, scaledCopy } from './photoSource'
 import type { PhotoEffectRenderer } from './photoEffects'
-import type { WallpaperPhoto, WallpaperSticker, WallpaperStickerFont } from './types'
+import type {
+  WallpaperMode,
+  WallpaperPhoto,
+  WallpaperRect,
+  WallpaperSticker,
+  WallpaperStickerFont,
+} from './types'
 
 export const MAX_STICKERS = 8
+/** 自由图层只在电脑上开放，可以更多、更清晰 */
+export const MAX_LAYERS = 24
+export const MAX_LAYER_PHOTOS = 12
 const MAX_STICKER_EDGE = 1400
+const MAX_LAYER_EDGE = 2600
+export const MIN_SIZE = 6
+export const MAX_SIZE = 600
 const TEXT_SIZE = 200
 
 let stickerCount = 0
@@ -21,12 +33,28 @@ function createSticker(
     kind,
     name,
     source: markRaw(source),
+    photoId: null,
+    region: null,
+    visible: true,
+    locked: false,
     x: 0.5,
     y: 0.5,
     size: 60,
     rotation: 0,
     flip: false,
     opacity: 100,
+    blend: 'source-over',
+    fadeLeft: 0,
+    fadeTop: 0,
+    fadeRight: 0,
+    fadeBottom: 0,
+    fadeRound: 0,
+    tint: '#c79a6b',
+    tintAmount: 0,
+    brightness: 0,
+    contrast: 0,
+    saturation: 0,
+    warmth: 0,
     outline: 0,
     shadow: false,
     text: '',
@@ -37,7 +65,11 @@ function createSticker(
 }
 
 /** 把照片里的人物裁成贴图；照片必须已经完成抠图 */
-export function createSubjectSticker(renderer: PhotoEffectRenderer, photo: WallpaperPhoto) {
+export function createSubjectSticker(
+  renderer: PhotoEffectRenderer,
+  photo: WallpaperPhoto,
+  mode: WallpaperMode = 'grid',
+) {
   if (!photo.subject) throw new Error('SUBJECT_MISSING')
   const { subject: layer } = renderer.render(
     // 用纯色背景模式渲染，边缘会去掉原背景的颜色
@@ -45,7 +77,7 @@ export function createSubjectSticker(renderer: PhotoEffectRenderer, photo: Wallp
     photo.source,
     photo.stats,
     0,
-    2400,
+    mode === 'layers' ? 3072 : 2400,
   )
   if (!layer) throw new Error('SUBJECT_MISSING')
   const pad = 0.03
@@ -53,14 +85,91 @@ export function createSubjectSticker(renderer: PhotoEffectRenderer, photo: Wallp
   const top = Math.max(0, photo.subject.y - pad) * layer.height
   const right = Math.min(1, photo.subject.x + photo.subject.width + pad) * layer.width
   const bottom = Math.min(1, photo.subject.y + photo.subject.height + pad) * layer.height
-  const scale = Math.min(1, MAX_STICKER_EDGE / Math.max(right - left, bottom - top))
+  const maxEdge = mode === 'layers' ? MAX_LAYER_EDGE : MAX_STICKER_EDGE
+  const scale = Math.min(1, maxEdge / Math.max(right - left, bottom - top))
   const canvas = createCanvas((right - left) * scale, (bottom - top) * scale)
   const context = context2d(canvas)
   context.imageSmoothingQuality = 'high'
   context.drawImage(layer, left, top, right - left, bottom - top, 0, 0, canvas.width, canvas.height)
+  const region = {
+    x: left / layer.width,
+    y: top / layer.height,
+    width: (right - left) / layer.width,
+    height: (bottom - top) / layer.height,
+  }
   layer.width = layer.height = 0
-  return createSticker('subject', photo.name, canvas, { outline: 30, shadow: true, size: 70 })
+  const origin = { photoId: photo.id, region }
+  return createSticker('subject', photo.name, canvas, {
+    ...origin,
+    ...(mode === 'layers' ? { size: 90 } : { outline: 30, shadow: true, size: 70 }),
+  })
 }
+
+/** 从照片里取出指定宽高比的一块，人物的头肩留在中间；limit 限制取多大，越小人物越大 */
+export function cropRegion(photo: WallpaperPhoto, aspect: number, limit = 1): WallpaperRect {
+  const own = photo.source.width / photo.source.height
+  const scale = Math.min(1, limit / Math.min(1, own / aspect))
+  const width = Math.min(1, aspect / own) * scale
+  const height = Math.min(1, own / aspect) * scale
+  const focusX = photo.subject ? photo.subject.x + photo.subject.width / 2 : 0.5
+  const focusY = photo.subject ? photo.subject.y + photo.subject.height * 0.36 : 0.44
+  const place = (focus: number, share: number, extent: number) =>
+    Math.min(1 - extent, Math.max(0, focus - extent * share))
+  return { x: place(focusX, 0.5, width), y: place(focusY, 0.46, height), width, height }
+}
+
+/** 整张照片作为一层；给出宽高比时先裁好，边缘渐隐才会落在想要的位置 */
+export function createPhotoSticker(photo: WallpaperPhoto, aspect?: number, limit?: number) {
+  const region = aspect ? cropRegion(photo, aspect, limit) : { x: 0, y: 0, width: 1, height: 1 }
+  let { source } = photo
+  if (aspect) {
+    source = createCanvas(region.width * source.width, region.height * source.height)
+    context2d(source).drawImage(
+      photo.source,
+      -region.x * photo.source.width,
+      -region.y * photo.source.height,
+    )
+  }
+  return createSticker('photo', photo.name, source, { photoId: photo.id, region, size: 80 })
+}
+
+/** 修补抠图后换上新的剪影，人物在画面上的位置和大小保持不变 */
+export function replaceSubject(
+  sticker: WallpaperSticker,
+  next: WallpaperSticker,
+  width: number,
+  height: number,
+) {
+  if (!sticker.region || !next.region) return
+  const box = stickerBox(sticker, width, height)
+  // 照片坐标的一整个宽高，对应画面上多少像素
+  const unitX = box.width / sticker.region.width
+  const unitY = box.height / sticker.region.height
+  const center = (region: WallpaperRect) => [
+    region.x + region.width / 2,
+    region.y + region.height / 2,
+  ]
+  const [fromX, fromY] = center(sticker.region)
+  const [toX, toY] = center(next.region)
+  const dx = (toX - fromX) * unitX * (sticker.flip ? -1 : 1)
+  const dy = (toY - fromY) * unitY
+  const angle = (sticker.rotation * Math.PI) / 180
+  sticker.x += (dx * Math.cos(angle) - dy * Math.sin(angle)) / width
+  sticker.y += (dx * Math.sin(angle) + dy * Math.cos(angle)) / height
+  const longEdge = Math.max(next.region.width * unitX, next.region.height * unitY)
+  sticker.size = (longEdge / Math.min(width, height)) * 100
+  sticker.region = next.region
+  sticker.source = next.source
+}
+
+/** 刚好铺满画面的大小 */
+export function coverSize(sticker: WallpaperSticker, width: number, height: number) {
+  const { source } = sticker
+  const scale = Math.max(width / source.width, height / source.height)
+  return (Math.max(source.width, source.height) * scale * 100) / Math.min(width, height)
+}
+
+export const clampSize = (size: number) => Math.min(MAX_SIZE, Math.max(MIN_SIZE, size))
 
 export async function createImageSticker(file: File) {
   const url = URL.createObjectURL(file)
@@ -113,38 +222,6 @@ export async function createTextSticker(text: string) {
   return createSticker('text', text, source, { text, shadow: true, size: 60, y: 0.3 })
 }
 
-const outlined = new WeakMap<HTMLCanvasElement, { outline: number; canvas: HTMLCanvasElement }>()
-
-function outlineWidth(sticker: WallpaperSticker) {
-  const edge = Math.max(sticker.source.width, sticker.source.height)
-  return Math.round((sticker.outline / 100) * edge * 0.05)
-}
-
-/** 白色描边：把剪影沿一圈方向各画一次，再叠上原图 */
-function withOutline(sticker: WallpaperSticker) {
-  const width = outlineWidth(sticker)
-  if (!width) return sticker.source
-  const cached = outlined.get(sticker.source)
-  if (cached?.outline === sticker.outline) return cached.canvas
-  const { source } = sticker
-  const silhouette = createCanvas(source.width, source.height)
-  const tint = context2d(silhouette)
-  tint.drawImage(source, 0, 0)
-  tint.globalCompositeOperation = 'source-in'
-  tint.fillStyle = '#ffffff'
-  tint.fillRect(0, 0, source.width, source.height)
-  const canvas = createCanvas(source.width + width * 2, source.height + width * 2)
-  const context = context2d(canvas)
-  for (let i = 0; i < 40; i += 1) {
-    const angle = (i / 40) * Math.PI * 2
-    context.drawImage(silhouette, width + Math.cos(angle) * width, width + Math.sin(angle) * width)
-  }
-  context.drawImage(source, width, width)
-  silhouette.width = silhouette.height = 0
-  outlined.set(source, { outline: sticker.outline, canvas })
-  return canvas
-}
-
 /** 贴图在画布上的中心和尺寸（不含描边） */
 export function stickerBox(sticker: WallpaperSticker, width: number, height: number) {
   const scale =
@@ -175,32 +252,6 @@ export function hitSticker(
     Math.abs(dx * Math.cos(angle) + dy * Math.sin(angle)) <= box.width / 2 + slop &&
     Math.abs(dy * Math.cos(angle) - dx * Math.sin(angle)) <= box.height / 2 + slop
   )
-}
-
-export function drawSticker(
-  context: CanvasRenderingContext2D,
-  sticker: WallpaperSticker,
-  width: number,
-  height: number,
-) {
-  const box = stickerBox(sticker, width, height)
-  const image = withOutline(sticker)
-  const drawnWidth = image.width * box.scale
-  const drawnHeight = image.height * box.scale
-  context.save()
-  context.globalAlpha = sticker.opacity / 100
-  if (sticker.shadow) {
-    const unit = Math.min(width, height)
-    context.shadowColor = 'rgba(11, 18, 40, 0.42)'
-    context.shadowBlur = unit * 0.022
-    context.shadowOffsetY = unit * 0.008
-  }
-  context.translate(box.x, box.y)
-  context.rotate((sticker.rotation * Math.PI) / 180)
-  if (sticker.flip) context.scale(-1, 1)
-  context.imageSmoothingQuality = 'high'
-  context.drawImage(image, -drawnWidth / 2, -drawnHeight / 2, drawnWidth, drawnHeight)
-  context.restore()
 }
 
 /** 接近水平或垂直时吸附，手指旋转时容易摆正 */

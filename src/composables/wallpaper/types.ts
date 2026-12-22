@@ -64,9 +64,13 @@ export interface WallpaperSettings {
   gap: number
   margin: number
   radius: number
-  /** 间距和空白处填纯色，或填某张照片的模糊版 */
-  backdropMode: 'color' | 'photo'
+  /** 间距和空白处填纯色、渐变，或某张照片的模糊版 */
+  backdropMode: 'color' | 'gradient' | 'photo'
   backdrop: string
+  /** 渐变的终点颜色 */
+  backdrop2: string
+  /** 渐变方向，0 为从下到上，顺时针 */
+  backdropAngle: number
   /** 空值表示跟随第一张照片 */
   backdropPhoto: string | null
   /** 0–100 */
@@ -124,14 +128,34 @@ export interface WallpaperPhoto {
   effect: WallpaperEffect
 }
 
-export type WallpaperStickerKind = 'subject' | 'image' | 'text'
+/** 格子拼接，或不受格子限制的自由图层 */
+export type WallpaperMode = 'grid' | 'layers'
+
+export type WallpaperStickerKind = 'photo' | 'subject' | 'image' | 'text'
+export type WallpaperBlend =
+  | 'source-over'
+  | 'screen'
+  | 'multiply'
+  | 'soft-light'
+  | 'overlay'
+  | 'lighten'
+  | 'darken'
+  | 'luminosity'
+  | 'color'
 export type WallpaperStickerFont = 'display' | 'hand' | 'sans'
 
+/** 贴图，也是自由图层里的一层；数组顺序就是从下到上的顺序 */
 export interface WallpaperSticker {
   id: string
   kind: WallpaperStickerKind
   name: string
   source: HTMLCanvasElement
+  /** 来自哪张照片，以及取了照片的哪一部分；修补抠图后按它更新 */
+  photoId: string | null
+  region: WallpaperRect | null
+  visible: boolean
+  /** 锁定后不会被点选或拖动 */
+  locked: boolean
   /** 中心点，相对画面宽高的比例 */
   x: number
   y: number
@@ -141,6 +165,21 @@ export interface WallpaperSticker {
   rotation: number
   flip: boolean
   opacity: number
+  blend: WallpaperBlend
+  /** 0–100，从各边往里逐渐变透明的范围；round 是从中心向四周的椭圆渐隐 */
+  fadeLeft: number
+  fadeTop: number
+  fadeRight: number
+  fadeBottom: number
+  fadeRound: number
+  /** 单色化用的颜色和程度 */
+  tint: string
+  tintAmount: number
+  /** 以下四项 -100–100 */
+  brightness: number
+  contrast: number
+  saturation: number
+  warmth: number
   /** 0–100，白色描边粗细 */
   outline: number
   shadow: boolean
@@ -177,6 +216,8 @@ export function createSettings(): WallpaperSettings {
     radius: 0,
     backdropMode: 'color',
     backdrop: '#ffffff',
+    backdrop2: '#c9d6e2',
+    backdropAngle: 135,
     backdropPhoto: null,
     backdropBlur: 70,
     backdropDim: 10,

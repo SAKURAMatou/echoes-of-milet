@@ -10,604 +10,683 @@
         {{ text.title }}
       </h1>
       <p class="mt-2 max-w-[640px] text-[0.92rem] leading-[1.8] text-echo-muted">{{ text.lead }}</p>
+      <p v-if="!unsupported" class="mt-1 text-[0.8rem] font-bold text-echo-teal-deep lg:hidden">
+        {{ text.mode.phoneHint }}
+      </p>
     </header>
 
     <p v-if="unsupported" class="rounded-control bg-echo-paper p-4 text-sm">
       {{ text.errors.webgl }}
     </p>
 
-    <div v-else class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-7">
-      <!-- 画面：手机上吸顶，调参数时始终能看到结果 -->
-      <section
-        ref="stageSectionRef"
-        class="z-10 max-lg:sticky max-lg:top-16 max-lg:-mx-4 max-lg:border-b max-lg:border-echo-line-soft max-lg:bg-white max-lg:px-4 max-lg:py-2 lg:sticky lg:top-4 lg:self-start"
+    <!-- 全窗口编辑时移到 body 下，避开侧栏和页头；画布和状态都保留 -->
+    <Teleport v-if="!unsupported" to="body" :disabled="!expanded">
+      <div
+        :class="
+          expanded ? 'fixed inset-0 z-[120] overflow-auto bg-white px-6 py-4 text-echo-text' : ''
+        "
       >
         <div
-          ref="stageBoxRef"
-          class="flex items-center justify-center"
-          :class="device === 'phone' ? 'h-[44dvh] lg:h-[min(68dvh,760px)]' : 'max-h-[60dvh]'"
-          :style="device === 'pc' ? { aspectRatio: `${size.width} / ${size.height}` } : undefined"
+          class="grid gap-5 lg:gap-7"
+          :class="
+            expanded
+              ? 'lg:grid-cols-[minmax(0,1fr)_400px]'
+              : 'lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]'
+          "
         >
-          <div
-            class="relative overflow-hidden shadow-[0_18px_50px_-24px_rgba(15,23,42,0.6)]"
-            :class="device === 'phone' ? 'rounded-[18px]' : 'rounded-[6px]'"
-            :style="{ width: `${stage.width}px`, height: `${stage.height}px` }"
+          <!-- 画面：手机上吸顶，调参数时始终能看到结果 -->
+          <section
+            ref="stageSectionRef"
+            class="z-10 max-lg:sticky max-lg:top-16 max-lg:-mx-4 max-lg:border-b max-lg:border-echo-line-soft max-lg:bg-white max-lg:px-4 max-lg:py-2 lg:sticky lg:top-4 lg:self-start"
           >
-            <canvas
-              ref="stageRef"
-              class="block h-full w-full"
-              :class="photos.length ? 'cursor-grab touch-none active:cursor-grabbing' : ''"
-              role="img"
-              :aria-label="text.title"
-              @pointerdown="onPointerDown"
-              @pointermove="onPointerMove"
-              @pointerup="onPointerEnd"
-              @pointercancel="onPointerEnd"
-              @wheel="onWheel"
-            ></canvas>
-            <svg
-              v-if="activeOutline && !screenPreview && !activeSticker"
-              class="pointer-events-none absolute inset-0 h-full w-full"
-              :viewBox="`0 0 ${size.width} ${size.height}`"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                class="stroke-echo-navy/45"
-                stroke-width="4"
-                vector-effect="non-scaling-stroke"
-                :d="activeOutline"
-              />
-              <path
-                class="stroke-echo-sky"
-                stroke-width="2"
-                vector-effect="non-scaling-stroke"
-                :d="activeOutline"
-              />
-            </svg>
-            <WallpaperStageOverlay
-              v-if="photos.length && !screenPreview"
-              :width="stage.width"
-              :height="stage.height"
-              :margin="settings.margin"
-              v-model:selected="activeDividerId"
-              :layout="layout"
-              :show-dividers="!activeSticker"
-              :sticker="activeSticker"
-              @layout="layout = $event"
-              @open="openDividerPanel"
-              @sticker="transformSticker"
-              @dragging="overlayDragging = $event"
-            />
-            <p
-              v-if="!photos.length"
-              class="pointer-events-none absolute inset-0 grid place-items-center p-4 text-center text-sm text-echo-muted"
-            >
-              {{ text.emptyStage }}
-            </p>
             <div
-              v-if="screenPreview"
-              class="pointer-events-none absolute inset-0 text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.5)]"
-              aria-hidden="true"
-            >
-              <template v-if="device === 'phone'">
-                <div class="absolute inset-x-0 top-[9%] text-center">
-                  <div :style="{ fontSize: `${stage.width * 0.055}px` }">{{ today }}</div>
-                  <div
-                    class="font-semibold leading-none"
-                    :style="{ fontSize: `${stage.width * 0.25}px` }"
-                  >
-                    9:41
-                  </div>
-                </div>
-                <div class="absolute inset-x-[12%] bottom-[5%] flex justify-between">
-                  <span
-                    v-for="item in 2"
-                    :key="item"
-                    class="aspect-square w-[15%] rounded-full bg-black/35"
-                  ></span>
-                </div>
-              </template>
-              <template v-else>
-                <div class="absolute left-[1.5%] top-[3%] grid gap-[1.2vmin]">
-                  <span
-                    v-for="item in 4"
-                    :key="item"
-                    class="block rounded-[3px] bg-white/70"
-                    :style="{ width: `${stage.width * 0.03}px`, height: `${stage.width * 0.03}px` }"
-                  ></span>
-                </div>
-                <div class="absolute inset-x-0 bottom-0 h-[4.5%] bg-black/45"></div>
-              </template>
-            </div>
-          </div>
-        </div>
-        <div class="mt-2 flex items-center justify-between gap-3 lg:mt-4">
-          <label class="flex min-h-11 cursor-pointer items-center gap-2 text-[0.84rem]">
-            <input v-model="screenPreview" type="checkbox" class="h-4 w-4 accent-echo-teal" />
-            {{ text.screenPreview }}
-          </label>
-          <div class="flex items-center gap-1.5">
-            <button
-              v-for="item in ['undo', 'redo'] as const"
-              :key="item"
-              type="button"
-              class="grid h-11 w-9 cursor-pointer place-items-center rounded-control text-xl text-echo-navy hover:bg-echo-mist disabled:cursor-default disabled:opacity-30"
-              :disabled="item === 'undo' ? !canUndo : !canRedo"
-              :aria-label="text[item]"
-              :title="text[item]"
-              @click="travel(item)"
-            >
-              <svg
-                class="h-5 w-5"
-                :class="item === 'redo' ? '-scale-x-100' : ''"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4" />
-              </svg>
-            </button>
-            <EchoButton track="sky" :disabled="!photos.length || exporting" @click="save">
-              {{ exporting ? text.saving : text.save }}
-            </EchoButton>
-          </div>
-        </div>
-        <p
-          v-if="lowResolution.length"
-          class="mt-1 text-[0.78rem] text-echo-gold-deep"
-          role="status"
-        >
-          {{ fillText(text.lowResolution, { list: lowResolution.join('、') }) }}
-        </p>
-      </section>
-
-      <section class="min-w-0">
-        <div
-          class="mb-5 grid grid-cols-6 border-b border-echo-line-soft"
-          role="tablist"
-          :aria-label="text.title"
-        >
-          <button
-            v-for="tab in TABS"
-            :id="`wallpaper-tab-${tab}`"
-            :key="tab"
-            type="button"
-            role="tab"
-            class="-mb-px min-h-11 cursor-pointer border-b-2 text-[0.88rem] font-bold"
-            :class="
-              activeTab === tab
-                ? 'border-echo-teal text-echo-teal-deep'
-                : 'border-transparent text-echo-muted hover:text-echo-text'
-            "
-            :aria-selected="activeTab === tab"
-            aria-controls="wallpaper-panel"
-            @click="activeTab = tab"
-          >
-            {{ text.tabs[tab] }}
-          </button>
-        </div>
-
-        <p
-          v-for="message in messages"
-          :key="message"
-          class="mb-3 rounded-control bg-echo-rose/10 px-3 py-2 text-[0.84rem] text-echo-rose"
-          role="alert"
-        >
-          {{ message }}
-        </p>
-
-        <div
-          id="wallpaper-panel"
-          class="grid gap-5"
-          role="tabpanel"
-          :aria-labelledby="`wallpaper-tab-${activeTab}`"
-        >
-          <!-- 当前照片：除“版式”外的标签页都要知道正在改哪一张 -->
-          <div v-if="photos.length" class="flex items-center gap-2.5">
-            <button
-              v-for="(photo, index) in photos"
-              :key="photo.id"
-              type="button"
-              class="relative h-16 w-14 cursor-pointer overflow-hidden rounded-control"
+              ref="stageBoxRef"
+              class="flex items-center justify-center"
               :class="
-                index === activeIndex ? 'ring-3 ring-echo-teal' : 'opacity-75 hover:opacity-100'
+                expanded
+                  ? 'h-[calc(100dvh-108px)]'
+                  : device === 'phone'
+                    ? 'h-[44dvh] lg:h-[min(68dvh,760px)]'
+                    : 'max-h-[60dvh]'
               "
-              :aria-label="`${index + 1}. ${photo.name}`"
-              :aria-pressed="index === activeIndex"
-              @click="activeIndex = index"
+              :style="
+                device === 'pc' && !expanded
+                  ? { aspectRatio: `${size.width} / ${size.height}` }
+                  : undefined
+              "
             >
-              <WallpaperThumb :source="photo.preview" />
-              <span
-                v-if="photo.maskStatus === 'loading'"
-                class="absolute inset-0 animate-pulse bg-white/60"
-              ></span>
-            </button>
-          </div>
-
-          <template v-if="activeTab === 'photos'">
-            <div class="flex flex-wrap items-center gap-2.5">
-              <EchoButton
-                variant="outline"
-                :disabled="loadingPhotos || photos.length >= MAX_PHOTOS"
-                @click="pickerOpen = true"
+              <div
+                class="relative overflow-hidden shadow-[0_18px_50px_-24px_rgba(15,23,42,0.6)]"
+                :class="device === 'phone' ? 'rounded-[18px]' : 'rounded-[6px]'"
+                :style="{ width: `${stage.width}px`, height: `${stage.height}px` }"
               >
-                {{ text.addAlbum }}
-              </EchoButton>
-              <EchoButton
-                variant="outline"
-                :disabled="loadingPhotos || photos.length >= MAX_PHOTOS"
-                @click="fileInputRef?.click()"
-              >
-                {{ text.addLocal }}
-              </EchoButton>
-              <input
-                ref="fileInputRef"
-                type="file"
-                class="hidden"
-                multiple
-                accept="image/jpeg,image/png,image/webp"
-                @change="onFiles"
-              />
-              <span class="font-accent text-[0.78rem] text-echo-muted">
-                {{ fillText(text.photoCount, { count: photos.length, max: MAX_PHOTOS }) }}
-              </span>
-            </div>
-            <template v-if="active">
-              <WallpaperSlider
-                v-model="activeZoom"
-                :label="text.zoom"
-                :min="1"
-                :max="4"
-                :step="0.01"
-                suffix="×"
-              />
-              <p class="text-[0.82rem] text-echo-muted">{{ text.gestureHint }}</p>
-              <WallpaperSlider
-                v-model="active.placement.tilt"
-                :label="text.tilt"
-                :min="-45"
-                :max="45"
-                :step="0.5"
-                suffix="°"
-              />
-              <div class="flex flex-wrap gap-2">
-                <button :class="chipClass()" @click="rotateActive">{{ text.rotate }}</button>
-                <button
-                  :class="chipClass(active.placement.flip)"
-                  :aria-pressed="active.placement.flip"
-                  @click="active.placement.flip = !active.placement.flip"
+                <canvas
+                  ref="stageRef"
+                  class="block h-full w-full"
+                  :class="hasContent ? 'cursor-grab touch-none active:cursor-grabbing' : ''"
+                  role="img"
+                  :aria-label="text.title"
+                  @pointerdown="onPointerDown"
+                  @pointermove="onPointerMove"
+                  @pointerup="onPointerEnd"
+                  @pointercancel="onPointerEnd"
+                  @wheel="onWheel"
+                ></canvas>
+                <svg
+                  v-if="activeOutline && !screenPreview && !activeSticker"
+                  class="pointer-events-none absolute inset-0 h-full w-full"
+                  :viewBox="`0 0 ${size.width} ${size.height}`"
+                  fill="none"
+                  aria-hidden="true"
                 >
-                  {{ text.flip }}
-                </button>
-                <button :class="chipClass()" :disabled="activeIndex === 0" @click="move(-1)">
-                  {{ text.moveEarlier }}
-                </button>
-                <button
-                  :class="chipClass()"
-                  :disabled="activeIndex === photos.length - 1"
-                  @click="move(1)"
+                  <path
+                    class="stroke-echo-navy/45"
+                    stroke-width="4"
+                    vector-effect="non-scaling-stroke"
+                    :d="activeOutline"
+                  />
+                  <path
+                    class="stroke-echo-sky"
+                    stroke-width="2"
+                    vector-effect="non-scaling-stroke"
+                    :d="activeOutline"
+                  />
+                </svg>
+                <WallpaperStageOverlay
+                  v-if="hasContent && !screenPreview"
+                  :width="stage.width"
+                  :height="stage.height"
+                  :margin="settings.margin"
+                  v-model:selected="activeDividerId"
+                  :layout="activeLayout"
+                  :show-dividers="!activeSticker"
+                  :sticker="activeSticker?.visible ? activeSticker : null"
+                  @layout="layout = $event"
+                  @open="openDividerPanel"
+                  @sticker="transformSticker"
+                  @dragging="overlayDragging = $event"
+                />
+                <p
+                  v-if="mode === 'grid' ? !photos.length : !stickers.length"
+                  class="pointer-events-none absolute inset-0 grid place-items-center p-4 text-center text-sm text-echo-muted"
                 >
-                  {{ text.moveLater }}
-                </button>
-                <button :class="chipClass()" @click="recenter">{{ text.recenter }}</button>
-                <button :class="chipClass()" @click="removeActive">{{ text.remove }}</button>
+                  {{ mode === 'grid' ? text.emptyStage : text.mode.emptyLayers }}
+                </p>
+                <div
+                  v-if="screenPreview"
+                  class="pointer-events-none absolute inset-0 text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.5)]"
+                  aria-hidden="true"
+                >
+                  <template v-if="device === 'phone'">
+                    <div class="absolute inset-x-0 top-[9%] text-center">
+                      <div :style="{ fontSize: `${stage.width * 0.055}px` }">{{ today }}</div>
+                      <div
+                        class="font-semibold leading-none"
+                        :style="{ fontSize: `${stage.width * 0.25}px` }"
+                      >
+                        9:41
+                      </div>
+                    </div>
+                    <div class="absolute inset-x-[12%] bottom-[5%] flex justify-between">
+                      <span
+                        v-for="item in 2"
+                        :key="item"
+                        class="aspect-square w-[15%] rounded-full bg-black/35"
+                      ></span>
+                    </div>
+                  </template>
+                  <template v-else>
+                    <div class="absolute left-[1.5%] top-[3%] grid gap-[1.2vmin]">
+                      <span
+                        v-for="item in 4"
+                        :key="item"
+                        class="block rounded-[3px] bg-white/70"
+                        :style="{
+                          width: `${stage.width * 0.03}px`,
+                          height: `${stage.width * 0.03}px`,
+                        }"
+                      ></span>
+                    </div>
+                    <div class="absolute inset-x-0 bottom-0 h-[4.5%] bg-black/45"></div>
+                  </template>
+                </div>
               </div>
-            </template>
-            <p class="text-[0.78rem] leading-relaxed text-echo-muted">{{ text.personalUse }}</p>
-          </template>
-
-          <p
-            v-else-if="!photos.length && activeTab !== 'layout'"
-            class="py-6 text-center text-sm text-echo-muted"
-          >
-            {{ text.needPhoto }}
-          </p>
-
-          <template v-else-if="activeTab === 'style'">
-            <div class="grid grid-cols-2 gap-2.5">
-              <button
-                v-for="preset in WALLPAPER_PRESETS"
-                :key="preset.id"
-                type="button"
-                class="min-h-[76px] cursor-pointer rounded-control border p-3 text-left"
-                :class="
-                  activePreset === preset.id
-                    ? 'border-echo-teal bg-echo-teal/8'
-                    : 'border-echo-line-soft bg-white hover:border-echo-teal/50'
-                "
-                :aria-pressed="activePreset === preset.id"
-                @click="choosePreset(preset.id)"
-              >
-                <strong class="block text-[0.94rem]">{{ text.presets[preset.id][0] }}</strong>
-                <span class="mt-1 block text-[0.78rem] leading-snug text-echo-muted">
-                  {{ text.presets[preset.id][1] }}
-                </span>
-              </button>
             </div>
-            <p class="text-[0.82rem] text-echo-muted">{{ text.presetNote }}</p>
-          </template>
-
-          <template v-else-if="activeTab === 'subject' && active">
-            <fieldset>
-              <legend class="mb-2 text-[0.86rem]">{{ text.background }}</legend>
-              <div class="grid grid-cols-3 gap-2">
+            <div class="mt-2 flex items-center justify-between gap-3 lg:mt-4">
+              <label class="flex min-h-11 cursor-pointer items-center gap-2 text-[0.84rem]">
+                <input v-model="screenPreview" type="checkbox" class="h-4 w-4 accent-echo-teal" />
+                {{ text.screenPreview }}
+              </label>
+              <div class="flex items-center gap-1.5">
                 <button
-                  v-for="item in BACKGROUNDS"
+                  type="button"
+                  class="mr-2 min-h-11 cursor-pointer whitespace-nowrap px-2 text-[0.84rem] font-bold text-echo-teal-deep hover:underline max-lg:hidden"
+                  :aria-pressed="expanded"
+                  @click="expanded = !expanded"
+                >
+                  {{ expanded ? text.mode.collapse : text.mode.expand }}
+                </button>
+                <button
+                  v-for="item in ['undo', 'redo'] as const"
                   :key="item"
                   type="button"
-                  :class="chipClass(active.effect.background === item)"
-                  :aria-pressed="active.effect.background === item"
-                  @click="chooseBackground(item)"
-                >
-                  {{ text.backgrounds[item] }}
-                </button>
-              </div>
-            </fieldset>
-            <WallpaperSlider
-              v-if="active.effect.background === 'blur'"
-              v-model="active.effect.blur"
-              :label="text.blur"
-            />
-            <WallpaperSlider
-              v-if="['blur', 'mono', 'dim'].includes(active.effect.background)"
-              v-model="active.effect.dim"
-              :label="text.dim"
-            />
-            <div
-              v-if="active.effect.background === 'color' || active.effect.background === 'gradient'"
-              class="flex gap-5"
-            >
-              <label class="flex items-center gap-2 text-[0.86rem]">
-                {{ text.color }}
-                <input
-                  v-model="active.effect.color"
-                  type="color"
-                  class="h-11 w-14 cursor-pointer"
-                />
-              </label>
-              <label
-                v-if="active.effect.background === 'gradient'"
-                class="flex items-center gap-2 text-[0.86rem]"
-              >
-                {{ text.gradientTo }}
-                <input
-                  v-model="active.effect.color2"
-                  type="color"
-                  class="h-11 w-14 cursor-pointer"
-                />
-              </label>
-            </div>
-            <div>
-              <label
-                class="flex min-h-11 cursor-pointer items-center gap-2.5 text-[0.92rem] font-bold"
-              >
-                <input
-                  v-model="active.effect.popOut"
-                  type="checkbox"
-                  class="h-5 w-5 accent-echo-teal"
-                />
-                {{ text.popOut }}
-              </label>
-              <p class="text-[0.8rem] text-echo-muted">{{ text.popOutNote }}</p>
-            </div>
-            <WallpaperSlider
-              v-if="active.effect.popOut"
-              v-model="active.effect.subjectScale"
-              :label="text.subjectScale"
-              :min="100"
-              :max="160"
-              suffix="%"
-            />
-            <template v-if="needsMask(active.effect)">
-              <p
-                v-if="maskMessage"
-                class="text-[0.84rem]"
-                :class="active.maskStatus === 'error' ? 'text-echo-rose' : 'text-echo-teal-deep'"
-                role="status"
-              >
-                {{ maskMessage }}
-              </p>
-              <WallpaperSlider v-model="active.effect.feather" :label="text.feather" />
-              <div class="flex flex-wrap gap-2">
-                <EchoButton
-                  variant="outline"
-                  :disabled="active.maskStatus === 'loading'"
-                  @click="maskEditorOpen = true"
-                >
-                  {{ text.editMask }}
-                </EchoButton>
-                <EchoButton
-                  variant="link"
-                  :disabled="active.maskStatus === 'loading'"
-                  @click="extract(active, true)"
-                >
-                  {{ text.retryMask }}
-                </EchoButton>
-              </div>
-            </template>
-          </template>
-
-          <WallpaperStickerPanel
-            v-else-if="activeTab === 'sticker'"
-            v-model:sticker="activeSticker"
-            :full="stickers.length >= MAX_STICKERS"
-            :busy="addingSticker"
-            :has-photo="Boolean(active)"
-            @add-subject="addSubjectSticker"
-            @add-image="addImageSticker"
-            @add-text="addTextSticker"
-            @front="bringStickerToFront"
-            @remove="removeSticker"
-          />
-
-          <template v-else-if="activeTab === 'tone' && active">
-            <WallpaperSlider
-              v-for="item in TONES"
-              :key="item"
-              v-model="active.effect[item]"
-              :label="text[item]"
-              :min="-100"
-            />
-            <div class="flex flex-wrap gap-2">
-              <button :class="chipClass()" :disabled="photos.length < 2" @click="applyToneToAll">
-                {{ text.applyAll }}
-              </button>
-              <button :class="chipClass()" @click="resetTone">{{ text.resetTone }}</button>
-            </div>
-            <div class="grid gap-4 border-t border-echo-line-soft pt-4">
-              <div>
-                <WallpaperSlider v-model="settings.unify" :label="text.unify" />
-                <p class="text-[0.8rem] text-echo-muted">{{ text.unifyNote }}</p>
-              </div>
-              <WallpaperSlider v-model="settings.vignette" :label="text.vignette" />
-              <WallpaperSlider v-model="settings.grain" :label="text.grain" />
-            </div>
-          </template>
-
-          <template v-else-if="activeTab === 'layout'">
-            <WallpaperDividerPanel
-              ref="dividerPanelRef"
-              v-if="activeDividerId"
-              v-model:selected="activeDividerId"
-              v-model:layout="layout"
-            />
-            <div class="grid grid-cols-2 gap-2">
-              <button
-                v-for="item in ['phone', 'pc'] as const"
-                :key="item"
-                type="button"
-                :class="chipClass(device === item)"
-                :aria-pressed="device === item"
-                @click="chooseDevice(item)"
-              >
-                {{ text[item] }}
-              </button>
-            </div>
-            <label class="grid gap-1.5 text-[0.86rem]">
-              {{ text.size }}
-              <select
-                v-model="sizeId"
-                class="h-11 rounded-control border border-echo-line bg-white px-3 text-base"
-              >
-                <option v-for="size in sizes" :key="size.id" :value="size.id">
-                  {{ size.label }}
-                </option>
-              </select>
-            </label>
-            <fieldset>
-              <legend class="mb-2 text-[0.86rem]">{{ text.layouts }}</legend>
-              <div class="flex flex-wrap gap-3">
-                <button
-                  v-for="(paths, index) in layoutThumbs"
-                  :key="index"
-                  type="button"
-                  class="cursor-pointer rounded-control border-2 bg-white p-px"
-                  :class="layoutIndex === index ? 'border-echo-teal' : 'border-echo-line-soft'"
-                  :aria-label="`${text.layouts} ${index + 1}`"
-                  :aria-pressed="layoutIndex === index"
-                  @click="chooseLayout(index)"
+                  class="grid h-11 w-9 cursor-pointer place-items-center rounded-control text-xl text-echo-navy hover:bg-echo-mist disabled:cursor-default disabled:opacity-30"
+                  :disabled="item === 'undo' ? !canUndo : !canRedo"
+                  :aria-label="text[item]"
+                  :title="text[item]"
+                  @click="travel(item)"
                 >
                   <svg
-                    class="block fill-echo-sky/60"
-                    :width="thumbSize.width"
-                    :height="thumbSize.height"
+                    class="h-5 w-5"
+                    :class="item === 'redo' ? '-scale-x-100' : ''"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
                     aria-hidden="true"
                   >
-                    <path v-for="path in paths" :key="path" :d="path" />
+                    <path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4" />
                   </svg>
                 </button>
-              </div>
-              <p class="mt-2.5 text-[0.8rem] text-echo-muted">{{ text.dividerHint }}</p>
-            </fieldset>
-            <WallpaperSlider
-              v-model="settings.gap"
-              :label="text.gap"
-              :max="8"
-              :step="0.1"
-              suffix="%"
-            />
-            <WallpaperSlider
-              v-model="settings.margin"
-              :label="text.margin"
-              :max="12"
-              :step="0.1"
-              suffix="%"
-            />
-            <WallpaperSlider
-              v-model="settings.radius"
-              :label="text.radius"
-              :max="12"
-              :step="0.1"
-              suffix="%"
-            />
-            <fieldset class="grid gap-3">
-              <legend class="mb-2 text-[0.86rem]">{{ text.backdrop }}</legend>
-              <div class="flex flex-wrap items-center gap-2">
-                <button
-                  v-for="item in ['color', 'photo'] as const"
-                  :key="item"
-                  type="button"
-                  :class="chipClass(settings.backdropMode === item)"
-                  :aria-pressed="settings.backdropMode === item"
-                  @click="settings.backdropMode = item"
+                <EchoButton
+                  class="whitespace-nowrap"
+                  track="sky"
+                  :disabled="!hasContent || exporting"
+                  @click="save"
                 >
-                  {{ text.backdropModes[item] }}
-                </button>
-                <input
-                  v-if="settings.backdropMode === 'color'"
-                  v-model="settings.backdrop"
-                  type="color"
-                  class="h-11 w-14 cursor-pointer"
-                  :aria-label="text.color"
-                />
+                  {{ exporting ? text.saving : text.save }}
+                </EchoButton>
               </div>
-              <template v-if="settings.backdropMode === 'photo'">
-                <WallpaperSlider
-                  v-model="settings.backdropBlur"
-                  :label="text.backdropBlur"
-                  :min="15"
-                />
-                <WallpaperSlider v-model="settings.backdropDim" :label="text.backdropDim" />
+            </div>
+            <p
+              v-if="lowResolution.length"
+              class="mt-1 text-[0.78rem] text-echo-gold-deep"
+              role="status"
+            >
+              {{
+                fillText(mode === 'grid' ? text.lowResolution : text.layer.lowResolution, {
+                  list: lowResolution.join('、'),
+                })
+              }}
+            </p>
+          </section>
+
+          <section class="min-w-0">
+            <div class="mb-4 grid grid-cols-2 gap-1 rounded-full bg-echo-mist p-1 max-lg:hidden">
+              <button
+                v-for="item in ['grid', 'layers'] as const"
+                :key="item"
+                type="button"
+                class="min-h-10 cursor-pointer rounded-full text-[0.88rem] font-bold"
+                :class="
+                  mode === item ? 'bg-white text-echo-teal-deep shadow-sm' : 'text-echo-muted'
+                "
+                :aria-pressed="mode === item"
+                @click="chooseMode(item)"
+              >
+                {{ text.mode[item] }}
+              </button>
+            </div>
+            <div
+              class="mb-5 grid auto-cols-fr grid-flow-col border-b border-echo-line-soft"
+              role="tablist"
+              :aria-label="text.title"
+            >
+              <button
+                v-for="tab in tabs"
+                :id="`wallpaper-tab-${tab}`"
+                :key="tab"
+                type="button"
+                role="tab"
+                class="-mb-px min-h-11 cursor-pointer border-b-2 max-lg:scroll-mt-[calc(44dvh+10rem)] text-[0.88rem] font-bold"
+                :class="
+                  activeTab === tab
+                    ? 'border-echo-teal text-echo-teal-deep'
+                    : 'border-transparent text-echo-muted hover:text-echo-text'
+                "
+                :aria-selected="activeTab === tab"
+                aria-controls="wallpaper-panel"
+                @click="activeTab = tab"
+              >
+                {{ text.tabs[tab] }}
+              </button>
+            </div>
+
+            <p
+              v-for="message in messages"
+              :key="message"
+              class="mb-3 rounded-control bg-echo-rose/10 px-3 py-2 text-[0.84rem] text-echo-rose"
+              role="alert"
+            >
+              {{ message }}
+            </p>
+
+            <div
+              id="wallpaper-panel"
+              class="grid gap-5"
+              role="tabpanel"
+              :aria-labelledby="`wallpaper-tab-${activeTab}`"
+            >
+              <!-- 当前照片：除“版式”外的标签页都要知道正在改哪一张 -->
+              <div v-if="photos.length" class="flex flex-wrap items-center gap-2.5">
                 <button
-                  v-if="photos.length > 1 && active"
+                  v-for="(photo, index) in photos"
+                  :key="photo.id"
                   type="button"
-                  :class="chipClass()"
-                  :disabled="backdropPhotoOf(photos, settings)?.id === active.id"
-                  @click="settings.backdropPhoto = active.id"
+                  class="relative h-16 w-14 cursor-pointer overflow-hidden rounded-control"
+                  :class="
+                    index === activeIndex ? 'ring-3 ring-echo-teal' : 'opacity-75 hover:opacity-100'
+                  "
+                  :aria-label="`${index + 1}. ${photo.name}`"
+                  :aria-pressed="index === activeIndex"
+                  @click="activeIndex = index"
                 >
-                  {{ text.backdropSource }}
+                  <WallpaperThumb :source="photo.preview" />
+                  <span
+                    v-if="photo.maskStatus === 'loading'"
+                    class="absolute inset-0 animate-pulse bg-white/60"
+                  ></span>
                 </button>
+              </div>
+
+              <template v-if="activeTab === 'photos'">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <EchoButton
+                    variant="outline"
+                    :disabled="loadingPhotos || photos.length >= maxPhotos"
+                    @click="pickerOpen = true"
+                  >
+                    {{ text.addAlbum }}
+                  </EchoButton>
+                  <EchoButton
+                    variant="outline"
+                    :disabled="loadingPhotos || photos.length >= maxPhotos"
+                    @click="fileInputRef?.click()"
+                  >
+                    {{ text.addLocal }}
+                  </EchoButton>
+                  <input
+                    ref="fileInputRef"
+                    type="file"
+                    class="hidden"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp"
+                    @change="onFiles"
+                  />
+                  <span class="font-accent text-[0.78rem] text-echo-muted">
+                    {{ fillText(text.photoCount, { count: photos.length, max: maxPhotos }) }}
+                  </span>
+                </div>
+                <div v-if="mode === 'layers'" class="grid gap-3">
+                  <p class="text-[0.82rem] leading-relaxed text-echo-muted">
+                    {{ text.mode.photosNote }}
+                  </p>
+                  <div v-if="active" class="flex flex-wrap gap-2">
+                    <button :class="chipClass()" @click="removeActive">{{ text.remove }}</button>
+                  </div>
+                </div>
+                <template v-else-if="active">
+                  <p
+                    v-if="photos.length > MAX_PHOTOS"
+                    class="rounded-control bg-echo-paper px-3 py-2 text-[0.82rem]"
+                  >
+                    {{ fillText(text.mode.extraPhotos, { max: MAX_PHOTOS }) }}
+                  </p>
+                  <WallpaperSlider
+                    v-model="activeZoom"
+                    :label="text.zoom"
+                    :min="1"
+                    :max="4"
+                    :step="0.01"
+                    suffix="×"
+                  />
+                  <p class="text-[0.82rem] text-echo-muted">{{ text.gestureHint }}</p>
+                  <WallpaperSlider
+                    v-model="active.placement.tilt"
+                    :label="text.tilt"
+                    :min="-45"
+                    :max="45"
+                    :step="0.5"
+                    suffix="°"
+                  />
+                  <div class="flex flex-wrap gap-2">
+                    <button :class="chipClass()" @click="rotateActive">{{ text.rotate }}</button>
+                    <button
+                      :class="chipClass(active.placement.flip)"
+                      :aria-pressed="active.placement.flip"
+                      @click="active.placement.flip = !active.placement.flip"
+                    >
+                      {{ text.flip }}
+                    </button>
+                    <button :class="chipClass()" :disabled="activeIndex === 0" @click="move(-1)">
+                      {{ text.moveEarlier }}
+                    </button>
+                    <button
+                      :class="chipClass()"
+                      :disabled="activeIndex === photos.length - 1"
+                      @click="move(1)"
+                    >
+                      {{ text.moveLater }}
+                    </button>
+                    <button :class="chipClass()" @click="recenter">{{ text.recenter }}</button>
+                    <button :class="chipClass()" @click="removeActive">{{ text.remove }}</button>
+                  </div>
+                </template>
+                <p class="text-[0.78rem] leading-relaxed text-echo-muted">{{ text.personalUse }}</p>
               </template>
-              <p class="text-[0.8rem] text-echo-muted">{{ text.backdropNote }}</p>
-            </fieldset>
-            <fieldset>
-              <legend class="mb-2 text-[0.86rem]">{{ text.format }}</legend>
-              <div class="flex gap-2">
-                <button
-                  v-for="item in ['image/jpeg', 'image/png'] as const"
-                  :key="item"
-                  type="button"
-                  :class="chipClass(format === item)"
-                  :aria-pressed="format === item"
-                  @click="format = item"
+
+              <p
+                v-else-if="!photos.length && mode === 'grid' && activeTab !== 'layout'"
+                class="py-6 text-center text-sm text-echo-muted"
+              >
+                {{ text.needPhoto }}
+              </p>
+
+              <template v-else-if="activeTab === 'style'">
+                <div class="grid grid-cols-2 gap-2.5">
+                  <button
+                    v-for="preset in WALLPAPER_PRESETS"
+                    :key="preset.id"
+                    type="button"
+                    class="min-h-[76px] cursor-pointer rounded-control border p-3 text-left"
+                    :class="
+                      activePreset === preset.id
+                        ? 'border-echo-teal bg-echo-teal/8'
+                        : 'border-echo-line-soft bg-white hover:border-echo-teal/50'
+                    "
+                    :aria-pressed="activePreset === preset.id"
+                    @click="choosePreset(preset.id)"
+                  >
+                    <strong class="block text-[0.94rem]">{{ text.presets[preset.id][0] }}</strong>
+                    <span class="mt-1 block text-[0.78rem] leading-snug text-echo-muted">
+                      {{ text.presets[preset.id][1] }}
+                    </span>
+                  </button>
+                </div>
+                <p class="text-[0.82rem] text-echo-muted">{{ text.presetNote }}</p>
+              </template>
+
+              <template v-else-if="activeTab === 'subject' && active">
+                <fieldset>
+                  <legend class="mb-2 text-[0.86rem]">{{ text.background }}</legend>
+                  <div class="grid grid-cols-3 gap-2">
+                    <button
+                      v-for="item in BACKGROUNDS"
+                      :key="item"
+                      type="button"
+                      :class="chipClass(active.effect.background === item)"
+                      :aria-pressed="active.effect.background === item"
+                      @click="chooseBackground(item)"
+                    >
+                      {{ text.backgrounds[item] }}
+                    </button>
+                  </div>
+                </fieldset>
+                <WallpaperSlider
+                  v-if="active.effect.background === 'blur'"
+                  v-model="active.effect.blur"
+                  :label="text.blur"
+                />
+                <WallpaperSlider
+                  v-if="['blur', 'mono', 'dim'].includes(active.effect.background)"
+                  v-model="active.effect.dim"
+                  :label="text.dim"
+                />
+                <div
+                  v-if="
+                    active.effect.background === 'color' || active.effect.background === 'gradient'
+                  "
+                  class="flex gap-5"
                 >
-                  {{ item === 'image/png' ? 'PNG' : 'JPEG' }}
-                </button>
-              </div>
-            </fieldset>
-          </template>
+                  <label class="flex items-center gap-2 text-[0.86rem]">
+                    {{ text.color }}
+                    <input
+                      v-model="active.effect.color"
+                      type="color"
+                      class="h-11 w-14 cursor-pointer"
+                    />
+                  </label>
+                  <label
+                    v-if="active.effect.background === 'gradient'"
+                    class="flex items-center gap-2 text-[0.86rem]"
+                  >
+                    {{ text.gradientTo }}
+                    <input
+                      v-model="active.effect.color2"
+                      type="color"
+                      class="h-11 w-14 cursor-pointer"
+                    />
+                  </label>
+                </div>
+                <div>
+                  <label
+                    class="flex min-h-11 cursor-pointer items-center gap-2.5 text-[0.92rem] font-bold"
+                  >
+                    <input
+                      v-model="active.effect.popOut"
+                      type="checkbox"
+                      class="h-5 w-5 accent-echo-teal"
+                    />
+                    {{ text.popOut }}
+                  </label>
+                  <p class="text-[0.8rem] text-echo-muted">{{ text.popOutNote }}</p>
+                </div>
+                <WallpaperSlider
+                  v-if="active.effect.popOut"
+                  v-model="active.effect.subjectScale"
+                  :label="text.subjectScale"
+                  :min="100"
+                  :max="160"
+                  suffix="%"
+                />
+                <template v-if="needsMask(active.effect)">
+                  <p
+                    v-if="maskMessage"
+                    class="text-[0.84rem]"
+                    :class="
+                      active.maskStatus === 'error' ? 'text-echo-rose' : 'text-echo-teal-deep'
+                    "
+                    role="status"
+                  >
+                    {{ maskMessage }}
+                  </p>
+                  <WallpaperSlider v-model="active.effect.feather" :label="text.feather" />
+                  <div class="flex flex-wrap gap-2">
+                    <EchoButton
+                      variant="outline"
+                      :disabled="active.maskStatus === 'loading'"
+                      @click="maskEditorOpen = true"
+                    >
+                      {{ text.editMask }}
+                    </EchoButton>
+                    <EchoButton
+                      variant="link"
+                      :disabled="active.maskStatus === 'loading'"
+                      @click="extract(active, true)"
+                    >
+                      {{ text.retryMask }}
+                    </EchoButton>
+                  </div>
+                </template>
+              </template>
+
+              <WallpaperStickerPanel
+                v-else-if="activeTab === 'sticker'"
+                v-model:sticker="activeSticker"
+                :full="stickersFull"
+                :busy="addingSticker"
+                :has-photo="Boolean(active)"
+                @add-subject="addSubjectSticker"
+                @add-image="addImageSticker"
+                @add-text="addText(text.sticker.defaultText)"
+                @front="reorderSticker(Infinity)"
+                @remove="removeSticker"
+              />
+
+              <WallpaperLayerPanel
+                v-else-if="activeTab === 'layers'"
+                v-model:active-id="activeStickerId"
+                :layers="stickers"
+                :full="stickersFull"
+                :busy="addingSticker"
+                :has-photo="Boolean(active)"
+                :photo-count="photos.length"
+                @add-photo="addPhotoLayer"
+                @add-subject="addSubjectSticker"
+                @add-text="addText(text.sticker.defaultText)"
+                @add-image="addImageSticker"
+                @compose="composeLayers"
+                @reorder="reorderSticker"
+                @fill="fillSticker"
+                @edit-mask="editLayerMask"
+                @duplicate="duplicateSticker"
+                @remove="removeSticker"
+              />
+
+              <template v-else-if="activeTab === 'tone' && active">
+                <WallpaperSlider
+                  v-for="item in TONES"
+                  :key="item"
+                  v-model="active.effect[item]"
+                  :label="text[item]"
+                  :min="-100"
+                />
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    :class="chipClass()"
+                    :disabled="photos.length < 2"
+                    @click="applyToneToAll"
+                  >
+                    {{ text.applyAll }}
+                  </button>
+                  <button :class="chipClass()" @click="resetTone">{{ text.resetTone }}</button>
+                </div>
+                <div class="grid gap-4 border-t border-echo-line-soft pt-4">
+                  <div>
+                    <WallpaperSlider v-model="settings.unify" :label="text.unify" />
+                    <p class="text-[0.8rem] text-echo-muted">{{ text.unifyNote }}</p>
+                  </div>
+                  <WallpaperSlider v-model="settings.vignette" :label="text.vignette" />
+                  <WallpaperSlider v-model="settings.grain" :label="text.grain" />
+                </div>
+              </template>
+
+              <template v-else-if="activeTab === 'layout' || activeTab === 'canvas'">
+                <WallpaperDividerPanel
+                  ref="dividerPanelRef"
+                  v-if="activeDividerId"
+                  v-model:selected="activeDividerId"
+                  v-model:layout="layout"
+                />
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    v-for="item in ['phone', 'pc'] as const"
+                    :key="item"
+                    type="button"
+                    :class="chipClass(device === item)"
+                    :aria-pressed="device === item"
+                    @click="chooseDevice(item)"
+                  >
+                    {{ text[item] }}
+                  </button>
+                </div>
+                <label class="grid gap-1.5 text-[0.86rem]">
+                  {{ text.size }}
+                  <select
+                    v-model="sizeId"
+                    class="h-11 rounded-control border border-echo-line bg-white px-3 text-base"
+                  >
+                    <option v-for="size in sizes" :key="size.id" :value="size.id">
+                      {{ size.label }}
+                    </option>
+                  </select>
+                </label>
+                <template v-if="mode === 'grid'">
+                  <fieldset>
+                    <legend class="mb-2 text-[0.86rem]">{{ text.layouts }}</legend>
+                    <div class="flex flex-wrap gap-3">
+                      <button
+                        v-for="(paths, index) in layoutThumbs"
+                        :key="index"
+                        type="button"
+                        class="cursor-pointer rounded-control border-2 bg-white p-px"
+                        :class="
+                          layoutIndex === index ? 'border-echo-teal' : 'border-echo-line-soft'
+                        "
+                        :aria-label="`${text.layouts} ${index + 1}`"
+                        :aria-pressed="layoutIndex === index"
+                        @click="chooseLayout(index)"
+                      >
+                        <svg
+                          class="block fill-echo-sky/60"
+                          :width="thumbSize.width"
+                          :height="thumbSize.height"
+                          aria-hidden="true"
+                        >
+                          <path v-for="path in paths" :key="path" :d="path" />
+                        </svg>
+                      </button>
+                    </div>
+                    <p class="mt-2.5 text-[0.8rem] text-echo-muted">{{ text.dividerHint }}</p>
+                  </fieldset>
+                  <WallpaperSlider
+                    v-model="settings.gap"
+                    :label="text.gap"
+                    :max="8"
+                    :step="0.1"
+                    suffix="%"
+                  />
+                  <WallpaperSlider
+                    v-model="settings.margin"
+                    :label="text.margin"
+                    :max="12"
+                    :step="0.1"
+                    suffix="%"
+                  />
+                  <WallpaperSlider
+                    v-model="settings.radius"
+                    :label="text.radius"
+                    :max="12"
+                    :step="0.1"
+                    suffix="%"
+                  />
+                </template>
+                <WallpaperBackdropPanel :settings="settings" :photos="photos" :active="active">
+                  <p v-if="mode === 'grid'" class="text-[0.8rem] text-echo-muted">
+                    {{ text.backdropNote }}
+                  </p>
+                </WallpaperBackdropPanel>
+                <template v-if="mode === 'layers'">
+                  <WallpaperSlider v-model="settings.vignette" :label="text.vignette" />
+                  <WallpaperSlider v-model="settings.grain" :label="text.grain" />
+                </template>
+                <fieldset>
+                  <legend class="mb-2 text-[0.86rem]">{{ text.format }}</legend>
+                  <div class="flex gap-2">
+                    <button
+                      v-for="item in ['image/jpeg', 'image/png'] as const"
+                      :key="item"
+                      type="button"
+                      :class="chipClass(format === item)"
+                      :aria-pressed="format === item"
+                      @click="format = item"
+                    >
+                      {{ item === 'image/png' ? 'PNG' : 'JPEG' }}
+                    </button>
+                  </div>
+                </fieldset>
+              </template>
+            </div>
+          </section>
         </div>
-      </section>
-    </div>
+      </div>
+    </Teleport>
 
     <WallpaperAlbumPicker
       v-if="pickerOpen"
-      :remaining="MAX_PHOTOS - photos.length"
+      :remaining="maxPhotos - photos.length"
       @close="pickerOpen = false"
       @pick="onAlbumPick"
     />
@@ -654,8 +733,6 @@
 import {
   computed,
   nextTick,
-  defineComponent,
-  h,
   markRaw,
   onBeforeUnmount,
   onMounted,
@@ -671,11 +748,14 @@ import EchoButton from '@/components/interaction/EchoButton.vue'
 import WallpaperAlbumPicker, {
   type AlbumImage,
 } from '@/components/milet/wallpaper/WallpaperAlbumPicker.vue'
+import WallpaperBackdropPanel from '@/components/milet/wallpaper/WallpaperBackdropPanel.vue'
 import WallpaperDialog from '@/components/milet/wallpaper/WallpaperDialog.vue'
+import WallpaperLayerPanel from '@/components/milet/wallpaper/WallpaperLayerPanel.vue'
 import WallpaperMaskEditor from '@/components/milet/wallpaper/WallpaperMaskEditor.vue'
 import WallpaperDividerPanel from '@/components/milet/wallpaper/WallpaperDividerPanel.vue'
 import WallpaperStageOverlay from '@/components/milet/wallpaper/WallpaperStageOverlay.vue'
 import WallpaperStickerPanel from '@/components/milet/wallpaper/WallpaperStickerPanel.vue'
+import WallpaperThumb from '@/components/milet/wallpaper/WallpaperThumb.vue'
 import WallpaperSlider from '@/components/milet/wallpaper/WallpaperSlider.vue'
 import { fillText, useWallpaperText } from '@/composables/lang/wallpaper'
 import { usePetOverlay } from '@/composables/pet'
@@ -712,14 +792,15 @@ import {
   WALLPAPER_PRESETS,
   type WallpaperPresetId,
 } from '@/composables/wallpaper/presets'
+import { isLayerVisibleAt, LayerImageCache } from '@/composables/wallpaper/layerImage'
 import {
-  createImageSticker,
-  createSubjectSticker,
-  createTextSticker,
+  clampSize,
   hitSticker,
-  MAX_STICKERS,
+  MAX_LAYER_PHOTOS,
   normalizeRotation,
+  stickerBox,
 } from '@/composables/wallpaper/stickers'
+import { useWallpaperLayers } from '@/composables/wallpaper/useWallpaperLayers'
 import {
   createPlacement,
   createSettings,
@@ -727,41 +808,22 @@ import {
   type WallpaperBackground,
   type WallpaperDevice,
   type WallpaperLayout,
+  type WallpaperMode,
   type WallpaperPhoto,
   type WallpaperSize,
   type WallpaperSticker,
 } from '@/composables/wallpaper/types'
 
-const TABS = ['photos', 'style', 'subject', 'sticker', 'tone', 'layout'] as const
+const TABS = {
+  grid: ['photos', 'style', 'subject', 'sticker', 'tone', 'layout'],
+  layers: ['photos', 'layers', 'canvas'],
+} as const
 const BACKGROUNDS: WallpaperBackground[] = ['original', 'blur', 'mono', 'dim', 'color', 'gradient']
 const TONES = ['brightness', 'contrast', 'saturation', 'warmth'] as const
 /** 预览按屏幕像素绘制即可，单张照片不需要更大 */
 const PREVIEW_EDGE = 960
 /** 照片实际放大超过这个倍数时提示可能模糊 */
 const UPSCALE_WARNING = 1.7
-
-const WallpaperThumb = defineComponent({
-  props: { source: { type: Object as () => HTMLCanvasElement, required: true } },
-  setup(props) {
-    const draw = (element: unknown) => {
-      if (!(element instanceof HTMLCanvasElement)) return
-      const { source } = props
-      const scale = Math.max(112 / source.width, 128 / source.height)
-      element.width = 112
-      element.height = 128
-      element
-        .getContext('2d')
-        ?.drawImage(
-          source,
-          (112 - source.width * scale) / 2,
-          (128 - source.height * scale) / 2,
-          source.width * scale,
-          source.height * scale,
-        )
-    }
-    return () => h('canvas', { ref: draw, class: 'h-full w-full' })
-  },
-})
 
 const text = useWallpaperText()
 const today = `${new Date().getMonth() + 1} / ${new Date().getDate()}`
@@ -777,12 +839,12 @@ const layoutIndex = ref(0)
 /** 当前版式，拖动分割线后会偏离模板 */
 const layout = shallowRef<WallpaperLayout>(layoutsFor('phone', 1)[0])
 const activeDividerId = ref<string | null>(null)
-const stickers = ref<WallpaperSticker[]>([])
-const activeStickerId = ref<string | null>(null)
-const addingSticker = ref(false)
+const mode = ref<WallpaperMode>('grid')
+/** 占满整个窗口编辑，只在电脑上提供 */
+const expanded = ref(false)
 const overlayDragging = ref(false)
 const format = ref<WallpaperFormat>('image/jpeg')
-const activeTab = ref<(typeof TABS)[number]>('photos')
+const activeTab = ref<(typeof TABS)[WallpaperMode][number]>('photos')
 const activePreset = ref<WallpaperPresetId | null>('plain')
 const screenPreview = ref(false)
 const pickerOpen = ref(false)
@@ -824,35 +886,77 @@ const layoutThumbs = computed(() => {
     resolveCells(item, width, height, { gap: 4, margin: 0, radius: 0 }).map(({ path }) => path),
   )
 })
-const activeSticker = computed({
-  get: () => stickers.value.find((item) => item.id === activeStickerId.value) || null,
-  set: (value) => {
-    activeStickerId.value = value?.id ?? null
+const tabs = computed(() => TABS[mode.value])
+const maxPhotos = computed(() => (mode.value === 'layers' ? MAX_LAYER_PHOTOS : MAX_PHOTOS))
+const activeLayout = computed(() => (mode.value === 'grid' ? layout.value : null))
+
+const {
+  lists: stickerLists,
+  stickers,
+  activeId: activeStickerId,
+  activeSticker,
+  busy: addingSticker,
+  full: stickersFull,
+  addSubject: addSubjectSticker,
+  addPhoto: addPhotoLayer,
+  addImage: addImageSticker,
+  addText,
+  compose: composeLayers,
+  transform: transformSticker,
+  fill: fillSticker,
+  reorder: reorderSticker,
+  duplicate: duplicateSticker,
+  remove: removeSticker,
+  refreshSubject,
+} = useWallpaperLayers({
+  mode,
+  photos,
+  active,
+  size,
+  settings,
+  renderer: getRenderer,
+  extract,
+  disposed: () => disposed,
+  report: (issue) => {
+    if (!issue) messages.value = []
+    else if ('name' in issue)
+      messages.value = [fillText(text.value.errors[issue.code], { name: issue.name })]
+    else if (issue.code === 'mask') messages.value = [text.value.maskError]
+    else messages.value = [text.value.sticker.noSubject]
   },
 })
+/** 自由图层里只放文字也可以保存 */
+const hasContent = computed(() => photos.value.length > 0 || stickers.value.length > 0)
 const stage = computed(() => {
   const scale = Math.min(stageBox.width / size.value.width, stageBox.height / size.value.height)
   return { width: size.value.width * scale, height: size.value.height * scale, scale }
 })
 /** 以成品像素为坐标的格子，拖动、缩放、清晰度都按它计算 */
 const rects = computed(() =>
-  resolveCells(layout.value, size.value.width, size.value.height, settings),
+  resolveCells(activeLayout.value, size.value.width, size.value.height, settings),
 )
 
 const activeOutline = computed(() =>
   active.value && photos.value.length > 1 ? rects.value[activeIndex.value]?.path : undefined,
 )
 
-const lowResolution = computed(() =>
-  photos.value
+const lowResolution = computed<(number | string)[]>(() => {
+  if (mode.value === 'layers') {
+    const { width, height } = size.value
+    return stickers.value
+      .filter(({ kind, visible }) => visible && kind !== 'text')
+      .filter((sticker) => stickerBox(sticker, width, height).scale > UPSCALE_WARNING)
+      .map(({ name }) => name)
+  }
+  return photos.value
     .map((photo, index) => {
       const rect = rects.value[index]
       return rect && placePhoto(photo, rect).width / photo.source.width > UPSCALE_WARNING
         ? index + 1
         : 0
     })
-    .filter(Boolean),
-)
+    .filter(Boolean)
+})
 
 const maskMessage = computed(() => {
   if (active.value?.maskStatus === 'loading') return text.value.maskLoading
@@ -881,19 +985,22 @@ function chipClass(selected = false) {
 /* ---------- 绘制 ---------- */
 
 let renderer: PhotoEffectRenderer | null = null
+let backdropCache: { key: string; canvas: HTMLCanvasElement } | null = null
 let frame = 0
 let disposed = false
 const layerCache = new Map<string, { key: string; layers: PhotoLayers }>()
+const stickerCache = new LayerImageCache()
 
 function getRenderer() {
   if (!renderer || renderer.lost) {
     renderer = new PhotoEffectRenderer()
     layerCache.clear()
+    stickerCache.clear()
+    backdropCache = null
   }
   return renderer
 }
 
-let backdropCache: { key: string; canvas: HTMLCanvasElement } | null = null
 function cachedBackdrop(effects: PhotoEffectRenderer, photo: WallpaperPhoto) {
   const key = `${photo.id}/${settings.backdropBlur}`
   if (backdropCache?.key !== key) {
@@ -917,9 +1024,10 @@ function draw() {
       backdrop: backdropPhoto ? cachedBackdrop(effects, backdropPhoto) : null,
       width: Math.max(1, Math.round(stage.value.width * ratio)),
       height: Math.max(1, Math.round(stage.value.height * ratio)),
-      layout: layout.value,
+      layout: activeLayout.value,
       photos: photos.value,
       settings,
+      imageOf: (sticker, drawnEdge) => stickerCache.get(effects, sticker, drawnEdge),
       layersOf: (photo) => {
         // 拖动和换版式不会改变单张照片的效果，命中缓存就不用重算
         const key = JSON.stringify([photo.effect, photo.maskVersion, targetKey])
@@ -930,6 +1038,7 @@ function draw() {
         return layers
       },
     })
+    stickerCache.prune(stickers.value)
   } catch (error) {
     console.error('wallpaper render failed', error)
     unsupported.value = true
@@ -940,7 +1049,7 @@ function schedule() {
   if (!frame) frame = requestAnimationFrame(draw)
 }
 
-watch([photos, stickers, settings, stage, layout], schedule, { deep: true })
+watch([photos, stickers, settings, stage, activeLayout], schedule, { deep: true })
 
 /* ---------- 撤销 ---------- */
 
@@ -950,7 +1059,8 @@ interface StudioSnapshot {
     'placement' | 'effect' | 'mask' | 'maskEdits' | 'maskStatus' | 'subject'
   >[]
   sources: WallpaperPhoto[]
-  stickers: WallpaperSticker[]
+  mode: WallpaperMode
+  stickers: Record<WallpaperMode, WallpaperSticker[]>
   settings: typeof settings
   layout: WallpaperLayout
   layoutIndex: number
@@ -966,6 +1076,8 @@ const loadedPhotos = new Map<string, WallpaperPhoto>()
 let maskVersion = 0
 let commitTimer = 0
 
+const copyStickers = (list: WallpaperSticker[]) => list.map((item) => ({ ...toRaw(item) }))
+
 function takeSnapshot(): StudioSnapshot {
   return {
     photos: photos.value.map((photo) => ({
@@ -977,7 +1089,11 @@ function takeSnapshot(): StudioSnapshot {
       subject: photo.subject,
     })),
     sources: photos.value.map((photo) => toRaw(photo)),
-    stickers: stickers.value.map((sticker) => ({ ...toRaw(sticker) })),
+    mode: mode.value,
+    stickers: {
+      grid: copyStickers(stickerLists.grid),
+      layers: copyStickers(stickerLists.layers),
+    },
     settings: { ...settings },
     layout: layout.value,
     layoutIndex: layoutIndex.value,
@@ -996,7 +1112,11 @@ function snapshotKey(snapshot: StudioSnapshot) {
       effect,
       maskEdits,
     ]),
-    snapshot.stickers.map((sticker) => ({ ...sticker, source: null })),
+    snapshot.mode,
+    [...snapshot.stickers.grid, ...snapshot.stickers.layers].map((sticker) => ({
+      ...sticker,
+      source: null,
+    })),
     snapshot.settings,
     snapshot.layout,
     snapshot.device,
@@ -1010,7 +1130,16 @@ function commitHistory() {
   if (disposed) return
   const snapshot = takeSnapshot()
   history.commit(snapshotKey(snapshot), snapshot)
-  const kept = new Set(history.snapshots().flatMap((item) => item.sources.map(({ id }) => id)))
+  // 图层直接使用照片的画布，照片从素材里移除后，只要图层还在就不能释放
+  const kept = new Set(
+    history
+      .snapshots()
+      .flatMap((item) => [
+        ...item.sources.map(({ id }) => id),
+        ...item.stickers.grid.map(({ photoId }) => photoId),
+        ...item.stickers.layers.map(({ photoId }) => photoId),
+      ]),
+  )
   for (const [id, photo] of loadedPhotos) {
     if (kept.has(id)) continue
     loadedPhotos.delete(id)
@@ -1045,7 +1174,10 @@ function travel(direction: 'undo' | 'redo') {
     }
     return photo
   })
-  stickers.value = snapshot.stickers.map((sticker) => ({ ...sticker }))
+  mode.value = snapshot.mode
+  stickerLists.grid = copyStickers(snapshot.stickers.grid)
+  stickerLists.layers = copyStickers(snapshot.stickers.layers)
+  if (!tabs.value.some((tab) => tab === activeTab.value)) activeTab.value = 'photos'
   Object.assign(settings, snapshot.settings)
   layout.value = snapshot.layout
   layoutIndex.value = snapshot.layoutIndex
@@ -1055,20 +1187,48 @@ function travel(direction: 'undo' | 'redo') {
   activeIndex.value = Math.max(0, Math.min(activeIndex.value, photos.value.length - 1))
 }
 
+/** 电脑上的图层快捷键：方向键移动、[ ] 调整顺序、Delete 删除 */
+function onLayerKey(event: KeyboardEvent) {
+  const sticker = activeSticker.value
+  if (!sticker) return false
+  const step = event.shiftKey ? 0.02 : 0.002
+  const moves: Record<string, [number, number]> = {
+    ArrowLeft: [-step, 0],
+    ArrowRight: [step, 0],
+    ArrowUp: [0, -step],
+    ArrowDown: [0, step],
+  }
+  const offset = moves[event.key]
+  if (offset) {
+    if (sticker.locked) return false
+    sticker.x += offset[0]
+    sticker.y += offset[1]
+  } else if (event.key === '[' || event.key === ']') reorderSticker(event.key === ']' ? 1 : -1)
+  else if (event.key === 'Delete' || event.key === 'Backspace') removeSticker()
+  else return false
+  return true
+}
+
 function onKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement
   const typing = target.matches('textarea, input[type="search"], input[type="text"]')
   if (typing || pickerOpen.value || maskEditorOpen.value || result.value) return
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+  if (event.metaKey || event.ctrlKey) {
+    if (event.key.toLowerCase() !== 'z') return
     event.preventDefault()
     travel(event.shiftKey ? 'redo' : 'undo')
+  } else if (event.key === 'Escape') {
+    if (activeSticker.value) activeStickerId.value = null
+    else expanded.value = false
+  } else if (!target.closest('input, select, button, a') && onLayerKey(event)) {
+    event.preventDefault()
   }
 }
 
 watch(
-  [photos, stickers, settings, layout, size],
+  [photos, stickerLists, mode, settings, layout, size],
   () => {
-    if (photos.value.length) unsaved.value = true
+    if (hasContent.value) unsaved.value = true
     queueCommit()
   },
   { deep: true },
@@ -1082,7 +1242,7 @@ async function addPhotos(sources: { name: string; load: () => Promise<WallpaperP
   const preset = activePreset.value
   try {
     // 逐张解码，避免几张大图同时占用手机内存
-    for (const source of sources.slice(0, MAX_PHOTOS - photos.value.length)) {
+    for (const source of sources.slice(0, maxPhotos.value - photos.value.length)) {
       try {
         const photo = await source.load()
         if (disposed) {
@@ -1093,12 +1253,15 @@ async function addPhotos(sources: { name: string; load: () => Promise<WallpaperP
         photos.value.push(photo)
         chooseLayout(0)
         activeIndex.value = photos.value.length - 1
-        if (preset && preset !== 'plain') applyPreset(preset, photos.value, settings)
+        if (mode.value === 'grid' && preset && preset !== 'plain')
+          applyPreset(preset, photos.value, settings)
       } catch (error) {
         const code = error instanceof PhotoError ? error.code : 'decode'
         messages.value.push(fillText(text.value.errors[code], { name: source.name }))
       }
     }
+    // 有了素材，下一步就是把它放到画面上
+    if (mode.value === 'layers' && photos.value.length) activeTab.value = 'layers'
   } finally {
     loadingPhotos.value = false
   }
@@ -1124,7 +1287,7 @@ function removeActive() {
   layerCache.delete(removed.id)
   chooseLayout(0)
   activeIndex.value = Math.max(0, Math.min(activeIndex.value, photos.value.length - 1))
-  if (!photos.value.length) unsaved.value = false
+  if (!hasContent.value) unsaved.value = false
 }
 
 function move(step: -1 | 1) {
@@ -1216,6 +1379,17 @@ async function onMaskSaved(mask: HTMLCanvasElement) {
   active.value.maskEdits += 1
   active.value.subject = measureSubject(mask)
   active.value.maskStatus = active.value.subject ? 'ready' : 'empty'
+  if (mode.value === 'layers') refreshSubject(active.value)
+}
+
+function editLayerMask() {
+  const index = photos.value.findIndex((photo) => photo.id === activeSticker.value?.photoId)
+  if (index < 0) {
+    messages.value = [text.value.layer.photoRemoved]
+    return
+  }
+  activeIndex.value = index
+  maskEditorOpen.value = true
 }
 
 function chooseBackground(background: WallpaperBackground) {
@@ -1243,6 +1417,16 @@ function resetTone() {
 
 /* ---------- 版式 ---------- */
 
+function chooseMode(value: WallpaperMode) {
+  mode.value = value
+  activeStickerId.value = null
+  activeDividerId.value = null
+  messages.value = []
+  if (!tabs.value.some((tab) => tab === activeTab.value)) {
+    activeTab.value = value === 'layers' && photos.value.length ? 'layers' : 'photos'
+  } else if (value === 'layers' && photos.value.length) activeTab.value = 'layers'
+}
+
 function chooseLayout(index: number) {
   layoutIndex.value = index
   layout.value = layoutsFor(device.value, photos.value.length)[index]
@@ -1269,69 +1453,6 @@ function chooseDevice(value: WallpaperDevice) {
   sizeId.value = deviceSize.value?.device === value ? 'device' : WALLPAPER_SIZES[value][0].id
 }
 
-/* ---------- 贴图 ---------- */
-
-function placeSticker(sticker: WallpaperSticker) {
-  stickers.value.push(sticker)
-  activeStickerId.value = sticker.id
-}
-
-async function withStickerBusy(action: () => Promise<void>) {
-  if (addingSticker.value) return
-  addingSticker.value = true
-  messages.value = []
-  try {
-    await action()
-  } finally {
-    addingSticker.value = false
-  }
-}
-
-const addSubjectSticker = () =>
-  withStickerBusy(async () => {
-    const photo = active.value
-    if (!photo) return
-    if (!photo.mask) await extract(photo)
-    while (photo.maskStatus === 'loading') await new Promise((done) => setTimeout(done, 80))
-    if (disposed) return
-    if (photo.maskStatus === 'error') messages.value = [text.value.maskError]
-    else if (!photo.subject) messages.value = [text.value.sticker.noSubject]
-    else placeSticker(createSubjectSticker(getRenderer(), photo))
-  })
-
-const addImageSticker = (file: File) =>
-  withStickerBusy(async () => {
-    try {
-      const sticker = await createImageSticker(file)
-      if (!disposed) placeSticker(sticker)
-    } catch (error) {
-      const code = error instanceof PhotoError ? error.code : 'decode'
-      messages.value = [fillText(text.value.errors[code], { name: file.name })]
-    }
-  })
-
-const addTextSticker = () =>
-  withStickerBusy(async () => {
-    const sticker = await createTextSticker(text.value.sticker.defaultText)
-    if (!disposed) placeSticker(sticker)
-  })
-
-function transformSticker(nextSize: number, rotation: number) {
-  if (!activeSticker.value) return
-  activeSticker.value.size = nextSize
-  activeSticker.value.rotation = rotation
-}
-
-function bringStickerToFront() {
-  const index = stickers.value.findIndex((item) => item.id === activeStickerId.value)
-  if (index >= 0) stickers.value.push(...stickers.value.splice(index, 1))
-}
-
-function removeSticker() {
-  stickers.value = stickers.value.filter((item) => item.id !== activeStickerId.value)
-  activeStickerId.value = null
-}
-
 /* ---------- 手势 ---------- */
 
 const pointers = new Map<number, { x: number; y: number }>()
@@ -1350,19 +1471,26 @@ function cellAt(point: { x: number; y: number }) {
   return rects.value.findIndex((cell) => insideCell(cell, point.x, point.y))
 }
 
+/** 从上往下找第一个点得到的图层；自由图层会跳过透明处，点到后面的人物 */
+function stickerAt(point: { x: number; y: number }) {
+  const { width, height } = size.value
+  return [...stickers.value].reverse().find((item) => {
+    if (!item.visible || item.locked || !hitSticker(item, point, width, height)) return false
+    const image = mode.value === 'layers' && item.kind !== 'text' && stickerCache.peek(item.id)
+    return !image || isLayerVisibleAt(item, image, point, width, height)
+  })
+}
+
 function onPointerDown(event: PointerEvent) {
-  if (!photos.value.length || event.button !== 0) return
+  if (!hasContent.value || event.button !== 0) return
   stageRef.value?.setPointerCapture(event.pointerId)
   const point = stagePoint(event)
   if (!pointers.size) {
-    const { width, height } = size.value
-    const sticker = [...stickers.value]
-      .reverse()
-      .find((item) => hitSticker(item, point, width, height))
+    const sticker = stickerAt(point)
     activeStickerId.value = sticker?.id ?? null
     activeDividerId.value = null
     if (sticker) {
-      activeTab.value = 'sticker'
+      activeTab.value = mode.value === 'layers' ? 'layers' : 'sticker'
       twist = sticker.rotation
     }
     const index = sticker ? -1 : cellAt(point)
@@ -1378,13 +1506,15 @@ function moveSticker(
   other: { x: number; y: number } | null,
 ) {
   const share = other ? 0.5 : 1
-  const clamp = (value: number) => Math.min(1.1, Math.max(-0.1, value))
+  // 放大的图层中心可以移到画面外，只露出一部分
+  const reach = mode.value === 'layers' ? 1.5 : 0.1
+  const clamp = (value: number) => Math.min(1 + reach, Math.max(-reach, value))
   sticker.x = clamp(sticker.x + ((point.x - previous.x) * share) / size.value.width)
   sticker.y = clamp(sticker.y + ((point.y - previous.y) * share) / size.value.height)
   if (!other) return
   const before = Math.hypot(previous.x - other.x, previous.y - other.y)
   const after = Math.hypot(point.x - other.x, point.y - other.y)
-  if (before > 0) sticker.size = Math.min(200, Math.max(6, (sticker.size * after) / before))
+  if (before > 0) sticker.size = clampSize((sticker.size * after) / before)
   const turned =
     Math.atan2(point.y - other.y, point.x - other.x) -
     Math.atan2(previous.y - other.y, previous.x - other.x)
@@ -1395,6 +1525,7 @@ function moveSticker(
 
 function onPointerMove(event: PointerEvent) {
   const previous = pointers.get(event.pointerId)
+  if (previous && activeSticker.value?.locked) return
   if (previous && activeSticker.value) {
     const point = stagePoint(event)
     const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1] || null
@@ -1427,11 +1558,16 @@ function onPointerEnd(event: PointerEvent) {
 }
 
 function onWheel(event: WheelEvent) {
-  const point = photos.value.length ? stagePoint(event) : null
+  const point = hasContent.value ? stagePoint(event) : null
   const sticker = activeSticker.value
-  if (point && sticker && hitSticker(sticker, point, size.value.width, size.value.height)) {
+  if (
+    point &&
+    sticker &&
+    !sticker.locked &&
+    hitSticker(sticker, point, size.value.width, size.value.height)
+  ) {
     event.preventDefault()
-    sticker.size = Math.min(200, Math.max(6, sticker.size * Math.exp(-event.deltaY * 0.0012)))
+    sticker.size = clampSize(sticker.size * Math.exp(-event.deltaY * 0.0012))
     return
   }
   const index = point ? cellAt(point) : -1
@@ -1445,7 +1581,7 @@ function onWheel(event: WheelEvent) {
 /* ---------- 导出 ---------- */
 
 async function save() {
-  if (!photos.value.length || exporting.value) return
+  if (!hasContent.value || exporting.value) return
   exporting.value = true
   messages.value = []
   await new Promise((resolve) => setTimeout(resolve, 30))
@@ -1455,7 +1591,7 @@ async function save() {
       {
         width: size.value.width,
         height: size.value.height,
-        layout: layout.value,
+        layout: activeLayout.value,
         photos: photos.value,
         stickers: stickers.value,
         settings,
@@ -1502,6 +1638,10 @@ function onBeforeUnload(event: BeforeUnloadEvent) {
   if (unsaved.value) event.preventDefault()
 }
 
+watch(expanded, (value) => {
+  document.documentElement.style.overflow = value ? 'hidden' : ''
+})
+
 onBeforeRouteLeave(() => !unsaved.value || window.confirm(text.value.leave))
 
 onMounted(() => {
@@ -1540,6 +1680,8 @@ onBeforeUnmount(() => {
   closeResult()
   loadedPhotos.forEach(releasePhoto)
   layerCache.clear()
+  stickerCache.clear()
+  document.documentElement.style.overflow = ''
   renderer?.dispose()
 })
 </script>

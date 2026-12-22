@@ -2,7 +2,8 @@ import { popOutPath, resolveCells, type ResolvedCell } from './dividers'
 import { photoToCanvas, placePhoto, type PlacedPhoto } from './layouts'
 import { averageTone, type PhotoEffectRenderer, type PhotoLayers } from './photoEffects'
 import { context2d, createCanvas } from './photoSource'
-import { drawSticker } from './stickers'
+import { drawLayer, renderLayerImage, type LayerImage } from './layerImage'
+import { stickerBox } from './stickers'
 import type { WallpaperLayout, WallpaperPhoto, WallpaperSettings, WallpaperSticker } from './types'
 
 const GRAIN_TILE = 256
@@ -36,6 +37,27 @@ function drawPlaced(
   context.drawImage(image, -placed.width / 2, -placed.height / 2, placed.width, placed.height)
 }
 
+function backdropGradient(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  settings: WallpaperSettings,
+) {
+  const angle = (settings.backdropAngle * Math.PI) / 180
+  const reach = (Math.abs(Math.sin(angle)) * width + Math.abs(Math.cos(angle)) * height) / 2
+  const dx = Math.sin(angle) * reach
+  const dy = -Math.cos(angle) * reach
+  const gradient = context.createLinearGradient(
+    width / 2 - dx,
+    height / 2 - dy,
+    width / 2 + dx,
+    height / 2 + dy,
+  )
+  gradient.addColorStop(0, settings.backdrop)
+  gradient.addColorStop(1, settings.backdrop2)
+  return gradient
+}
+
 /** 当前应该用哪张照片做模糊底；指定的照片被移除后回到第一张 */
 export function backdropPhotoOf(photos: WallpaperPhoto[], settings: WallpaperSettings) {
   if (settings.backdropMode !== 'photo') return null
@@ -45,6 +67,7 @@ export function backdropPhotoOf(photos: WallpaperPhoto[], settings: WallpaperSet
 export interface ComposeInput {
   width: number
   height: number
+  /** null 表示自由图层模式，不画格子 */
   layout: WallpaperLayout
   photos: WallpaperPhoto[]
   stickers: WallpaperSticker[]
@@ -52,11 +75,12 @@ export interface ComposeInput {
   /** 底色选择照片模糊时传入，铺满整个画面 */
   backdrop: HTMLCanvasElement | null
   layersOf: (photo: WallpaperPhoto, drawnEdge: number) => PhotoLayers
+  imageOf: (sticker: WallpaperSticker, drawnEdge: number) => LayerImage
 }
 
 /** 预览和导出共用同一套绘制逻辑，只是画布尺寸不同 */
 export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput) {
-  const { width, height, layout, photos, stickers, settings, backdrop, layersOf } = input
+  const { width, height, layout, photos, stickers, settings, backdrop, layersOf, imageOf } = input
   if (canvas.width !== width) canvas.width = width
   if (canvas.height !== height) canvas.height = height
   const context = context2d(canvas)
@@ -66,7 +90,10 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
   const floating: { layer: HTMLCanvasElement; photo: WallpaperPhoto; cell: ResolvedCell }[] = []
 
   context.imageSmoothingQuality = 'high'
-  context.fillStyle = settings.backdrop
+  context.fillStyle =
+    settings.backdropMode === 'gradient'
+      ? backdropGradient(context, width, height, settings)
+      : settings.backdrop
   context.fillRect(0, 0, width, height)
   if (backdrop) {
     const scale = Math.max(width / backdrop.width, height / backdrop.height)
@@ -120,7 +147,11 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
     context.restore()
   }
 
-  for (const sticker of stickers) drawSticker(context, sticker, width, height)
+  for (const sticker of stickers) {
+    if (!sticker.visible) continue
+    const box = stickerBox(sticker, width, height)
+    drawLayer(context, sticker, imageOf(sticker, Math.max(box.width, box.height)), width, height)
+  }
 
   if (settings.vignette > 0) {
     const gradient = context.createRadialGradient(
@@ -156,11 +187,18 @@ export type WallpaperFormat = 'image/png' | 'image/jpeg'
 
 export async function exportWallpaper(
   renderer: PhotoEffectRenderer,
-  input: Omit<ComposeInput, 'layersOf' | 'backdrop'>,
+  input: Omit<ComposeInput, 'layersOf' | 'imageOf' | 'backdrop'>,
   type: WallpaperFormat,
 ): Promise<Blob> {
   const canvas = createCanvas(input.width, input.height)
   const temporary: PhotoLayers[] = []
+  let current: { source: HTMLCanvasElement; image: LayerImage } | null = null
+  const release = () => {
+    if (current && current.image.canvas !== current.source) {
+      current.image.canvas.width = current.image.canvas.height = 0
+    }
+    current = null
+  }
   const target = averageTone(input.photos)
   const backdropPhoto = backdropPhotoOf(input.photos, input.settings)
   const backdrop = backdropPhoto
@@ -178,6 +216,12 @@ export async function exportWallpaper(
         temporary.push(layers)
         return layers
       },
+      imageOf: (sticker, drawnEdge) => {
+        // 逐层生成并在画完后立即释放，十几层大图不会同时占用内存
+        release()
+        current = { source: sticker.source, image: renderLayerImage(renderer, sticker, drawnEdge) }
+        return current.image
+      },
     })
     if (renderer.lost) throw new Error('WEBGL_LOST')
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.94))
@@ -185,6 +229,7 @@ export async function exportWallpaper(
     return blob
   } finally {
     canvas.width = canvas.height = 0
+    release()
     if (backdrop) backdrop.width = backdrop.height = 0
     for (const { base, subject } of temporary) {
       base.width = base.height = 0

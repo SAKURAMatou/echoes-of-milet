@@ -1,0 +1,219 @@
+import { computed, reactive, ref, type Ref } from 'vue'
+
+import {
+  cutoutPhotos,
+  fusionLayers,
+  ghostLayers,
+  type Composition,
+  type CompositionId,
+} from './compositions'
+import type { PhotoEffectRenderer } from './photoEffects'
+import { PhotoError } from './photoSource'
+import {
+  clampSize,
+  coverSize,
+  createImageSticker,
+  createPhotoSticker,
+  createSubjectSticker,
+  createTextSticker,
+  MAX_LAYERS,
+  MAX_STICKERS,
+  replaceSubject,
+} from './stickers'
+import type {
+  WallpaperMode,
+  WallpaperPhoto,
+  WallpaperSettings,
+  WallpaperSize,
+  WallpaperSticker,
+} from './types'
+
+/** 失败原因，由页面换成对应语言的提示 */
+export type LayerIssue =
+  | { code: 'mask' | 'no-subject' }
+  | { code: 'decode' | 'too-large'; name: string }
+
+interface Options {
+  mode: Ref<WallpaperMode>
+  photos: Ref<WallpaperPhoto[]>
+  active: Ref<WallpaperPhoto | undefined>
+  size: Ref<WallpaperSize>
+  settings: WallpaperSettings
+  renderer: () => PhotoEffectRenderer
+  extract: (photo: WallpaperPhoto) => Promise<void>
+  report: (issue: LayerIssue | null) => void
+  disposed: () => boolean
+}
+
+let copyCount = 0
+
+/** 贴图和自由图层的增删、排序；两种模式各有一份列表，切换时互不影响 */
+export function useWallpaperLayers(options: Options) {
+  const { mode, photos, active, size } = options
+  const lists = reactive<Record<WallpaperMode, WallpaperSticker[]>>({ grid: [], layers: [] })
+  const stickers = computed({
+    get: () => lists[mode.value],
+    set: (value) => {
+      lists[mode.value] = value
+    },
+  })
+  const activeId = ref<string | null>(null)
+  const activeSticker = computed({
+    get: () => stickers.value.find((item) => item.id === activeId.value) || null,
+    set: (value) => {
+      activeId.value = value?.id ?? null
+    },
+  })
+  const busy = ref(false)
+  const full = computed(
+    () => stickers.value.length >= (mode.value === 'layers' ? MAX_LAYERS : MAX_STICKERS),
+  )
+
+  function place(sticker: WallpaperSticker) {
+    stickers.value.push(sticker)
+    activeId.value = sticker.id
+  }
+
+  async function run(action: () => Promise<void>) {
+    if (busy.value) return
+    busy.value = true
+    options.report(null)
+    try {
+      await action()
+    } finally {
+      busy.value = false
+    }
+  }
+
+  /** 确保照片已经抠好图；没有人物时报告原因并返回 false */
+  async function ensureSubject(photo: WallpaperPhoto) {
+    if (!photo.mask) await options.extract(photo)
+    while (photo.maskStatus === 'loading') await new Promise((done) => setTimeout(done, 80))
+    if (options.disposed()) return false
+    if (photo.subject) return true
+    options.report({ code: photo.maskStatus === 'error' ? 'mask' : 'no-subject' })
+    return false
+  }
+
+  const addSubject = () =>
+    run(async () => {
+      const photo = active.value
+      if (!photo || !(await ensureSubject(photo))) return
+      place(createSubjectSticker(options.renderer(), photo, mode.value))
+    })
+
+  const addPhoto = () => {
+    if (active.value) place(createPhotoSticker(active.value))
+  }
+
+  const addImage = (file: File) =>
+    run(async () => {
+      try {
+        const sticker = await createImageSticker(file)
+        if (!options.disposed()) place(sticker)
+      } catch (error) {
+        const code = error instanceof PhotoError ? error.code : 'decode'
+        options.report({ code, name: file.name })
+      }
+    })
+
+  const addText = (content: string) =>
+    run(async () => {
+      const sticker = await createTextSticker(content)
+      if (!options.disposed()) place(sticker)
+    })
+
+  const compose = (id: CompositionId) =>
+    run(async () => {
+      const { width, height } = size.value
+      let composition: Composition
+      if (id === 'fusion') {
+        // 识别到人物后裁切会对准头肩；没有人物也能照常相融
+        for (const photo of photos.value.slice(0, 3)) {
+          if (!photo.mask) await options.extract(photo)
+        }
+        if (options.disposed()) return
+        composition = fusionLayers(photos.value, width, height)
+      } else {
+        for (const photo of new Set([photos.value[0], ...cutoutPhotos(photos.value)])) {
+          if (!(await ensureSubject(photo))) return
+        }
+        composition = ghostLayers(options.renderer(), photos.value, width, height)
+      }
+      stickers.value = composition.layers
+      Object.assign(options.settings, composition.settings)
+      activeId.value = null
+    })
+
+  function transform(nextSize: number, rotation: number) {
+    if (!activeSticker.value) return
+    activeSticker.value.size = clampSize(nextSize)
+    activeSticker.value.rotation = rotation
+  }
+
+  function fill() {
+    const sticker = activeSticker.value
+    if (!sticker) return
+    sticker.x = sticker.y = 0.5
+    sticker.rotation = 0
+    sticker.size = clampSize(coverSize(sticker, size.value.width, size.value.height))
+  }
+
+  /** 正数往上层移，负数往下层移，Infinity 移到最上层 */
+  function reorder(step: number, id = activeId.value) {
+    const list = stickers.value
+    const from = list.findIndex((item) => item.id === id)
+    if (from < 0) return
+    const to = Math.min(list.length - 1, Math.max(0, from + step))
+    if (to !== from) list.splice(to, 0, ...list.splice(from, 1))
+  }
+
+  function duplicate() {
+    const sticker = activeSticker.value
+    if (!sticker || full.value) return
+    const copy = {
+      ...sticker,
+      id: `${sticker.id}-copy-${(copyCount += 1)}`,
+      x: sticker.x + 0.03,
+      y: sticker.y + 0.03,
+    }
+    stickers.value.splice(stickers.value.indexOf(sticker) + 1, 0, copy)
+    activeId.value = copy.id
+  }
+
+  function remove() {
+    stickers.value = stickers.value.filter((item) => item.id !== activeId.value)
+    activeId.value = null
+  }
+
+  /** 修补抠图后，已经放到画面上的人物也换成新的边缘 */
+  function refreshSubject(photo: WallpaperPhoto) {
+    if (!photo.subject) return
+    const targets = lists[mode.value].filter(
+      (item) => item.kind === 'subject' && item.photoId === photo.id,
+    )
+    if (!targets.length) return
+    const next = createSubjectSticker(options.renderer(), photo, mode.value)
+    for (const item of targets) replaceSubject(item, next, size.value.width, size.value.height)
+  }
+
+  return {
+    lists,
+    stickers,
+    activeId,
+    activeSticker,
+    busy,
+    full,
+    addSubject,
+    addPhoto,
+    addImage,
+    addText,
+    compose,
+    transform,
+    fill,
+    reorder,
+    duplicate,
+    remove,
+    refreshSubject,
+  }
+}

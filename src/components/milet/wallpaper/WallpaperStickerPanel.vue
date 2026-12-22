@@ -27,40 +27,7 @@
     </p>
 
     <template v-if="sticker">
-      <template v-if="sticker.kind === 'text'">
-        <label class="grid gap-1.5 text-[0.86rem]">
-          {{ text.sticker.text }}
-          <textarea
-            v-model="sticker.text"
-            rows="2"
-            maxlength="60"
-            class="rounded-control border border-echo-line bg-white px-3 py-2 text-base"
-          ></textarea>
-        </label>
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            v-for="font in FONTS"
-            :key="font"
-            type="button"
-            class="min-h-11 cursor-pointer rounded-full border px-4 text-[0.86rem] font-bold"
-            :class="
-              sticker.font === font
-                ? 'border-echo-teal-deep bg-echo-teal-deep text-white'
-                : 'border-echo-line bg-white hover:border-echo-teal'
-            "
-            :aria-pressed="sticker.font === font"
-            @click="sticker.font = font"
-          >
-            {{ text.sticker.fonts[font] }}
-          </button>
-          <input
-            v-model="sticker.color"
-            type="color"
-            class="h-11 w-14 cursor-pointer"
-            :aria-label="text.color"
-          />
-        </div>
-      </template>
+      <WallpaperTextFields v-if="sticker.kind === 'text'" :sticker="sticker" />
       <WallpaperSlider
         v-model="sticker.size"
         :label="text.sticker.size"
@@ -98,15 +65,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
 
 import EchoButton from '@/components/interaction/EchoButton.vue'
 import { fillText, useWallpaperText } from '@/composables/lang/wallpaper'
-import { MAX_STICKERS, renderStickerText } from '@/composables/wallpaper/stickers'
-import type { WallpaperSticker, WallpaperStickerFont } from '@/composables/wallpaper/types'
+import { MAX_STICKERS } from '@/composables/wallpaper/stickers'
+import type { WallpaperSticker } from '@/composables/wallpaper/types'
 import WallpaperSlider from './WallpaperSlider.vue'
-
-const FONTS: WallpaperStickerFont[] = ['display', 'hand', 'sans']
+import WallpaperTextFields from './WallpaperTextFields.vue'
 
 defineProps<{ full: boolean; busy: boolean; hasPhoto: boolean }>()
 const emit = defineEmits<{
@@ -128,21 +94,4 @@ function onFile(event: Event) {
   input.value = ''
   if (file) emit('add-image', file)
 }
-
-let generation = 0
-watch(
-  () => {
-    const item = sticker.value
-    return item?.kind === 'text' ? ([item.id, item.text, item.color, item.font] as const) : null
-  },
-  async (next, previous) => {
-    const current = ++generation
-    const item = sticker.value
-    // 只是切换选中的贴图时不用重画
-    if (!item || !next || next[0] !== previous?.[0]) return
-    if (next.every((value, index) => value === previous[index])) return
-    const source = await renderStickerText(item.text, item.color, item.font)
-    if (current === generation) item.source = source
-  },
-)
 </script>
