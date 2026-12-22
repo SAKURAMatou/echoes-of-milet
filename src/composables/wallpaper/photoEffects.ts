@@ -17,10 +17,11 @@ const EXTRACT = `#version 300 es
 precision highp float;
 uniform sampler2D photo;
 uniform sampler2D mask;
+uniform bool hasMask;
 in vec2 uv;
 out vec4 color;
 void main() {
-  float weight = 1.0 - smoothstep(0.02, 0.4, texture(mask, uv).a);
+  float weight = hasMask ? 1.0 - smoothstep(0.02, 0.4, texture(mask, uv).a) : 1.0;
   color = vec4(texture(photo, uv).rgb * weight, weight);
 }`
 
@@ -120,6 +121,20 @@ void main() {
   color = vec4(layer == 2 ? back : mix(back, subject, alpha), 1.0);
 }`
 
+const COPY = `#version 300 es
+precision highp float;
+uniform sampler2D image;
+in vec2 uv;
+out vec4 color;
+void main() {
+  color = vec4(texture(image, uv).rgb, 1.0);
+}`
+
+/** 0–100 的强度换算成模糊半径，低段变化更细 */
+function blurSigma(strength: number) {
+  return 1.2 + (strength / 100) ** 2 * 26
+}
+
 const BACKGROUND_INDEX: Record<WallpaperBackground, number> = {
   original: 0,
   blur: 1,
@@ -180,6 +195,7 @@ export class PhotoEffectRenderer {
     this.targets = [this.createTarget(), this.createTarget()]
     this.programs.set('extract', this.createProgram(EXTRACT))
     this.programs.set('blur', this.createProgram(BLUR))
+    this.programs.set('copy', this.createProgram(COPY))
     this.programs.set('compose', this.createProgram(COMPOSE))
   }
 
@@ -259,12 +275,12 @@ export class PhotoEffectRenderer {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
-  /** 结果留在 targets[0] */
-  private blurBackground(photo: WallpaperPhoto) {
+  /** 模糊已上传到 0 号单元的照片，结果留在 targets[0] */
+  private blurPhoto(source: HTMLCanvasElement, sigma: number, hasMask: boolean) {
     const { gl, targets } = this
-    const scale = BLUR_EDGE / Math.max(photo.source.width, photo.source.height)
-    const width = Math.max(1, Math.round(photo.source.width * scale))
-    const height = Math.max(1, Math.round(photo.source.height * scale))
+    const scale = BLUR_EDGE / Math.max(source.width, source.height)
+    const width = Math.max(1, Math.round(source.width * scale))
+    const height = Math.max(1, Math.round(source.height * scale))
     for (const target of targets) {
       this.bind(2, target.texture)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
@@ -273,11 +289,9 @@ export class PhotoEffectRenderer {
     let uniform = this.use('extract')
     gl.uniform1i(uniform('photo'), 0)
     gl.uniform1i(uniform('mask'), 1)
+    gl.uniform1i(uniform('hasMask'), hasMask ? 1 : 0)
     this.draw(targets[0].framebuffer, width, height)
 
-    // 非虚化模式也需要一层轻度模糊，用来补洞和清理发丝边缘
-    const strength = photo.effect.background === 'blur' ? photo.effect.blur / 100 : 0.35
-    const sigma = 1.2 + strength * strength * 26
     uniform = this.use('blur')
     gl.uniform1i(uniform('image'), 2)
     gl.uniform1f(uniform('sigma'), sigma)
@@ -289,6 +303,23 @@ export class PhotoEffectRenderer {
       gl.uniform2f(uniform('direction'), 0, 1 / height)
       this.draw(targets[0].framebuffer, width, height)
     }
+    return { width, height }
+  }
+
+  /** 整张照片的模糊版，用来填满壁纸的空白处 */
+  blurredBackdrop(photo: WallpaperPhoto, strength: number) {
+    const { gl, canvas } = this
+    this.upload(0, this.photoTexture, photo.preview)
+    const { width, height } = this.blurPhoto(photo.preview, blurSigma(strength), false)
+    canvas.width = width
+    canvas.height = height
+    const uniform = this.use('copy')
+    this.bind(2, this.targets[0].texture)
+    gl.uniform1i(uniform('image'), 2)
+    this.draw(null, width, height)
+    const output = createCanvas(width, height)
+    output.getContext('2d')?.drawImage(canvas, 0, 0)
+    return output
   }
 
   render(
@@ -307,7 +338,8 @@ export class PhotoEffectRenderer {
     this.upload(0, this.photoTexture, input)
     if (mask) {
       this.upload(1, this.maskTexture, mask)
-      this.blurBackground(photo)
+      // 非虚化模式也需要一层轻度模糊，用来补洞和清理发丝边缘
+      this.blurPhoto(photo.source, blurSigma(effect.background === 'blur' ? effect.blur : 35), true)
       this.bind(2, this.targets[0].texture)
     }
 

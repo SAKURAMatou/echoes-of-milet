@@ -6,7 +6,7 @@ import {
   type WallpaperSettings,
 } from './types'
 
-export type WallpaperPresetId = 'plain' | 'cover' | 'stage' | 'mono' | 'film'
+export type WallpaperPresetId = 'plain' | 'cover' | 'stage' | 'mono' | 'film' | 'frame'
 
 interface WallpaperPreset {
   id: WallpaperPresetId
@@ -59,6 +59,18 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
       saturation: -12,
       warmth: 16,
     }),
+  },
+  {
+    id: 'frame',
+    settings: {
+      gap: 2.6,
+      margin: 7,
+      radius: 3.5,
+      backdropMode: 'photo',
+      backdropDim: 18,
+      grain: 10,
+    },
+    effect: () => ({}),
   },
 ]
 

@@ -165,32 +165,73 @@ export function resolveCells(
   })
 }
 
-/** 照片在画布上的实际范围，始终铺满格子 */
-export function placePhoto(photo: WallpaperPhoto, cell: WallpaperRect): WallpaperRect {
-  const { width, height } = photo.source
-  const scale = Math.max(cell.width / width, cell.height / height) * photo.placement.zoom
-  const drawnWidth = width * scale
-  const drawnHeight = height * scale
+/** 照片在画布上的实际位置：以 centerX/centerY 为中心旋转 angle（弧度）后绘制 */
+export interface PlacedPhoto {
+  centerX: number
+  centerY: number
+  width: number
+  height: number
+  angle: number
+  flip: boolean
+  /** 照片坐标系里的可移动距离，拖动时换算用 */
+  slackX: number
+  slackY: number
+}
+
+/** 旋转后的照片仍然铺满格子：把格子投影到照片坐标系里，按投影尺寸计算缩放 */
+export function placePhoto(photo: WallpaperPhoto, cell: WallpaperRect): PlacedPhoto {
+  const { placement, source } = photo
+  const angle = ((placement.quarter + placement.tilt) * Math.PI) / 180
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  const needWidth = cell.width * Math.abs(cos) + cell.height * Math.abs(sin)
+  const needHeight = cell.width * Math.abs(sin) + cell.height * Math.abs(cos)
+  const scale = Math.max(needWidth / source.width, needHeight / source.height) * placement.zoom
+  const width = source.width * scale
+  const height = source.height * scale
+  const slackX = Math.max(0, (width - needWidth) / 2)
+  const slackY = Math.max(0, (height - needHeight) / 2)
+  const offsetX = placement.x * slackX
+  const offsetY = placement.y * slackY
   return {
-    x: cell.x + (cell.width - drawnWidth) / 2 + (photo.placement.x * (drawnWidth - cell.width)) / 2,
-    y:
-      cell.y +
-      (cell.height - drawnHeight) / 2 +
-      (photo.placement.y * (drawnHeight - cell.height)) / 2,
-    width: drawnWidth,
-    height: drawnHeight,
+    centerX: cell.x + cell.width / 2 + offsetX * cos - offsetY * sin,
+    centerY: cell.y + cell.height / 2 + offsetX * sin + offsetY * cos,
+    width,
+    height,
+    angle,
+    flip: placement.flip,
+    slackX,
+    slackY,
   }
+}
+
+/** 照片上的一点（0–1 比例）落在画布的哪里 */
+export function photoToCanvas(placed: PlacedPhoto, u: number, v: number) {
+  const x = (u - 0.5) * placed.width * (placed.flip ? -1 : 1)
+  const y = (v - 0.5) * placed.height
+  const cos = Math.cos(placed.angle)
+  const sin = Math.sin(placed.angle)
+  return { x: placed.centerX + x * cos - y * sin, y: placed.centerY + x * sin + y * cos }
+}
+
+function canvasToPhoto(placed: PlacedPhoto, x: number, y: number) {
+  const dx = x - placed.centerX
+  const dy = y - placed.centerY
+  const cos = Math.cos(placed.angle)
+  const sin = Math.sin(placed.angle)
+  const localX = (dx * cos + dy * sin) * (placed.flip ? -1 : 1)
+  return { u: localX / placed.width + 0.5, v: (dy * cos - dx * sin) / placed.height + 0.5 }
 }
 
 const clampUnit = (value: number) => Math.min(1, Math.max(-1, value))
 
 /** 按画布像素平移，自动限制在可移动范围内 */
 export function panPhoto(photo: WallpaperPhoto, cell: WallpaperRect, dx: number, dy: number) {
-  const drawn = placePhoto(photo, cell)
-  const slackX = (drawn.width - cell.width) / 2
-  const slackY = (drawn.height - cell.height) / 2
-  if (slackX > 0.5) photo.placement.x = clampUnit(photo.placement.x + dx / slackX)
-  if (slackY > 0.5) photo.placement.y = clampUnit(photo.placement.y + dy / slackY)
+  const { angle, slackX, slackY } = placePhoto(photo, cell)
+  const localX = dx * Math.cos(angle) + dy * Math.sin(angle)
+  const localY = dy * Math.cos(angle) - dx * Math.sin(angle)
+  if (slackX > 0.5) photo.placement.x = clampUnit(photo.placement.x + localX / slackX)
+  if (slackY > 0.5) photo.placement.y = clampUnit(photo.placement.y + localY / slackY)
   photo.placement.touched = true
 }
 
@@ -202,21 +243,107 @@ export function zoomPhoto(
   focusX = cell.x + cell.width / 2,
   focusY = cell.y + cell.height / 2,
 ) {
-  const before = placePhoto(photo, cell)
-  const u = (focusX - before.x) / before.width
-  const v = (focusY - before.y) / before.height
+  const { u, v } = canvasToPhoto(placePhoto(photo, cell), focusX, focusY)
   photo.placement.zoom = Math.min(4, Math.max(1, photo.placement.zoom * factor))
-  const after = placePhoto(photo, cell)
-  panPhoto(photo, cell, focusX - (after.x + u * after.width), focusY - (after.y + v * after.height))
+  const after = photoToCanvas(placePhoto(photo, cell), u, v)
+  panPhoto(photo, cell, focusX - after.x, focusY - after.y)
 }
 
 /** 识别到人物后自动构图：头部和上半身放在格子中间偏上 */
 export function framePhoto(photo: WallpaperPhoto, cell: WallpaperRect) {
   if (!photo.subject || photo.placement.touched) return
-  const drawn = placePhoto(photo, cell)
   const { x, y, width, height } = photo.subject
-  const focusX = drawn.x + (x + width / 2) * drawn.width
-  const focusY = drawn.y + (y + height * 0.36) * drawn.height
-  panPhoto(photo, cell, cell.x + cell.width / 2 - focusX, cell.y + cell.height * 0.46 - focusY)
+  const focus = photoToCanvas(placePhoto(photo, cell), x + width / 2, y + height * 0.36)
+  panPhoto(photo, cell, cell.x + cell.width / 2 - focus.x, cell.y + cell.height * 0.46 - focus.y)
   photo.placement.touched = false
+}
+
+/** 一条可以拖动的分割线：移动时，两侧相接的格子一起变 */
+export interface WallpaperDivider {
+  id: string
+  /** x 表示竖线（左右拖），y 表示横线（上下拖） */
+  axis: 'x' | 'y'
+  position: number
+  /** 线段在另一个方向上的范围 */
+  start: number
+  end: number
+  /** 线的左侧或上方的格子、右侧或下方的格子 */
+  before: number[]
+  after: number[]
+  min: number
+  max: number
+}
+
+const EPSILON = 0.002
+const MIN_CELL = 0.12
+
+export function findDividers(cells: readonly WallpaperCell[]): WallpaperDivider[] {
+  const dividers: WallpaperDivider[] = []
+  for (const axis of ['x', 'y'] as const) {
+    const main = axis === 'x' ? 0 : 1
+    const cross = 1 - main
+    const near = (cell: WallpaperCell) => cell[main]
+    const far = (cell: WallpaperCell) => cell[main] + cell[main + 2]
+    const positions: number[] = []
+    for (const cell of cells) {
+      for (const edge of [near(cell), far(cell)]) {
+        const interior = edge > EPSILON && edge < 1 - EPSILON
+        if (interior && !positions.some((item) => Math.abs(item - edge) < EPSILON)) {
+          positions.push(edge)
+        }
+      }
+    }
+
+    for (const position of positions.sort((a, b) => a - b)) {
+      const touching = cells.flatMap((cell, index) => {
+        const before = Math.abs(far(cell) - position) < EPSILON
+        const after = Math.abs(near(cell) - position) < EPSILON
+        if (!before && !after) return []
+        return [{ index, before, start: cell[cross], end: cell[cross] + cell[cross + 2] }]
+      })
+      // 同一条直线上互不重叠的线段可以分别拖动，例如田字格的上半截和下半截
+      touching.sort((a, b) => a.start - b.start)
+      const groups: (typeof touching)[] = []
+      for (const item of touching) {
+        const last = groups[groups.length - 1]
+        const reach = last ? Math.max(...last.map((entry) => entry.end)) : -1
+        if (last && item.start < reach - EPSILON) last.push(item)
+        else groups.push([item])
+      }
+      groups.forEach((group, order) => {
+        const before = group.filter((item) => item.before).map((item) => item.index)
+        const after = group.filter((item) => !item.before).map((item) => item.index)
+        dividers.push({
+          id: `${axis}-${before.join('.')}-${after.join('.')}-${order}`,
+          axis,
+          position,
+          start: Math.min(...group.map((item) => item.start)),
+          end: Math.max(...group.map((item) => item.end)),
+          before,
+          after,
+          min: Math.max(0.03, ...before.map((index) => near(cells[index]) + MIN_CELL)),
+          max: Math.min(0.97, ...after.map((index) => far(cells[index]) - MIN_CELL)),
+        })
+      })
+    }
+  }
+  return dividers
+}
+
+export function moveDivider(
+  cells: readonly WallpaperCell[],
+  divider: WallpaperDivider,
+  target: number,
+): WallpaperCell[] {
+  const position = Math.min(divider.max, Math.max(divider.min, target))
+  const main = divider.axis === 'x' ? 0 : 1
+  return cells.map((cell, index) => {
+    const next: [number, number, number, number] = [...cell]
+    if (divider.before.includes(index)) next[main + 2] = position - cell[main]
+    if (divider.after.includes(index)) {
+      next[main] = position
+      next[main + 2] = cell[main] + cell[main + 2] - position
+    }
+    return next
+  })
 }

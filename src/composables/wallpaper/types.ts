@@ -45,7 +45,14 @@ export interface WallpaperSettings {
   gap: number
   margin: number
   radius: number
+  /** 间距和空白处填纯色，或填某张照片的模糊版 */
+  backdropMode: 'color' | 'photo'
   backdrop: string
+  /** 空值表示跟随第一张照片 */
+  backdropPhoto: string | null
+  /** 0–100 */
+  backdropBlur: number
+  backdropDim: number
   vignette: number
   grain: number
   /** 0–100，把所有照片往共同色调拉近的程度 */
@@ -58,6 +65,11 @@ export interface WallpaperPlacement {
   /** -1–1，在可移动范围内的位置 */
   x: number
   y: number
+  /** 0、90、180、270 */
+  quarter: number
+  /** -45–45，在 quarter 基础上微调 */
+  tilt: number
+  flip: boolean
   /** 用户手动移动过之后，不再自动构图 */
   touched: boolean
 }
@@ -83,12 +95,43 @@ export interface WallpaperPhoto {
   /** 白色 + alpha，alpha 越高越属于人物 */
   mask: HTMLCanvasElement | null
   maskVersion: number
+  /** 手动修补次数；自动识别不计入，用来判断是否产生一步撤销 */
+  maskEdits: number
   maskStatus: MaskStatus
   /** 人物范围，相对整张照片的比例 */
   subject: WallpaperRect | null
   stats: ToneStats
   placement: WallpaperPlacement
   effect: WallpaperEffect
+}
+
+export type WallpaperStickerKind = 'subject' | 'image' | 'text'
+export type WallpaperStickerFont = 'display' | 'hand' | 'sans'
+
+export interface WallpaperSticker {
+  id: string
+  kind: WallpaperStickerKind
+  name: string
+  source: HTMLCanvasElement
+  /** 中心点，相对画面宽高的比例 */
+  x: number
+  y: number
+  /** 长边占画面短边的百分比 */
+  size: number
+  /** 角度，-180–180 */
+  rotation: number
+  flip: boolean
+  opacity: number
+  /** 0–100，白色描边粗细 */
+  outline: number
+  shadow: boolean
+  text: string
+  color: string
+  font: WallpaperStickerFont
+}
+
+export function createPlacement(): WallpaperPlacement {
+  return { zoom: 1, x: 0, y: 0, quarter: 0, tilt: 0, flip: false, touched: false }
 }
 
 export function createEffect(): WallpaperEffect {
@@ -109,7 +152,19 @@ export function createEffect(): WallpaperEffect {
 }
 
 export function createSettings(): WallpaperSettings {
-  return { gap: 1.5, margin: 0, radius: 0, backdrop: '#ffffff', vignette: 0, grain: 0, unify: 0 }
+  return {
+    gap: 1.5,
+    margin: 0,
+    radius: 0,
+    backdropMode: 'color',
+    backdrop: '#ffffff',
+    backdropPhoto: null,
+    backdropBlur: 70,
+    backdropDim: 10,
+    vignette: 0,
+    grain: 0,
+    unify: 0,
+  }
 }
 
 export function needsMask(effect: WallpaperEffect) {

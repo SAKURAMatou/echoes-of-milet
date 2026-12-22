@@ -45,10 +45,22 @@
               @wheel="onWheel"
             ></canvas>
             <div
-              v-if="activeOutline && !screenPreview"
+              v-if="activeOutline && !screenPreview && !activeSticker"
               class="pointer-events-none absolute border-2 border-echo-sky shadow-[0_0_0_1px_rgba(26,44,80,0.45)]"
               :style="activeOutline"
             ></div>
+            <WallpaperStageOverlay
+              v-if="photos.length && !screenPreview"
+              :width="stage.width"
+              :height="stage.height"
+              :margin="settings.margin"
+              :cells="cells"
+              :show-dividers="!activeSticker"
+              :sticker="activeSticker"
+              @cells="cells = $event"
+              @sticker="transformSticker"
+              @dragging="overlayDragging = $event"
+            />
             <p
               v-if="!photos.length"
               class="pointer-events-none absolute inset-0 grid place-items-center p-4 text-center text-sm text-echo-muted"
@@ -97,9 +109,35 @@
             <input v-model="screenPreview" type="checkbox" class="h-4 w-4 accent-echo-teal" />
             {{ text.screenPreview }}
           </label>
-          <EchoButton track="sky" :disabled="!photos.length || exporting" @click="save">
-            {{ exporting ? text.saving : text.save }}
-          </EchoButton>
+          <div class="flex items-center gap-1.5">
+            <button
+              v-for="item in ['undo', 'redo'] as const"
+              :key="item"
+              type="button"
+              class="grid h-11 w-9 cursor-pointer place-items-center rounded-control text-xl text-echo-navy hover:bg-echo-mist disabled:cursor-default disabled:opacity-30"
+              :disabled="item === 'undo' ? !canUndo : !canRedo"
+              :aria-label="text[item]"
+              :title="text[item]"
+              @click="travel(item)"
+            >
+              <svg
+                class="h-5 w-5"
+                :class="item === 'redo' ? '-scale-x-100' : ''"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4" />
+              </svg>
+            </button>
+            <EchoButton track="sky" :disabled="!photos.length || exporting" @click="save">
+              {{ exporting ? text.saving : text.save }}
+            </EchoButton>
+          </div>
         </div>
         <p
           v-if="lowResolution.length"
@@ -112,7 +150,7 @@
 
       <section class="min-w-0">
         <div
-          class="mb-5 grid grid-cols-5 border-b border-echo-line-soft"
+          class="mb-5 grid grid-cols-6 border-b border-echo-line-soft"
           role="tablist"
           :aria-label="text.title"
         >
@@ -211,7 +249,23 @@
                 suffix="×"
               />
               <p class="text-[0.82rem] text-echo-muted">{{ text.gestureHint }}</p>
+              <WallpaperSlider
+                v-model="active.placement.tilt"
+                :label="text.tilt"
+                :min="-45"
+                :max="45"
+                :step="0.5"
+                suffix="°"
+              />
               <div class="flex flex-wrap gap-2">
+                <button :class="chipClass()" @click="rotateActive">{{ text.rotate }}</button>
+                <button
+                  :class="chipClass(active.placement.flip)"
+                  :aria-pressed="active.placement.flip"
+                  @click="active.placement.flip = !active.placement.flip"
+                >
+                  {{ text.flip }}
+                </button>
                 <button :class="chipClass()" :disabled="activeIndex === 0" @click="move(-1)">
                   {{ text.moveEarlier }}
                 </button>
@@ -360,6 +414,19 @@
             </template>
           </template>
 
+          <WallpaperStickerPanel
+            v-else-if="activeTab === 'sticker'"
+            v-model:sticker="activeSticker"
+            :full="stickers.length >= MAX_STICKERS"
+            :busy="addingSticker"
+            :has-photo="Boolean(active)"
+            @add-subject="addSubjectSticker"
+            @add-image="addImageSticker"
+            @add-text="addTextSticker"
+            @front="bringStickerToFront"
+            @remove="removeSticker"
+          />
+
           <template v-else-if="activeTab === 'tone' && active">
             <WallpaperSlider
               v-for="item in TONES"
@@ -423,7 +490,7 @@
                   }"
                   :aria-label="`${text.layouts} ${index + 1}`"
                   :aria-pressed="layoutIndex === index"
-                  @click="layoutIndex = index"
+                  @click="chooseLayout(index)"
                 >
                   <span
                     v-for="(cell, cellIndex) in layout"
@@ -438,6 +505,7 @@
                   ></span>
                 </button>
               </div>
+              <p class="mt-2.5 text-[0.8rem] text-echo-muted">{{ text.dividerHint }}</p>
             </fieldset>
             <WallpaperSlider
               v-model="settings.gap"
@@ -460,10 +528,61 @@
               :step="0.1"
               suffix="%"
             />
-            <label class="flex items-center gap-3 text-[0.86rem]">
-              {{ text.backdrop }}
-              <input v-model="settings.backdrop" type="color" class="h-11 w-14 cursor-pointer" />
-            </label>
+            <fieldset class="grid gap-3">
+              <legend class="mb-2 text-[0.86rem]">{{ text.backdrop }}</legend>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  v-for="item in ['color', 'photo'] as const"
+                  :key="item"
+                  type="button"
+                  :class="chipClass(settings.backdropMode === item)"
+                  :aria-pressed="settings.backdropMode === item"
+                  @click="settings.backdropMode = item"
+                >
+                  {{ text.backdropModes[item] }}
+                </button>
+                <input
+                  v-if="settings.backdropMode === 'color'"
+                  v-model="settings.backdrop"
+                  type="color"
+                  class="h-11 w-14 cursor-pointer"
+                  :aria-label="text.color"
+                />
+              </div>
+              <template v-if="settings.backdropMode === 'photo'">
+                <WallpaperSlider
+                  v-model="settings.backdropBlur"
+                  :label="text.backdropBlur"
+                  :min="15"
+                />
+                <WallpaperSlider v-model="settings.backdropDim" :label="text.backdropDim" />
+                <button
+                  v-if="photos.length > 1 && active"
+                  type="button"
+                  :class="chipClass()"
+                  :disabled="backdropPhotoOf(photos, settings)?.id === active.id"
+                  @click="settings.backdropPhoto = active.id"
+                >
+                  {{ text.backdropSource }}
+                </button>
+              </template>
+              <p class="text-[0.8rem] text-echo-muted">{{ text.backdropNote }}</p>
+            </fieldset>
+            <fieldset>
+              <legend class="mb-2 text-[0.86rem]">{{ text.format }}</legend>
+              <div class="flex gap-2">
+                <button
+                  v-for="item in ['image/jpeg', 'image/png'] as const"
+                  :key="item"
+                  type="button"
+                  :class="chipClass(format === item)"
+                  :aria-pressed="format === item"
+                  @click="format = item"
+                >
+                  {{ item === 'image/png' ? 'PNG' : 'JPEG' }}
+                </button>
+              </div>
+            </fieldset>
           </template>
         </div>
       </section>
@@ -525,6 +644,7 @@ import {
   reactive,
   ref,
   shallowRef,
+  toRaw,
   watch,
 } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
@@ -535,10 +655,18 @@ import WallpaperAlbumPicker, {
 } from '@/components/milet/wallpaper/WallpaperAlbumPicker.vue'
 import WallpaperDialog from '@/components/milet/wallpaper/WallpaperDialog.vue'
 import WallpaperMaskEditor from '@/components/milet/wallpaper/WallpaperMaskEditor.vue'
+import WallpaperStageOverlay from '@/components/milet/wallpaper/WallpaperStageOverlay.vue'
+import WallpaperStickerPanel from '@/components/milet/wallpaper/WallpaperStickerPanel.vue'
 import WallpaperSlider from '@/components/milet/wallpaper/WallpaperSlider.vue'
 import { fillText, useWallpaperText } from '@/composables/lang/wallpaper'
 import { usePetOverlay } from '@/composables/pet'
-import { composeWallpaper, exportWallpaper } from '@/composables/wallpaper/composeWallpaper'
+import {
+  backdropPhotoOf,
+  composeWallpaper,
+  exportWallpaper,
+  type WallpaperFormat,
+} from '@/composables/wallpaper/composeWallpaper'
+import { createHistory } from '@/composables/wallpaper/history'
 import {
   framePhoto,
   layoutsFor,
@@ -566,15 +694,26 @@ import {
   type WallpaperPresetId,
 } from '@/composables/wallpaper/presets'
 import {
+  createImageSticker,
+  createSubjectSticker,
+  createTextSticker,
+  hitSticker,
+  MAX_STICKERS,
+  normalizeRotation,
+} from '@/composables/wallpaper/stickers'
+import {
+  createPlacement,
   createSettings,
   needsMask,
   type WallpaperBackground,
+  type WallpaperCell,
   type WallpaperDevice,
   type WallpaperPhoto,
   type WallpaperSize,
+  type WallpaperSticker,
 } from '@/composables/wallpaper/types'
 
-const TABS = ['photos', 'style', 'subject', 'tone', 'layout'] as const
+const TABS = ['photos', 'style', 'subject', 'sticker', 'tone', 'layout'] as const
 const BACKGROUNDS: WallpaperBackground[] = ['original', 'blur', 'mono', 'dim', 'color', 'gradient']
 const TONES = ['brightness', 'contrast', 'saturation', 'warmth'] as const
 /** 预览按屏幕像素绘制即可，单张照片不需要更大 */
@@ -616,6 +755,13 @@ const deviceSize = shallowRef<{ device: WallpaperDevice; width: number; height: 
   null,
 )
 const layoutIndex = ref(0)
+/** 当前版式，拖动分割线后会偏离模板 */
+const cells = shallowRef<WallpaperCell[]>(layoutsFor('phone', 1)[0])
+const stickers = ref<WallpaperSticker[]>([])
+const activeStickerId = ref<string | null>(null)
+const addingSticker = ref(false)
+const overlayDragging = ref(false)
+const format = ref<WallpaperFormat>('image/jpeg')
 const activeTab = ref<(typeof TABS)[number]>('photos')
 const activePreset = ref<WallpaperPresetId | null>('plain')
 const screenPreview = ref(false)
@@ -648,7 +794,12 @@ const sizes = computed<WallpaperSize[]>(() => {
 })
 const size = computed(() => sizes.value.find((item) => item.id === sizeId.value) || sizes.value[0])
 const layouts = computed(() => layoutsFor(device.value, photos.value.length))
-const cells = computed(() => layouts.value[layoutIndex.value] || layouts.value[0])
+const activeSticker = computed({
+  get: () => stickers.value.find((item) => item.id === activeStickerId.value) || null,
+  set: (value) => {
+    activeStickerId.value = value?.id ?? null
+  },
+})
 const stage = computed(() => {
   const scale = Math.min(stageBox.width / size.value.width, stageBox.height / size.value.height)
   return { width: size.value.width * scale, height: size.value.height * scale, scale }
@@ -720,6 +871,15 @@ function getRenderer() {
   return renderer
 }
 
+let backdropCache: { key: string; canvas: HTMLCanvasElement } | null = null
+function cachedBackdrop(effects: PhotoEffectRenderer, photo: WallpaperPhoto) {
+  const key = `${photo.id}/${settings.backdropBlur}`
+  if (backdropCache?.key !== key) {
+    backdropCache = { key, canvas: effects.blurredBackdrop(photo, settings.backdropBlur) }
+  }
+  return backdropCache.canvas
+}
+
 function draw() {
   frame = 0
   const canvas = stageRef.value
@@ -729,7 +889,10 @@ function draw() {
   const targetKey = settings.unify ? JSON.stringify([settings.unify, target]) : ''
   try {
     const effects = getRenderer()
+    const backdropPhoto = backdropPhotoOf(photos.value, settings)
     composeWallpaper(canvas, {
+      stickers: stickers.value,
+      backdrop: backdropPhoto ? cachedBackdrop(effects, backdropPhoto) : null,
       width: Math.max(1, Math.round(stage.value.width * ratio)),
       height: Math.max(1, Math.round(stage.value.height * ratio)),
       cells: cells.value,
@@ -755,11 +918,136 @@ function schedule() {
   if (!frame) frame = requestAnimationFrame(draw)
 }
 
-watch([photos, settings, stage, cells], schedule, { deep: true })
+watch([photos, stickers, settings, stage, cells], schedule, { deep: true })
+
+/* ---------- 撤销 ---------- */
+
+interface StudioSnapshot {
+  photos: Pick<
+    WallpaperPhoto,
+    'placement' | 'effect' | 'mask' | 'maskEdits' | 'maskStatus' | 'subject'
+  >[]
+  sources: WallpaperPhoto[]
+  stickers: WallpaperSticker[]
+  settings: typeof settings
+  cells: WallpaperCell[]
+  layoutIndex: number
+  device: WallpaperDevice
+  sizeId: string
+  preset: WallpaperPresetId | null
+}
+
+const history = createHistory<StudioSnapshot>()
+const { canUndo, canRedo } = history
+/** 移除的照片可能被撤销找回，等所有记录都不再引用时才释放 */
+const loadedPhotos = new Map<string, WallpaperPhoto>()
+let maskVersion = 0
+let commitTimer = 0
+
+function takeSnapshot(): StudioSnapshot {
+  return {
+    photos: photos.value.map((photo) => ({
+      placement: { ...photo.placement },
+      effect: { ...photo.effect },
+      mask: photo.mask,
+      maskEdits: photo.maskEdits,
+      maskStatus: photo.maskStatus,
+      subject: photo.subject,
+    })),
+    sources: photos.value.map((photo) => toRaw(photo)),
+    stickers: stickers.value.map((sticker) => ({ ...toRaw(sticker) })),
+    settings: { ...settings },
+    cells: cells.value,
+    layoutIndex: layoutIndex.value,
+    device: device.value,
+    sizeId: sizeId.value,
+    preset: activePreset.value,
+  }
+}
+
+/** 自动识别和自动构图带来的变化不算用户操作，不写进 key */
+function snapshotKey(snapshot: StudioSnapshot) {
+  return JSON.stringify([
+    snapshot.photos.map(({ placement, effect, maskEdits }, index) => [
+      snapshot.sources[index].id,
+      placement.touched ? placement : { ...placement, x: 0, y: 0 },
+      effect,
+      maskEdits,
+    ]),
+    snapshot.stickers.map((sticker) => ({ ...sticker, source: null })),
+    snapshot.settings,
+    snapshot.cells,
+    snapshot.device,
+    snapshot.sizeId,
+  ])
+}
+
+function commitHistory() {
+  window.clearTimeout(commitTimer)
+  commitTimer = 0
+  if (disposed) return
+  const snapshot = takeSnapshot()
+  history.commit(snapshotKey(snapshot), snapshot)
+  const kept = new Set(history.snapshots().flatMap((item) => item.sources.map(({ id }) => id)))
+  for (const [id, photo] of loadedPhotos) {
+    if (kept.has(id)) continue
+    loadedPhotos.delete(id)
+    releasePhoto(photo)
+  }
+}
+
+/** 停手一小会儿才记一步，拖一次滑块不会产生几十步 */
+function queueCommit() {
+  window.clearTimeout(commitTimer)
+  commitTimer = window.setTimeout(() => {
+    if (pointers.size || overlayDragging.value) queueCommit()
+    else commitHistory()
+  }, 350)
+}
+
+function travel(direction: 'undo' | 'redo') {
+  if (commitTimer) commitHistory()
+  const snapshot = history[direction]()
+  if (!snapshot) return
+  photos.value = snapshot.sources.map((source, index) => {
+    const photo = reactive(source) as WallpaperPhoto
+    const state = snapshot.photos[index]
+    photo.placement = { ...state.placement }
+    photo.effect = { ...state.effect }
+    if (photo.maskEdits !== state.maskEdits) {
+      photo.mask = state.mask
+      photo.maskEdits = state.maskEdits
+      photo.maskStatus = state.mask ? state.maskStatus : 'none'
+      photo.subject = state.subject
+      photo.maskVersion = maskVersion += 1
+    }
+    return photo
+  })
+  stickers.value = snapshot.stickers.map((sticker) => ({ ...sticker }))
+  Object.assign(settings, snapshot.settings)
+  cells.value = snapshot.cells
+  layoutIndex.value = snapshot.layoutIndex
+  device.value = snapshot.device
+  sizeId.value = snapshot.sizeId
+  activePreset.value = snapshot.preset
+  activeIndex.value = Math.max(0, Math.min(activeIndex.value, photos.value.length - 1))
+}
+
+function onKeydown(event: KeyboardEvent) {
+  const target = event.target as HTMLElement
+  const typing = target.matches('textarea, input[type="search"], input[type="text"]')
+  if (typing || pickerOpen.value || maskEditorOpen.value || result.value) return
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+    event.preventDefault()
+    travel(event.shiftKey ? 'redo' : 'undo')
+  }
+}
+
 watch(
-  [photos, settings, cells, size],
+  [photos, stickers, settings, cells, size],
   () => {
     if (photos.value.length) unsaved.value = true
+    queueCommit()
   },
   { deep: true },
 )
@@ -779,8 +1067,9 @@ async function addPhotos(sources: { name: string; load: () => Promise<WallpaperP
           releasePhoto(photo)
           return
         }
+        loadedPhotos.set(photo.id, photo)
         photos.value.push(photo)
-        layoutIndex.value = 0
+        chooseLayout(0)
         activeIndex.value = photos.value.length - 1
         if (preset && preset !== 'plain') applyPreset(preset, photos.value, settings)
       } catch (error) {
@@ -811,8 +1100,7 @@ function removeActive() {
   const [removed] = photos.value.splice(activeIndex.value, 1)
   if (!removed) return
   layerCache.delete(removed.id)
-  releasePhoto(removed)
-  layoutIndex.value = 0
+  chooseLayout(0)
   activeIndex.value = Math.max(0, Math.min(activeIndex.value, photos.value.length - 1))
   if (!photos.value.length) unsaved.value = false
 }
@@ -828,8 +1116,16 @@ function move(step: -1 | 1) {
 
 function recenter() {
   if (!active.value) return
-  active.value.placement = { zoom: 1, x: 0, y: 0, touched: false }
+  active.value.placement = createPlacement()
   frameAt(activeIndex.value)
+}
+
+function rotateActive() {
+  if (!active.value) return
+  const { placement } = active.value
+  placement.quarter = (placement.quarter + 90) % 360
+  placement.x = 0
+  placement.y = 0
 }
 
 function frameAt(index: number) {
@@ -855,7 +1151,7 @@ async function extract(photo: WallpaperPhoto, force = false) {
     const { mask, subject } = await extractSubject(photo.preview)
     if (disposed || !photos.value.includes(photo)) return
     photo.mask = markRaw(mask)
-    photo.maskVersion += 1
+    photo.maskVersion = maskVersion += 1
     photo.subject = subject
     photo.maskStatus = subject ? 'ready' : 'empty'
     frameAt(photos.value.indexOf(photo))
@@ -894,7 +1190,8 @@ async function onMaskSaved(mask: HTMLCanvasElement) {
   if (!active.value) return
   const { measureSubject } = await import('@/composables/wallpaper/subjectMask')
   active.value.mask = markRaw(mask)
-  active.value.maskVersion += 1
+  active.value.maskVersion = maskVersion += 1
+  active.value.maskEdits += 1
   active.value.subject = measureSubject(mask)
   active.value.maskStatus = active.value.subject ? 'ready' : 'empty'
 }
@@ -924,15 +1221,85 @@ function resetTone() {
 
 /* ---------- 版式 ---------- */
 
+function chooseLayout(index: number) {
+  layoutIndex.value = index
+  cells.value = layoutsFor(device.value, photos.value.length)[index]
+}
+
 function chooseDevice(value: WallpaperDevice) {
   device.value = value
-  layoutIndex.value = 0
+  chooseLayout(0)
   sizeId.value = deviceSize.value?.device === value ? 'device' : WALLPAPER_SIZES[value][0].id
+}
+
+/* ---------- 贴图 ---------- */
+
+function placeSticker(sticker: WallpaperSticker) {
+  stickers.value.push(sticker)
+  activeStickerId.value = sticker.id
+}
+
+async function withStickerBusy(action: () => Promise<void>) {
+  if (addingSticker.value) return
+  addingSticker.value = true
+  messages.value = []
+  try {
+    await action()
+  } finally {
+    addingSticker.value = false
+  }
+}
+
+const addSubjectSticker = () =>
+  withStickerBusy(async () => {
+    const photo = active.value
+    if (!photo) return
+    if (!photo.mask) await extract(photo)
+    while (photo.maskStatus === 'loading') await new Promise((done) => setTimeout(done, 80))
+    if (disposed) return
+    if (photo.maskStatus === 'error') messages.value = [text.value.maskError]
+    else if (!photo.subject) messages.value = [text.value.sticker.noSubject]
+    else placeSticker(createSubjectSticker(getRenderer(), photo))
+  })
+
+const addImageSticker = (file: File) =>
+  withStickerBusy(async () => {
+    try {
+      const sticker = await createImageSticker(file)
+      if (!disposed) placeSticker(sticker)
+    } catch (error) {
+      const code = error instanceof PhotoError ? error.code : 'decode'
+      messages.value = [fillText(text.value.errors[code], { name: file.name })]
+    }
+  })
+
+const addTextSticker = () =>
+  withStickerBusy(async () => {
+    const sticker = await createTextSticker(text.value.sticker.defaultText)
+    if (!disposed) placeSticker(sticker)
+  })
+
+function transformSticker(nextSize: number, rotation: number) {
+  if (!activeSticker.value) return
+  activeSticker.value.size = nextSize
+  activeSticker.value.rotation = rotation
+}
+
+function bringStickerToFront() {
+  const index = stickers.value.findIndex((item) => item.id === activeStickerId.value)
+  if (index >= 0) stickers.value.push(...stickers.value.splice(index, 1))
+}
+
+function removeSticker() {
+  stickers.value = stickers.value.filter((item) => item.id !== activeStickerId.value)
+  activeStickerId.value = null
 }
 
 /* ---------- 手势 ---------- */
 
 const pointers = new Map<number, { x: number; y: number }>()
+/** 双指旋转贴图时未吸附的原始角度，避免一直卡在吸附位置 */
+let twist = 0
 
 function stagePoint(event: MouseEvent) {
   const box = stageRef.value!.getBoundingClientRect()
@@ -957,14 +1324,52 @@ function onPointerDown(event: PointerEvent) {
   stageRef.value?.setPointerCapture(event.pointerId)
   const point = stagePoint(event)
   if (!pointers.size) {
-    const index = cellAt(point)
+    const { width, height } = size.value
+    const sticker = [...stickers.value]
+      .reverse()
+      .find((item) => hitSticker(item, point, width, height))
+    activeStickerId.value = sticker?.id ?? null
+    if (sticker) {
+      activeTab.value = 'sticker'
+      twist = sticker.rotation
+    }
+    const index = sticker ? -1 : cellAt(point)
     if (index >= 0 && photos.value[index]) activeIndex.value = index
   }
   pointers.set(event.pointerId, point)
 }
 
+function moveSticker(
+  sticker: WallpaperSticker,
+  previous: { x: number; y: number },
+  point: { x: number; y: number },
+  other: { x: number; y: number } | null,
+) {
+  const share = other ? 0.5 : 1
+  const clamp = (value: number) => Math.min(1.1, Math.max(-0.1, value))
+  sticker.x = clamp(sticker.x + ((point.x - previous.x) * share) / size.value.width)
+  sticker.y = clamp(sticker.y + ((point.y - previous.y) * share) / size.value.height)
+  if (!other) return
+  const before = Math.hypot(previous.x - other.x, previous.y - other.y)
+  const after = Math.hypot(point.x - other.x, point.y - other.y)
+  if (before > 0) sticker.size = Math.min(200, Math.max(6, (sticker.size * after) / before))
+  const turned =
+    Math.atan2(point.y - other.y, point.x - other.x) -
+    Math.atan2(previous.y - other.y, previous.x - other.x)
+  // 跨过 ±180° 时取较小的一侧，避免突然转一整圈
+  twist += (Math.atan2(Math.sin(turned), Math.cos(turned)) * 180) / Math.PI
+  sticker.rotation = normalizeRotation(twist)
+}
+
 function onPointerMove(event: PointerEvent) {
   const previous = pointers.get(event.pointerId)
+  if (previous && activeSticker.value) {
+    const point = stagePoint(event)
+    const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1] || null
+    moveSticker(activeSticker.value, previous, point, other)
+    pointers.set(event.pointerId, point)
+    return
+  }
   const rect = rects.value[activeIndex.value]
   if (!previous || !active.value || !rect) return
   const point = stagePoint(event)
@@ -991,6 +1396,12 @@ function onPointerEnd(event: PointerEvent) {
 
 function onWheel(event: WheelEvent) {
   const point = photos.value.length ? stagePoint(event) : null
+  const sticker = activeSticker.value
+  if (point && sticker && hitSticker(sticker, point, size.value.width, size.value.height)) {
+    event.preventDefault()
+    sticker.size = Math.min(200, Math.max(6, sticker.size * Math.exp(-event.deltaY * 0.0012)))
+    return
+  }
   const index = point ? cellAt(point) : -1
   const photo = photos.value[index]
   if (!point || !photo) return
@@ -1014,11 +1425,14 @@ async function save() {
         height: size.value.height,
         cells: cells.value,
         photos: photos.value,
+        stickers: stickers.value,
         settings,
       },
-      'image/jpeg',
+      format.value,
     )
-    const file = new File([blob], `milet-wallpaper-${size.value.width}x${size.value.height}.jpg`, {
+    const extension = format.value === 'image/png' ? 'png' : 'jpg'
+    const name = `milet-wallpaper-${size.value.width}x${size.value.height}.${extension}`
+    const file = new File([blob], name, {
       type: blob.type,
     })
     canShare.value =
@@ -1079,6 +1493,8 @@ onMounted(() => {
   })
   if (stageBoxRef.value) resizeObserver.observe(stageBoxRef.value)
   window.addEventListener('beforeunload', onBeforeUnload)
+  window.addEventListener('keydown', onKeydown)
+  commitHistory()
   schedule()
 })
 
@@ -1086,9 +1502,11 @@ onBeforeUnmount(() => {
   disposed = true
   cancelAnimationFrame(frame)
   resizeObserver?.disconnect()
+  window.clearTimeout(commitTimer)
   window.removeEventListener('beforeunload', onBeforeUnload)
+  window.removeEventListener('keydown', onKeydown)
   closeResult()
-  photos.value.forEach(releasePhoto)
+  loadedPhotos.forEach(releasePhoto)
   layerCache.clear()
   renderer?.dispose()
 })

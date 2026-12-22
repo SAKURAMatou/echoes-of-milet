@@ -1,6 +1,6 @@
 import { markRaw } from 'vue'
 
-import { createEffect, type ToneStats, type WallpaperPhoto } from './types'
+import { createEffect, createPlacement, type ToneStats, type WallpaperPhoto } from './types'
 
 /** 导出最大 3840 宽，单格很少需要更大；同时控制手机内存 */
 const MAX_SOURCE_EDGE = 3072
@@ -29,7 +29,12 @@ export function context2d(canvas: HTMLCanvasElement, options?: CanvasRenderingCo
   return context
 }
 
-function scaledCopy(source: CanvasImageSource, width: number, height: number, maxEdge: number) {
+export function scaledCopy(
+  source: CanvasImageSource,
+  width: number,
+  height: number,
+  maxEdge: number,
+) {
   const scale = Math.min(1, maxEdge / Math.max(width, height))
   const canvas = createCanvas(width * scale, height * scale)
   const context = context2d(canvas)
@@ -69,7 +74,7 @@ function measureTone(preview: HTMLCanvasElement): ToneStats {
 
 let photoCount = 0
 
-async function loadImage(url: string) {
+export async function loadImage(url: string) {
   const image = new Image()
   image.src = url
   try {
@@ -95,10 +100,11 @@ export async function createPhoto(url: string, name: string): Promise<WallpaperP
     preview: markRaw(preview),
     mask: null,
     maskVersion: 0,
+    maskEdits: 0,
     maskStatus: 'none',
     subject: null,
     stats: measureTone(preview),
-    placement: { zoom: 1, x: 0, y: 0, touched: false },
+    placement: createPlacement(),
     effect: createEffect(),
   }
 }

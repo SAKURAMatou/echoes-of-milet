@@ -1,7 +1,14 @@
-import { placePhoto, resolveCells } from './layouts'
+import { photoToCanvas, placePhoto, resolveCells, type PlacedPhoto } from './layouts'
 import { averageTone, type PhotoEffectRenderer, type PhotoLayers } from './photoEffects'
 import { context2d, createCanvas } from './photoSource'
-import type { WallpaperCell, WallpaperPhoto, WallpaperRect, WallpaperSettings } from './types'
+import { drawSticker } from './stickers'
+import type {
+  WallpaperCell,
+  WallpaperPhoto,
+  WallpaperRect,
+  WallpaperSettings,
+  WallpaperSticker,
+} from './types'
 
 const GRAIN_TILE = 256
 let grainTile: HTMLCanvasElement | null = null
@@ -35,18 +42,38 @@ function addRoundRect(context: CanvasRenderingContext2D, rect: WallpaperRect, ra
   context.closePath()
 }
 
+function drawPlaced(
+  context: CanvasRenderingContext2D,
+  image: HTMLCanvasElement,
+  placed: PlacedPhoto,
+) {
+  context.translate(placed.centerX, placed.centerY)
+  context.rotate(placed.angle)
+  if (placed.flip) context.scale(-1, 1)
+  context.drawImage(image, -placed.width / 2, -placed.height / 2, placed.width, placed.height)
+}
+
+/** 当前应该用哪张照片做模糊底；指定的照片被移除后回到第一张 */
+export function backdropPhotoOf(photos: WallpaperPhoto[], settings: WallpaperSettings) {
+  if (settings.backdropMode !== 'photo') return null
+  return photos.find((photo) => photo.id === settings.backdropPhoto) || photos[0] || null
+}
+
 export interface ComposeInput {
   width: number
   height: number
   cells: WallpaperCell[]
   photos: WallpaperPhoto[]
+  stickers: WallpaperSticker[]
   settings: WallpaperSettings
+  /** 底色选择照片模糊时传入，铺满整个画面 */
+  backdrop: HTMLCanvasElement | null
   layersOf: (photo: WallpaperPhoto, drawnEdge: number) => PhotoLayers
 }
 
 /** 预览和导出共用同一套绘制逻辑，只是画布尺寸不同 */
 export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput) {
-  const { width, height, cells, photos, settings, layersOf } = input
+  const { width, height, cells, photos, stickers, settings, backdrop, layersOf } = input
   if (canvas.width !== width) canvas.width = width
   if (canvas.height !== height) canvas.height = height
   const context = context2d(canvas)
@@ -58,6 +85,20 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
   context.imageSmoothingQuality = 'high'
   context.fillStyle = settings.backdrop
   context.fillRect(0, 0, width, height)
+  if (backdrop) {
+    const scale = Math.max(width / backdrop.width, height / backdrop.height)
+    const drawnWidth = backdrop.width * scale
+    const drawnHeight = backdrop.height * scale
+    context.drawImage(
+      backdrop,
+      (width - drawnWidth) / 2,
+      (height - drawnHeight) / 2,
+      drawnWidth,
+      drawnHeight,
+    )
+    context.fillStyle = `rgba(0, 0, 0, ${(settings.backdropDim / 100) * 0.9})`
+    context.fillRect(0, 0, width, height)
+  }
 
   rects.forEach((rect, index) => {
     const photo = photos[index]
@@ -68,7 +109,7 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
     if (photo) {
       const drawn = placePhoto(photo, rect)
       const layers = layersOf(photo, Math.max(drawn.width, drawn.height))
-      context.drawImage(layers.base, drawn.x, drawn.y, drawn.width, drawn.height)
+      drawPlaced(context, layers.base, drawn)
       if (layers.subject) floating.push({ layer: layers.subject, photo, rect })
     } else {
       context.fillStyle = 'rgba(96, 113, 122, 0.16)'
@@ -82,7 +123,11 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
     const drawn = placePhoto(photo, rect)
     const scale = photo.effect.subjectScale / 100
     const anchorX = photo.subject
-      ? drawn.x + (photo.subject.x + photo.subject.width / 2) * drawn.width
+      ? photoToCanvas(
+          drawn,
+          photo.subject.x + photo.subject.width / 2,
+          photo.subject.y + photo.subject.height / 2,
+        ).x
       : rect.x + rect.width / 2
     const anchorY = rect.y + rect.height
     context.save()
@@ -93,9 +138,11 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
     context.translate(anchorX, anchorY)
     context.scale(scale, scale)
     context.translate(-anchorX, -anchorY)
-    context.drawImage(layer, drawn.x, drawn.y, drawn.width, drawn.height)
+    drawPlaced(context, layer, drawn)
     context.restore()
   }
+
+  for (const sticker of stickers) drawSticker(context, sticker, width, height)
 
   if (settings.vignette > 0) {
     const gradient = context.createRadialGradient(
@@ -131,15 +178,20 @@ export type WallpaperFormat = 'image/png' | 'image/jpeg'
 
 export async function exportWallpaper(
   renderer: PhotoEffectRenderer,
-  input: Omit<ComposeInput, 'layersOf'>,
+  input: Omit<ComposeInput, 'layersOf' | 'backdrop'>,
   type: WallpaperFormat,
 ): Promise<Blob> {
   const canvas = createCanvas(input.width, input.height)
   const temporary: PhotoLayers[] = []
   const target = averageTone(input.photos)
+  const backdropPhoto = backdropPhotoOf(input.photos, input.settings)
+  const backdrop = backdropPhoto
+    ? renderer.blurredBackdrop(backdropPhoto, input.settings.backdropBlur)
+    : null
   try {
     composeWallpaper(canvas, {
       ...input,
+      backdrop,
       layersOf: (photo, drawnEdge) => {
         const edge = Math.ceil(
           drawnEdge * (photo.effect.popOut ? photo.effect.subjectScale / 100 : 1),
@@ -155,6 +207,7 @@ export async function exportWallpaper(
     return blob
   } finally {
     canvas.width = canvas.height = 0
+    if (backdrop) backdrop.width = backdrop.height = 0
     for (const { base, subject } of temporary) {
       base.width = base.height = 0
       if (subject) subject.width = subject.height = 0
