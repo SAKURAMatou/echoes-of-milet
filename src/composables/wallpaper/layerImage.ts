@@ -18,25 +18,52 @@ const isGraded = (sticker: WallpaperSticker) =>
       sticker.warmth,
   )
 
-/** 白色描边：把剪影沿一圈方向各画一次，再叠上原图 */
-function outlineLayer(source: HTMLCanvasElement, outline: number): LayerImage {
-  const pad = Math.round((outline / 100) * Math.max(source.width, source.height) * 0.05)
-  if (!pad) return { canvas: source, pad: 0 }
+/** 描边：把剪影沿一圈方向各画一次，按需要向外晕开，再叠上原图 */
+function outlineLayer(source: HTMLCanvasElement, sticker: WallpaperSticker): LayerImage {
+  const width = (sticker.outline / 100) * Math.max(source.width, source.height) * 0.05
+  if (width < 0.5) return { canvas: source, pad: 0 }
+  const soft = sticker.outlineSoft / 100
+  const radius = width * (1 - soft * 0.35)
+  const sigma = width * soft * 0.9
+  const pad = Math.ceil(radius + sigma * 2.6)
+
   const silhouette = createCanvas(source.width, source.height)
   const tint = context2d(silhouette)
   tint.drawImage(source, 0, 0)
   tint.globalCompositeOperation = 'source-in'
-  tint.fillStyle = '#ffffff'
+  tint.fillStyle = sticker.outlineColor
   tint.fillRect(0, 0, source.width, source.height)
-  const canvas = createCanvas(source.width + pad * 2, source.height + pad * 2)
-  const context = context2d(canvas)
-  for (let i = 0; i < 40; i += 1) {
-    const angle = (i / 40) * Math.PI * 2
-    context.drawImage(silhouette, pad + Math.cos(angle) * pad, pad + Math.sin(angle) * pad)
+
+  let ring = createCanvas(source.width + pad * 2, source.height + pad * 2)
+  const ringContext = context2d(ring)
+  // 描边越粗，方向越要密，否则边缘会出现波浪
+  const steps = Math.min(160, Math.max(40, Math.ceil(radius * 1.2)))
+  for (let i = 0; i < steps; i += 1) {
+    const angle = (i / steps) * Math.PI * 2
+    ringContext.drawImage(
+      silhouette,
+      pad + Math.cos(angle) * radius,
+      pad + Math.sin(angle) * radius,
+    )
   }
-  context.drawImage(source, pad, pad)
   silhouette.width = silhouette.height = 0
-  return { canvas, pad }
+
+  if (sigma > 0.5) {
+    // 只取投影、不画本体来得到模糊的剪影；旧版 Safari 不支持 canvas 滤镜
+    const glow = createCanvas(ring.width, ring.height)
+    const context = context2d(glow)
+    const away = ring.width + 8
+    context.shadowColor = sticker.outlineColor
+    context.shadowBlur = sigma * 2
+    context.shadowOffsetX = away
+    context.drawImage(ring, -away, 0)
+    context.drawImage(ring, -away, 0)
+    ring.width = ring.height = 0
+    ring = glow
+  }
+  context2d(ring).shadowColor = 'transparent'
+  context2d(ring).drawImage(source, pad, pad)
+  return { canvas: ring, pad }
 }
 
 /** 缓入缓出的透明度，直线渐变会在起止处看到明显的边 */
@@ -93,7 +120,7 @@ export function renderLayerImage(
 ): LayerImage {
   const scaled = resize(sticker.source, Math.min(effects.maxEdge, Math.ceil(drawnEdge)))
   const graded = isGraded(sticker) ? effects.gradeLayer(scaled, sticker) : scaled
-  const { canvas: outlined, pad } = outlineLayer(graded, sticker.outline)
+  const { canvas: outlined, pad } = outlineLayer(graded, sticker)
   const canvas = fadeLayer(outlined, sticker)
   for (const step of new Set([scaled, graded, outlined])) {
     if (step !== canvas && step !== sticker.source) step.width = step.height = 0
@@ -120,7 +147,7 @@ export class LayerImageCache {
     const keys: string[] = [String(edge)]
     const { tint, tintAmount, brightness, contrast, saturation, warmth } = sticker
     keys.push(`${keys[0]}/${[tint, tintAmount, brightness, contrast, saturation, warmth]}`)
-    keys.push(`${keys[1]}/${sticker.outline}`)
+    keys.push(`${keys[1]}/${[sticker.outline, sticker.outlineColor, sticker.outlineSoft]}`)
     const { fadeLeft, fadeTop, fadeRight, fadeBottom, fadeRound } = sticker
     keys.push(`${keys[2]}/${[fadeLeft, fadeTop, fadeRight, fadeBottom, fadeRound]}`)
 
@@ -130,7 +157,7 @@ export class LayerImageCache {
     const scaled = old && same(0) ? old.scaled : resize(source, Math.min(edge, effects.maxEdge))
     const graded =
       old && same(1) ? old.graded : isGraded(sticker) ? effects.gradeLayer(scaled, sticker) : scaled
-    const outlined = old && same(2) ? old.outlined : outlineLayer(graded, sticker.outline)
+    const outlined = old && same(2) ? old.outlined : outlineLayer(graded, sticker)
     const image =
       old && same(3)
         ? old.image

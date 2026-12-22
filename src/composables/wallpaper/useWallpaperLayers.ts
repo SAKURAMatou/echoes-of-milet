@@ -4,6 +4,8 @@ import {
   cutoutPhotos,
   fusionLayers,
   ghostLayers,
+  MAX_PEOPLE,
+  moodboardLayers,
   type Composition,
   type CompositionId,
 } from './compositions'
@@ -15,17 +17,18 @@ import {
   createImageSticker,
   createPhotoSticker,
   createSubjectSticker,
-  createTextSticker,
   MAX_LAYERS,
   MAX_STICKERS,
   replaceSubject,
 } from './stickers'
+import { createTextSticker } from './stickerText'
 import type {
   WallpaperMode,
   WallpaperPhoto,
   WallpaperSettings,
   WallpaperSize,
   WallpaperSticker,
+  WallpaperTile,
 } from './types'
 
 /** 失败原因，由页面换成对应语言的提示 */
@@ -38,6 +41,7 @@ interface Options {
   photos: Ref<WallpaperPhoto[]>
   active: Ref<WallpaperPhoto | undefined>
   size: Ref<WallpaperSize>
+  tiles: Ref<WallpaperTile[]>
   settings: WallpaperSettings
   renderer: () => PhotoEffectRenderer
   extract: (photo: WallpaperPhoto) => Promise<void>
@@ -134,6 +138,19 @@ export function useWallpaperLayers(options: Options) {
         }
         if (options.disposed()) return
         composition = fusionLayers(photos.value, width, height)
+      } else if (id === 'moodboard') {
+        // 没有识别到人物的照片只用来铺底
+        for (const photo of photos.value.slice(0, MAX_PEOPLE)) {
+          if (!photo.mask) await options.extract(photo)
+        }
+        if (options.disposed()) return
+        composition = moodboardLayers(
+          options.renderer(),
+          photos.value,
+          options.tiles.value,
+          width,
+          height,
+        )
       } else {
         for (const photo of new Set([photos.value[0], ...cutoutPhotos(photos.value)])) {
           if (!(await ensureSubject(photo))) return
@@ -142,6 +159,7 @@ export function useWallpaperLayers(options: Options) {
       }
       stickers.value = composition.layers
       Object.assign(options.settings, composition.settings)
+      if (composition.tiles) options.tiles.value = composition.tiles
       activeId.value = null
     })
 

@@ -4,7 +4,14 @@ import { averageTone, type PhotoEffectRenderer, type PhotoLayers } from './photo
 import { context2d, createCanvas } from './photoSource'
 import { drawLayer, renderLayerImage, type LayerImage } from './layerImage'
 import { stickerBox } from './stickers'
-import type { WallpaperLayout, WallpaperPhoto, WallpaperSettings, WallpaperSticker } from './types'
+import { renderTiles } from './tiles'
+import type {
+  WallpaperLayout,
+  WallpaperPhoto,
+  WallpaperSettings,
+  WallpaperSticker,
+  WallpaperTile,
+} from './types'
 
 const GRAIN_TILE = 256
 let grainTile: HTMLCanvasElement | null = null
@@ -96,6 +103,7 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
       : settings.backdrop
   context.fillRect(0, 0, width, height)
   if (backdrop) {
+    const dim = settings.backdropMode === 'tiles' ? settings.tileDim : settings.backdropDim
     const scale = Math.max(width / backdrop.width, height / backdrop.height)
     const drawnWidth = backdrop.width * scale
     const drawnHeight = backdrop.height * scale
@@ -106,7 +114,7 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
       drawnWidth,
       drawnHeight,
     )
-    context.fillStyle = `rgba(0, 0, 0, ${(settings.backdropDim / 100) * 0.9})`
+    context.fillStyle = `rgba(0, 0, 0, ${(dim / 100) * 0.9})`
     context.fillRect(0, 0, width, height)
   }
 
@@ -187,7 +195,7 @@ export type WallpaperFormat = 'image/png' | 'image/jpeg'
 
 export async function exportWallpaper(
   renderer: PhotoEffectRenderer,
-  input: Omit<ComposeInput, 'layersOf' | 'imageOf' | 'backdrop'>,
+  input: Omit<ComposeInput, 'layersOf' | 'imageOf' | 'backdrop'> & { tiles: WallpaperTile[] },
   type: WallpaperFormat,
 ): Promise<Blob> {
   const canvas = createCanvas(input.width, input.height)
@@ -201,9 +209,13 @@ export async function exportWallpaper(
   }
   const target = averageTone(input.photos)
   const backdropPhoto = backdropPhotoOf(input.photos, input.settings)
-  const backdrop = backdropPhoto
-    ? renderer.blurredBackdrop(backdropPhoto, input.settings.backdropBlur)
-    : null
+  const { tiles, settings, width, height } = input
+  const backdrop =
+    settings.backdropMode === 'tiles' && tiles.length
+      ? renderTiles(renderer, tiles, settings, width, height, width / height)
+      : backdropPhoto
+        ? renderer.blurredBackdrop(backdropPhoto, settings.backdropBlur)
+        : null
   try {
     composeWallpaper(canvas, {
       ...input,

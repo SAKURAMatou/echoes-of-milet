@@ -1,15 +1,24 @@
 import { photoCornerColors } from './photoSource'
 import type { PhotoEffectRenderer } from './photoEffects'
 import { createPhotoSticker, createSubjectSticker } from './stickers'
-import type { WallpaperPhoto, WallpaperSettings, WallpaperSticker } from './types'
+import { createTileFromPhoto } from './tiles'
+import type { WallpaperPhoto, WallpaperSettings, WallpaperSticker, WallpaperTile } from './types'
 
-/** fusion：几张照片首尾相融；ghost：中间一张大的虚影，两侧是抠出来的人物 */
-export type CompositionId = 'fusion' | 'ghost'
+/**
+ * fusion：几张照片首尾相融；ghost：中间一张大的虚影，两侧是抠出来的人物；
+ * moodboard：小图铺满背景，人物带柔和光边
+ */
+export type CompositionId = 'fusion' | 'ghost' | 'moodboard'
 
 export interface Composition {
   layers: WallpaperSticker[]
   settings: Partial<WallpaperSettings>
+  /** 需要换掉铺底小图时才有 */
+  tiles?: WallpaperTile[]
 }
+
+/** 拼贴里最多放几个人物 */
+export const MAX_PEOPLE = 6
 
 /** 虚影构图里需要抠图的照片 */
 export function cutoutPhotos(photos: WallpaperPhoto[]) {
@@ -91,5 +100,60 @@ export function ghostLayers(
   return {
     layers: [ghost, ...cutouts],
     settings: { backdropMode: 'gradient', backdrop: from, backdrop2: to, backdropAngle: 135 },
+  }
+}
+
+export function moodboardLayers(
+  renderer: PhotoEffectRenderer,
+  photos: WallpaperPhoto[],
+  tiles: WallpaperTile[],
+  width: number,
+  height: number,
+): Composition {
+  const wide = width > height
+  const short = Math.min(width, height)
+  const people = photos.filter((photo) => photo.subject).slice(0, MAX_PEOPLE)
+  const count = people.length
+  // 横版中间一个最大，两侧一高一低；竖版左右交错往下排
+  const main = wide && count > 2 ? Math.floor(count / 2) : -1
+  const layers = people.map((photo, index) => {
+    const layer = createSubjectSticker(renderer, photo, 'layers')
+    const { source } = layer
+    const share = wide
+      ? index === main
+        ? 0.9
+        : count > 2
+          ? 0.6
+          : 0.82
+      : Math.min(0.56, 1.45 / count)
+    const span = wide ? Math.min(0.6, 1.3 / count) : count > 1 ? 0.64 : 0.9
+    const scale = Math.min((height * share) / source.height, (width * span) / source.width)
+    const halfWidth = (source.width * scale) / 2 / width
+    const halfHeight = (source.height * scale) / 2 / height
+    const low = index % 2 === 1
+    const x = wide ? (index + 0.5) / count : count > 1 ? (low ? 0.68 : 0.32) : 0.5
+    const y = wide ? (index === main ? 0.5 : low ? 0.66 : 0.38) : (index + 0.5) / count
+    // 留出光边的位置，不让人物超出画面
+    const keep = (value: number, half: number) =>
+      half > 0.47 ? 0.5 : Math.min(0.97 - half, Math.max(0.03 + half, value))
+    return Object.assign(layer, {
+      x: keep(x, halfWidth),
+      y: keep(y, halfHeight),
+      size: (Math.max(source.width, source.height) * scale * 100) / short,
+      outline: 34,
+      outlineColor: '#cfd2d8',
+      outlineSoft: 45,
+    })
+  })
+  if (main >= 0) layers.push(...layers.splice(main, 1))
+
+  const used = tiles.length ? tiles : photos.map(createTileFromPhoto)
+  return {
+    layers,
+    tiles: used,
+    settings: {
+      backdropMode: 'tiles',
+      tileCount: Math.min(60, Math.max(wide ? 28 : 24, used.length)),
+    },
   }
 }

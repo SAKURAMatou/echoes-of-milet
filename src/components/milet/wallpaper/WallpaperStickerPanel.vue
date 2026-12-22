@@ -42,7 +42,7 @@
         :max="180"
         suffix="°"
       />
-      <WallpaperSlider v-model="sticker.outline" :label="text.sticker.outline" />
+      <WallpaperOutlineFields :sticker="sticker" />
       <WallpaperSlider
         v-model="sticker.opacity"
         :label="text.sticker.opacity"
@@ -71,6 +71,7 @@ import EchoButton from '@/components/interaction/EchoButton.vue'
 import { fillText, useWallpaperText } from '@/composables/lang/wallpaper'
 import { MAX_STICKERS } from '@/composables/wallpaper/stickers'
 import type { WallpaperSticker } from '@/composables/wallpaper/types'
+import WallpaperOutlineFields from './WallpaperOutlineFields.vue'
 import WallpaperSlider from './WallpaperSlider.vue'
 import WallpaperTextFields from './WallpaperTextFields.vue'
 

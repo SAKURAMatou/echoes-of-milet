@@ -227,7 +227,7 @@
             :max="180"
             suffix="°"
           />
-          <WallpaperSlider v-model="active.outline" :label="text.sticker.outline" />
+          <WallpaperOutlineFields class="col-span-2" :sticker="active" />
           <label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-[0.86rem]">
             <input v-model="active.shadow" type="checkbox" class="h-5 w-5 accent-echo-teal" />
             {{ text.sticker.shadow }}
@@ -278,11 +278,12 @@ import { useWallpaperText } from '@/composables/lang/wallpaper'
 import type { CompositionId } from '@/composables/wallpaper/compositions'
 import { MIN_SIZE } from '@/composables/wallpaper/stickers'
 import type { WallpaperBlend, WallpaperSticker } from '@/composables/wallpaper/types'
+import WallpaperOutlineFields from './WallpaperOutlineFields.vue'
 import WallpaperSlider from './WallpaperSlider.vue'
 import WallpaperTextFields from './WallpaperTextFields.vue'
 import WallpaperThumb from './WallpaperThumb.vue'
 
-const COMPOSITIONS: CompositionId[] = ['fusion', 'ghost']
+const COMPOSITIONS: CompositionId[] = ['fusion', 'ghost', 'moodboard']
 const BLENDS: WallpaperBlend[] = [
   'source-over',
   'screen',

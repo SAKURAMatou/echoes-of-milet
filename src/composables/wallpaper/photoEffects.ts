@@ -187,6 +187,11 @@ function hexToRgb(hex: string): [number, number, number] {
   return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255]
 }
 
+export type LayerTone = Pick<
+  WallpaperSticker,
+  'brightness' | 'contrast' | 'saturation' | 'warmth' | 'tint' | 'tintAmount'
+>
+
 /** 每张照片的抠图、虚化、换背景和调色，全部在一个共享的 WebGL2 画布里完成 */
 export class PhotoEffectRenderer {
   private readonly canvas = document.createElement('canvas')
@@ -348,7 +353,7 @@ export class PhotoEffectRenderer {
   }
 
   /** 给自由图层调色和着色，保留透明度；尺寸与 source 相同 */
-  gradeLayer(source: HTMLCanvasElement, sticker: WallpaperSticker) {
+  gradeLayer(source: HTMLCanvasElement, sticker: LayerTone) {
     const { gl, canvas } = this
     const { width, height } = source
     this.upload(0, this.photoTexture, source)

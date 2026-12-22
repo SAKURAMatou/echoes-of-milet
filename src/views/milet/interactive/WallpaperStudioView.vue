@@ -107,7 +107,7 @@
                   @dragging="overlayDragging = $event"
                 />
                 <p
-                  v-if="mode === 'grid' ? !photos.length : !stickers.length"
+                  v-if="mode === 'grid' ? !photos.length : !stickers.length && !tilesShown"
                   class="pointer-events-none absolute inset-0 grid place-items-center p-4 text-center text-sm text-echo-muted"
                 >
                   {{ mode === 'grid' ? text.emptyStage : text.mode.emptyLayers }}
@@ -296,7 +296,7 @@
                   <EchoButton
                     variant="outline"
                     :disabled="loadingPhotos || photos.length >= maxPhotos"
-                    @click="pickerOpen = true"
+                    @click="openPicker('photos')"
                   >
                     {{ text.addAlbum }}
                   </EchoButton>
@@ -653,7 +653,16 @@
                     suffix="%"
                   />
                 </template>
-                <WallpaperBackdropPanel :settings="settings" :photos="photos" :active="active">
+                <WallpaperBackdropPanel
+                  v-model:tiles="tiles"
+                  :settings="settings"
+                  :photos="photos"
+                  :active="active"
+                  :allow-tiles="mode === 'layers' || settings.backdropMode === 'tiles'"
+                  :loading="loadingTiles"
+                  @add-files="addTileFiles"
+                  @add-album="openPicker('tiles')"
+                >
                   <p v-if="mode === 'grid'" class="text-[0.8rem] text-echo-muted">
                     {{ text.backdropNote }}
                   </p>
@@ -686,7 +695,7 @@
 
     <WallpaperAlbumPicker
       v-if="pickerOpen"
-      :remaining="maxPhotos - photos.length"
+      :remaining="pickerTarget === 'tiles' ? MAX_TILES - tiles.length : maxPhotos - photos.length"
       @close="pickerOpen = false"
       @pick="onAlbumPick"
     />
@@ -800,6 +809,13 @@ import {
   normalizeRotation,
   stickerBox,
 } from '@/composables/wallpaper/stickers'
+import {
+  createTile,
+  createTileFromFile,
+  MAX_TILES,
+  renderTiles,
+  tilesKey,
+} from '@/composables/wallpaper/tiles'
 import { useWallpaperLayers } from '@/composables/wallpaper/useWallpaperLayers'
 import {
   createPlacement,
@@ -812,6 +828,7 @@ import {
   type WallpaperPhoto,
   type WallpaperSize,
   type WallpaperSticker,
+  type WallpaperTile,
 } from '@/composables/wallpaper/types'
 
 const TABS = {
@@ -848,6 +865,10 @@ const activeTab = ref<(typeof TABS)[WallpaperMode][number]>('photos')
 const activePreset = ref<WallpaperPresetId | null>('plain')
 const screenPreview = ref(false)
 const pickerOpen = ref(false)
+const pickerTarget = ref<'photos' | 'tiles'>('photos')
+/** 铺底用的小图，整组替换，不会原地修改 */
+const tiles = shallowRef<WallpaperTile[]>([])
+const loadingTiles = ref(false)
 const maskEditorOpen = ref(false)
 const loadingPhotos = ref(false)
 const exporting = ref(false)
@@ -913,6 +934,7 @@ const {
   photos,
   active,
   size,
+  tiles,
   settings,
   renderer: getRenderer,
   extract,
@@ -926,7 +948,10 @@ const {
   },
 })
 /** 自由图层里只放文字也可以保存 */
-const hasContent = computed(() => photos.value.length > 0 || stickers.value.length > 0)
+const tilesShown = computed(() => settings.backdropMode === 'tiles' && tiles.value.length > 0)
+const hasContent = computed(
+  () => photos.value.length > 0 || stickers.value.length > 0 || tilesShown.value,
+)
 const stage = computed(() => {
   const scale = Math.min(stageBox.width / size.value.width, stageBox.height / size.value.height)
   return { width: size.value.width * scale, height: size.value.height * scale, scale }
@@ -1001,10 +1026,18 @@ function getRenderer() {
   return renderer
 }
 
-function cachedBackdrop(effects: PhotoEffectRenderer, photo: WallpaperPhoto) {
-  const key = `${photo.id}/${settings.backdropBlur}`
+function cachedBackdrop(effects: PhotoEffectRenderer, width: number, height: number) {
+  const photo = backdropPhotoOf(photos.value, settings)
+  if (!photo && !tilesShown.value) return null
+  const key = photo
+    ? `${photo.id}/${settings.backdropBlur}`
+    : `${width}x${height}/${size.value.width}x${size.value.height}/${tilesKey(tiles.value, settings)}`
   if (backdropCache?.key !== key) {
-    backdropCache = { key, canvas: effects.blurredBackdrop(photo, settings.backdropBlur) }
+    const ratio = size.value.width / size.value.height
+    const canvas = photo
+      ? effects.blurredBackdrop(photo, settings.backdropBlur)
+      : renderTiles(effects, tiles.value, settings, width, height, ratio)
+    backdropCache = { key, canvas }
   }
   return backdropCache.canvas
 }
@@ -1018,12 +1051,13 @@ function draw() {
   const targetKey = settings.unify ? JSON.stringify([settings.unify, target]) : ''
   try {
     const effects = getRenderer()
-    const backdropPhoto = backdropPhotoOf(photos.value, settings)
+    const width = Math.max(1, Math.round(stage.value.width * ratio))
+    const height = Math.max(1, Math.round(stage.value.height * ratio))
     composeWallpaper(canvas, {
       stickers: stickers.value,
-      backdrop: backdropPhoto ? cachedBackdrop(effects, backdropPhoto) : null,
-      width: Math.max(1, Math.round(stage.value.width * ratio)),
-      height: Math.max(1, Math.round(stage.value.height * ratio)),
+      backdrop: cachedBackdrop(effects, width, height),
+      width,
+      height,
       layout: activeLayout.value,
       photos: photos.value,
       settings,
@@ -1049,7 +1083,7 @@ function schedule() {
   if (!frame) frame = requestAnimationFrame(draw)
 }
 
-watch([photos, stickers, settings, stage, activeLayout], schedule, { deep: true })
+watch([photos, stickers, tiles, settings, stage, activeLayout], schedule, { deep: true })
 
 /* ---------- 撤销 ---------- */
 
@@ -1061,6 +1095,7 @@ interface StudioSnapshot {
   sources: WallpaperPhoto[]
   mode: WallpaperMode
   stickers: Record<WallpaperMode, WallpaperSticker[]>
+  tiles: WallpaperTile[]
   settings: typeof settings
   layout: WallpaperLayout
   layoutIndex: number
@@ -1094,6 +1129,7 @@ function takeSnapshot(): StudioSnapshot {
       grid: copyStickers(stickerLists.grid),
       layers: copyStickers(stickerLists.layers),
     },
+    tiles: tiles.value,
     settings: { ...settings },
     layout: layout.value,
     layoutIndex: layoutIndex.value,
@@ -1117,6 +1153,7 @@ function snapshotKey(snapshot: StudioSnapshot) {
       ...sticker,
       source: null,
     })),
+    snapshot.tiles.map(({ id }) => id),
     snapshot.settings,
     snapshot.layout,
     snapshot.device,
@@ -1178,6 +1215,7 @@ function travel(direction: 'undo' | 'redo') {
   stickerLists.grid = copyStickers(snapshot.stickers.grid)
   stickerLists.layers = copyStickers(snapshot.stickers.layers)
   if (!tabs.value.some((tab) => tab === activeTab.value)) activeTab.value = 'photos'
+  tiles.value = snapshot.tiles
   Object.assign(settings, snapshot.settings)
   layout.value = snapshot.layout
   layoutIndex.value = snapshot.layoutIndex
@@ -1226,7 +1264,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 watch(
-  [photos, stickerLists, mode, settings, layout, size],
+  [photos, stickerLists, tiles, mode, settings, layout, size],
   () => {
     if (hasContent.value) unsaved.value = true
     queueCommit()
@@ -1274,11 +1312,44 @@ function onFiles(event: Event) {
   void addPhotos(files.map((file) => ({ name: file.name, load: () => createPhotoFromFile(file) })))
 }
 
+function openPicker(target: 'photos' | 'tiles') {
+  pickerTarget.value = target
+  pickerOpen.value = true
+}
+
 function onAlbumPick(images: AlbumImage[]) {
   pickerOpen.value = false
+  if (pickerTarget.value === 'tiles') {
+    void addTiles(
+      images.map((image) => ({ name: image.name, load: () => createTile(image.url, image.name) })),
+    )
+    return
+  }
   void addPhotos(
     images.map((image) => ({ name: image.name, load: () => createPhoto(image.url, image.name) })),
   )
+}
+
+const addTileFiles = (files: File[]) =>
+  addTiles(files.map((file) => ({ name: file.name, load: () => createTileFromFile(file) })))
+
+async function addTiles(sources: { name: string; load: () => Promise<WallpaperTile> }[]) {
+  loadingTiles.value = true
+  messages.value = []
+  try {
+    for (const source of sources.slice(0, MAX_TILES - tiles.value.length)) {
+      try {
+        const tile = await source.load()
+        if (disposed) return
+        tiles.value = [...tiles.value, tile]
+      } catch (error) {
+        const code = error instanceof PhotoError ? error.code : 'decode'
+        messages.value.push(fillText(text.value.errors[code], { name: source.name }))
+      }
+    }
+  } finally {
+    loadingTiles.value = false
+  }
 }
 
 function removeActive() {
@@ -1594,6 +1665,7 @@ async function save() {
         layout: activeLayout.value,
         photos: photos.value,
         stickers: stickers.value,
+        tiles: tiles.value,
         settings,
       },
       format.value,

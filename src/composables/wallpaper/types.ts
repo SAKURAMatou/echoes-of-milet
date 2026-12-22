@@ -65,7 +65,7 @@ export interface WallpaperSettings {
   margin: number
   radius: number
   /** 间距和空白处填纯色、渐变，或某张照片的模糊版 */
-  backdropMode: 'color' | 'gradient' | 'photo'
+  backdropMode: 'color' | 'gradient' | 'photo' | 'tiles'
   backdrop: string
   /** 渐变的终点颜色 */
   backdrop2: string
@@ -76,6 +76,16 @@ export interface WallpaperSettings {
   /** 0–100 */
   backdropBlur: number
   backdropDim: number
+  /** 多图铺底：格子数量、间距（短边百分比）、错落程度、排列编号 */
+  tileCount: number
+  tileGap: number
+  tileOverlap: number
+  tileSeed: number
+  tileDim: number
+  /** -100–100 */
+  tileSaturation: number
+  tileTint: string
+  tileTintAmount: number
   vignette: number
   grain: number
   /** 0–100，把所有照片往共同色调拉近的程度 */
@@ -142,7 +152,7 @@ export type WallpaperBlend =
   | 'darken'
   | 'luminosity'
   | 'color'
-export type WallpaperStickerFont = 'display' | 'hand' | 'sans'
+export type WallpaperStickerFont = 'display' | 'hand' | 'sans' | 'script' | 'formal'
 
 /** 贴图，也是自由图层里的一层；数组顺序就是从下到上的顺序 */
 export interface WallpaperSticker {
@@ -180,12 +190,27 @@ export interface WallpaperSticker {
   contrast: number
   saturation: number
   warmth: number
-  /** 0–100，白色描边粗细 */
+  /** 0–100，描边粗细 */
   outline: number
+  outlineColor: string
+  /** 0–100，描边向外发光的柔和程度，0 为清晰的硬边 */
+  outlineSoft: number
   shadow: boolean
   text: string
   color: string
+  /** 开启后文字从 color 渐变到 color2 */
+  gradient: boolean
+  color2: string
+  /** 字间距，字号的百分比 */
+  spacing: number
   font: WallpaperStickerFont
+}
+
+/** 铺底用的小图，与可编辑的照片分开存放，不占抠图和导出的内存 */
+export interface WallpaperTile {
+  id: string
+  name: string
+  source: HTMLCanvasElement
 }
 
 export function createPlacement(): WallpaperPlacement {
@@ -221,6 +246,14 @@ export function createSettings(): WallpaperSettings {
     backdropPhoto: null,
     backdropBlur: 70,
     backdropDim: 10,
+    tileCount: 28,
+    tileGap: 0,
+    tileOverlap: 40,
+    tileSeed: 1,
+    tileDim: 40,
+    tileSaturation: -55,
+    tileTint: '#5b6b94',
+    tileTintAmount: 0,
     vignette: 0,
     grain: 0,
     unify: 0,

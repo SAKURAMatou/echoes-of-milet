@@ -2,13 +2,7 @@ import { markRaw } from 'vue'
 
 import { context2d, createCanvas, loadImage, scaledCopy } from './photoSource'
 import type { PhotoEffectRenderer } from './photoEffects'
-import type {
-  WallpaperMode,
-  WallpaperPhoto,
-  WallpaperRect,
-  WallpaperSticker,
-  WallpaperStickerFont,
-} from './types'
+import type { WallpaperMode, WallpaperPhoto, WallpaperRect, WallpaperSticker } from './types'
 
 export const MAX_STICKERS = 8
 /** 自由图层只在电脑上开放，可以更多、更清晰 */
@@ -18,11 +12,10 @@ const MAX_STICKER_EDGE = 1400
 const MAX_LAYER_EDGE = 2600
 export const MIN_SIZE = 6
 export const MAX_SIZE = 600
-const TEXT_SIZE = 200
 
 let stickerCount = 0
 
-function createSticker(
+export function createSticker(
   kind: WallpaperSticker['kind'],
   name: string,
   source: HTMLCanvasElement,
@@ -56,9 +49,14 @@ function createSticker(
     saturation: 0,
     warmth: 0,
     outline: 0,
+    outlineColor: '#ffffff',
+    outlineSoft: 0,
     shadow: false,
     text: '',
     color: '#ffffff',
+    gradient: false,
+    color2: '#8fb8ff',
+    spacing: 0,
     font: 'display',
     ...options,
   }
@@ -180,46 +178,6 @@ export async function createImageSticker(file: File) {
   } finally {
     URL.revokeObjectURL(url)
   }
-}
-
-function fontFamily(font: WallpaperStickerFont) {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(`--font-${font}`).trim()
-  return value || 'sans-serif'
-}
-
-/** 文字先画成图片，之后和其他贴图用同一套移动、旋转、描边逻辑 */
-export async function renderStickerText(text: string, color: string, font: WallpaperStickerFont) {
-  const content = text.trim() || ' '
-  const style = `${font === 'sans' ? 700 : 500} ${TEXT_SIZE}px ${fontFamily(font)}`
-  try {
-    // 中日文字体按字符分片，先加载这段文字用到的分片
-    await document.fonts.load(style, content)
-  } catch {
-    // 字体加载失败时用系统字体，不影响使用
-  }
-  const lines = content.split('\n')
-  const measure = context2d(createCanvas(1, 1))
-  measure.font = style
-  const lineHeight = TEXT_SIZE * 1.25
-  const width = Math.max(...lines.map((line) => measure.measureText(line).width))
-  const scale = Math.min(1, 2400 / width)
-  const pad = TEXT_SIZE * 0.2
-  const canvas = createCanvas((width + pad * 2) * scale, (lines.length * lineHeight + pad) * scale)
-  const context = context2d(canvas)
-  context.scale(scale, scale)
-  context.font = style
-  context.fillStyle = color
-  context.textAlign = 'center'
-  context.textBaseline = 'middle'
-  lines.forEach((line, index) => {
-    context.fillText(line, width / 2 + pad, pad / 2 + (index + 0.5) * lineHeight)
-  })
-  return markRaw(canvas)
-}
-
-export async function createTextSticker(text: string) {
-  const source = await renderStickerText(text, '#ffffff', 'display')
-  return createSticker('text', text, source, { text, shadow: true, size: 60, y: 0.3 })
 }
 
 /** 贴图在画布上的中心和尺寸（不含描边） */
