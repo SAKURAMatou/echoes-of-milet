@@ -67,6 +67,8 @@ function measureTone(preview: HTMLCanvasElement): ToneStats {
   }
 }
 
+let photoCount = 0
+
 async function loadImage(url: string) {
   const image = new Image()
   image.src = url
@@ -87,7 +89,7 @@ export async function createPhoto(url: string, name: string): Promise<WallpaperP
   const preview = scaledCopy(source, source.width, source.height, MAX_PREVIEW_EDGE)
   image.src = ''
   return {
-    id: crypto.randomUUID(),
+    id: `photo-${(photoCount += 1)}`,
     name,
     source: markRaw(source),
     preview: markRaw(preview),
