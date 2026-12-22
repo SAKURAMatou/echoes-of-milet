@@ -19,6 +19,7 @@
     <div v-else class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-7">
       <!-- 画面：手机上吸顶，调参数时始终能看到结果 -->
       <section
+        ref="stageSectionRef"
         class="z-10 max-lg:sticky max-lg:top-16 max-lg:-mx-4 max-lg:border-b max-lg:border-echo-line-soft max-lg:bg-white max-lg:px-4 max-lg:py-2 lg:sticky lg:top-4 lg:self-start"
       >
         <div
@@ -44,20 +45,37 @@
               @pointercancel="onPointerEnd"
               @wheel="onWheel"
             ></canvas>
-            <div
+            <svg
               v-if="activeOutline && !screenPreview && !activeSticker"
-              class="pointer-events-none absolute border-2 border-echo-sky shadow-[0_0_0_1px_rgba(26,44,80,0.45)]"
-              :style="activeOutline"
-            ></div>
+              class="pointer-events-none absolute inset-0 h-full w-full"
+              :viewBox="`0 0 ${size.width} ${size.height}`"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                class="stroke-echo-navy/45"
+                stroke-width="4"
+                vector-effect="non-scaling-stroke"
+                :d="activeOutline"
+              />
+              <path
+                class="stroke-echo-sky"
+                stroke-width="2"
+                vector-effect="non-scaling-stroke"
+                :d="activeOutline"
+              />
+            </svg>
             <WallpaperStageOverlay
               v-if="photos.length && !screenPreview"
               :width="stage.width"
               :height="stage.height"
               :margin="settings.margin"
-              :cells="cells"
+              v-model:selected="activeDividerId"
+              :layout="layout"
               :show-dividers="!activeSticker"
               :sticker="activeSticker"
-              @cells="cells = $event"
+              @layout="layout = $event"
+              @open="openDividerPanel"
               @sticker="transformSticker"
               @dragging="overlayDragging = $event"
             />
@@ -452,6 +470,12 @@
           </template>
 
           <template v-else-if="activeTab === 'layout'">
+            <WallpaperDividerPanel
+              ref="dividerPanelRef"
+              v-if="activeDividerId"
+              v-model:selected="activeDividerId"
+              v-model:layout="layout"
+            />
             <div class="grid grid-cols-2 gap-2">
               <button
                 v-for="item in ['phone', 'pc'] as const"
@@ -477,32 +501,25 @@
             </label>
             <fieldset>
               <legend class="mb-2 text-[0.86rem]">{{ text.layouts }}</legend>
-              <div class="flex gap-3">
+              <div class="flex flex-wrap gap-3">
                 <button
-                  v-for="(layout, index) in layouts"
+                  v-for="(paths, index) in layoutThumbs"
                   :key="index"
                   type="button"
-                  class="relative cursor-pointer rounded-control border-2 bg-white"
+                  class="cursor-pointer rounded-control border-2 bg-white p-px"
                   :class="layoutIndex === index ? 'border-echo-teal' : 'border-echo-line-soft'"
-                  :style="{
-                    width: device === 'phone' ? '48px' : '92px',
-                    height: device === 'phone' ? '92px' : '56px',
-                  }"
                   :aria-label="`${text.layouts} ${index + 1}`"
                   :aria-pressed="layoutIndex === index"
                   @click="chooseLayout(index)"
                 >
-                  <span
-                    v-for="(cell, cellIndex) in layout"
-                    :key="cellIndex"
-                    class="absolute border border-white bg-echo-sky/60"
-                    :style="{
-                      left: `${cell[0] * 100}%`,
-                      top: `${cell[1] * 100}%`,
-                      width: `${cell[2] * 100}%`,
-                      height: `${cell[3] * 100}%`,
-                    }"
-                  ></span>
+                  <svg
+                    class="block fill-echo-sky/60"
+                    :width="thumbSize.width"
+                    :height="thumbSize.height"
+                    aria-hidden="true"
+                  >
+                    <path v-for="path in paths" :key="path" :d="path" />
+                  </svg>
                 </button>
               </div>
               <p class="mt-2.5 text-[0.8rem] text-echo-muted">{{ text.dividerHint }}</p>
@@ -636,6 +653,7 @@
 <script setup lang="ts">
 import {
   computed,
+  nextTick,
   defineComponent,
   h,
   markRaw,
@@ -655,6 +673,7 @@ import WallpaperAlbumPicker, {
 } from '@/components/milet/wallpaper/WallpaperAlbumPicker.vue'
 import WallpaperDialog from '@/components/milet/wallpaper/WallpaperDialog.vue'
 import WallpaperMaskEditor from '@/components/milet/wallpaper/WallpaperMaskEditor.vue'
+import WallpaperDividerPanel from '@/components/milet/wallpaper/WallpaperDividerPanel.vue'
 import WallpaperStageOverlay from '@/components/milet/wallpaper/WallpaperStageOverlay.vue'
 import WallpaperStickerPanel from '@/components/milet/wallpaper/WallpaperStickerPanel.vue'
 import WallpaperSlider from '@/components/milet/wallpaper/WallpaperSlider.vue'
@@ -666,6 +685,7 @@ import {
   exportWallpaper,
   type WallpaperFormat,
 } from '@/composables/wallpaper/composeWallpaper'
+import { insideCell, resolveCells } from '@/composables/wallpaper/dividers'
 import { createHistory } from '@/composables/wallpaper/history'
 import {
   framePhoto,
@@ -673,7 +693,6 @@ import {
   MAX_PHOTOS,
   panPhoto,
   placePhoto,
-  resolveCells,
   WALLPAPER_SIZES,
   zoomPhoto,
 } from '@/composables/wallpaper/layouts'
@@ -706,8 +725,8 @@ import {
   createSettings,
   needsMask,
   type WallpaperBackground,
-  type WallpaperCell,
   type WallpaperDevice,
+  type WallpaperLayout,
   type WallpaperPhoto,
   type WallpaperSize,
   type WallpaperSticker,
@@ -756,7 +775,8 @@ const deviceSize = shallowRef<{ device: WallpaperDevice; width: number; height: 
 )
 const layoutIndex = ref(0)
 /** 当前版式，拖动分割线后会偏离模板 */
-const cells = shallowRef<WallpaperCell[]>(layoutsFor('phone', 1)[0])
+const layout = shallowRef<WallpaperLayout>(layoutsFor('phone', 1)[0])
+const activeDividerId = ref<string | null>(null)
 const stickers = ref<WallpaperSticker[]>([])
 const activeStickerId = ref<string | null>(null)
 const addingSticker = ref(false)
@@ -774,6 +794,8 @@ const messages = ref<string[]>([])
 const result = shallowRef<{ url: string; file: File } | null>(null)
 const canShare = ref(false)
 const unsaved = ref(false)
+const stageSectionRef = ref<HTMLElement | null>(null)
+const dividerPanelRef = ref<{ $el: HTMLElement } | null>(null)
 const stageRef = ref<HTMLCanvasElement | null>(null)
 const stageBoxRef = ref<HTMLElement | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -793,7 +815,15 @@ const sizes = computed<WallpaperSize[]>(() => {
   ]
 })
 const size = computed(() => sizes.value.find((item) => item.id === sizeId.value) || sizes.value[0])
-const layouts = computed(() => layoutsFor(device.value, photos.value.length))
+const thumbSize = computed(() =>
+  device.value === 'phone' ? { width: 42, height: 86 } : { width: 86, height: 50 },
+)
+const layoutThumbs = computed(() => {
+  const { width, height } = thumbSize.value
+  return layoutsFor(device.value, photos.value.length).map((item) =>
+    resolveCells(item, width, height, { gap: 4, margin: 0, radius: 0 }).map(({ path }) => path),
+  )
+})
 const activeSticker = computed({
   get: () => stickers.value.find((item) => item.id === activeStickerId.value) || null,
   set: (value) => {
@@ -806,20 +836,12 @@ const stage = computed(() => {
 })
 /** 以成品像素为坐标的格子，拖动、缩放、清晰度都按它计算 */
 const rects = computed(() =>
-  resolveCells(cells.value, size.value.width, size.value.height, settings),
+  resolveCells(layout.value, size.value.width, size.value.height, settings),
 )
 
-const activeOutline = computed(() => {
-  const rect = rects.value[activeIndex.value]
-  if (!active.value || photos.value.length < 2 || !rect) return null
-  const { scale } = stage.value
-  return {
-    left: `${rect.x * scale}px`,
-    top: `${rect.y * scale}px`,
-    width: `${rect.width * scale}px`,
-    height: `${rect.height * scale}px`,
-  }
-})
+const activeOutline = computed(() =>
+  active.value && photos.value.length > 1 ? rects.value[activeIndex.value]?.path : undefined,
+)
 
 const lowResolution = computed(() =>
   photos.value
@@ -895,7 +917,7 @@ function draw() {
       backdrop: backdropPhoto ? cachedBackdrop(effects, backdropPhoto) : null,
       width: Math.max(1, Math.round(stage.value.width * ratio)),
       height: Math.max(1, Math.round(stage.value.height * ratio)),
-      cells: cells.value,
+      layout: layout.value,
       photos: photos.value,
       settings,
       layersOf: (photo) => {
@@ -918,7 +940,7 @@ function schedule() {
   if (!frame) frame = requestAnimationFrame(draw)
 }
 
-watch([photos, stickers, settings, stage, cells], schedule, { deep: true })
+watch([photos, stickers, settings, stage, layout], schedule, { deep: true })
 
 /* ---------- 撤销 ---------- */
 
@@ -930,7 +952,7 @@ interface StudioSnapshot {
   sources: WallpaperPhoto[]
   stickers: WallpaperSticker[]
   settings: typeof settings
-  cells: WallpaperCell[]
+  layout: WallpaperLayout
   layoutIndex: number
   device: WallpaperDevice
   sizeId: string
@@ -957,7 +979,7 @@ function takeSnapshot(): StudioSnapshot {
     sources: photos.value.map((photo) => toRaw(photo)),
     stickers: stickers.value.map((sticker) => ({ ...toRaw(sticker) })),
     settings: { ...settings },
-    cells: cells.value,
+    layout: layout.value,
     layoutIndex: layoutIndex.value,
     device: device.value,
     sizeId: sizeId.value,
@@ -976,7 +998,7 @@ function snapshotKey(snapshot: StudioSnapshot) {
     ]),
     snapshot.stickers.map((sticker) => ({ ...sticker, source: null })),
     snapshot.settings,
-    snapshot.cells,
+    snapshot.layout,
     snapshot.device,
     snapshot.sizeId,
   ])
@@ -1025,7 +1047,7 @@ function travel(direction: 'undo' | 'redo') {
   })
   stickers.value = snapshot.stickers.map((sticker) => ({ ...sticker }))
   Object.assign(settings, snapshot.settings)
-  cells.value = snapshot.cells
+  layout.value = snapshot.layout
   layoutIndex.value = snapshot.layoutIndex
   device.value = snapshot.device
   sizeId.value = snapshot.sizeId
@@ -1044,7 +1066,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 watch(
-  [photos, stickers, settings, cells, size],
+  [photos, stickers, settings, layout, size],
   () => {
     if (photos.value.length) unsaved.value = true
     queueCommit()
@@ -1223,7 +1245,22 @@ function resetTone() {
 
 function chooseLayout(index: number) {
   layoutIndex.value = index
-  cells.value = layoutsFor(device.value, photos.value.length)[index]
+  layout.value = layoutsFor(device.value, photos.value.length)[index]
+  activeDividerId.value = null
+}
+
+/** 手机上画面吸顶，设置面板可能在屏幕外或被画面挡住，滚到画面正下方 */
+async function openDividerPanel() {
+  activeTab.value = 'layout'
+  await nextTick()
+  const panel = dividerPanelRef.value?.$el.getBoundingClientRect()
+  const stageBox = stageSectionRef.value?.getBoundingClientRect()
+  if (!panel || !stageBox || stageBox.right <= panel.left) return
+  // 画面还没吸顶时，滚动后会停在 64px 的页头下方
+  const stageBottom = Math.min(stageBox.top, 64) + stageBox.height
+  if (panel.top >= stageBottom && panel.bottom <= window.innerHeight) return
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollBy({ top: panel.top - stageBottom - 12, behavior: reduced ? 'auto' : 'smooth' })
 }
 
 function chooseDevice(value: WallpaperDevice) {
@@ -1310,13 +1347,7 @@ function stagePoint(event: MouseEvent) {
 }
 
 function cellAt(point: { x: number; y: number }) {
-  return rects.value.findIndex(
-    (rect) =>
-      point.x >= rect.x &&
-      point.x <= rect.x + rect.width &&
-      point.y >= rect.y &&
-      point.y <= rect.y + rect.height,
-  )
+  return rects.value.findIndex((cell) => insideCell(cell, point.x, point.y))
 }
 
 function onPointerDown(event: PointerEvent) {
@@ -1329,6 +1360,7 @@ function onPointerDown(event: PointerEvent) {
       .reverse()
       .find((item) => hitSticker(item, point, width, height))
     activeStickerId.value = sticker?.id ?? null
+    activeDividerId.value = null
     if (sticker) {
       activeTab.value = 'sticker'
       twist = sticker.rotation
@@ -1423,7 +1455,7 @@ async function save() {
       {
         width: size.value.width,
         height: size.value.height,
-        cells: cells.value,
+        layout: layout.value,
         photos: photos.value,
         stickers: stickers.value,
         settings,

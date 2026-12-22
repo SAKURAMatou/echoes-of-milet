@@ -1,27 +1,59 @@
 <template>
   <div class="pointer-events-none absolute inset-0 overflow-hidden">
+    <svg
+      v-if="selectedPath"
+      class="absolute inset-0 h-full w-full"
+      fill="none"
+      stroke-linecap="round"
+      aria-hidden="true"
+    >
+      <path class="stroke-echo-navy/50" stroke-width="4" :d="selectedPath" />
+      <path class="stroke-white" stroke-width="2" stroke-dasharray="5 5" :d="selectedPath" />
+    </svg>
     <button
-      v-for="divider in shownDividers"
-      :key="divider.id"
+      v-for="handle in handles"
+      :key="handle.key"
       type="button"
-      role="separator"
+      :role="handle.part === 'middle' ? 'separator' : 'slider'"
       class="group pointer-events-auto absolute grid touch-none place-items-center"
-      :class="divider.axis === 'x' ? 'h-14 w-7 cursor-col-resize' : 'h-7 w-14 cursor-row-resize'"
-      :style="dividerStyle(divider)"
-      :aria-label="text.divider"
-      :aria-orientation="divider.axis === 'x' ? 'vertical' : 'horizontal'"
-      :aria-valuenow="Math.round(divider.position * 100)"
-      :aria-valuemin="Math.round(divider.min * 100)"
-      :aria-valuemax="Math.round(divider.max * 100)"
-      @pointerdown="startDivider($event, divider)"
-      @pointermove="dragDivider"
+      :class="[
+        handle.line.split.axis === 'x' ? 'cursor-col-resize' : 'cursor-row-resize',
+        handle.part !== 'middle'
+          ? 'z-20 h-8 w-8'
+          : handle.line.split.axis === 'x'
+            ? 'h-14 w-7'
+            : 'h-7 w-14',
+        handle.part === 'middle' && handle.line.id === selected ? 'z-10' : '',
+      ]"
+      :style="{
+        left: `${handle.x}px`,
+        top: `${handle.y}px`,
+        transform: `translate(-50%, -50%) rotate(${handle.angle}deg)`,
+      }"
+      :aria-label="HANDLE_LABELS[handle.part]"
+      :aria-orientation="handle.line.split.axis === 'x' ? 'vertical' : 'horizontal'"
+      :aria-valuenow="Math.round(handle.value * 100)"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      @pointerdown="startDivider($event, handle)"
+      @pointermove="moveHandle"
       @pointerup="endDivider"
       @pointercancel="endDivider"
-      @keydown="nudgeDivider($event, divider)"
+      @click="openDivider(handle)"
+      @keydown="nudgeDivider($event, handle)"
     >
       <span
-        class="block rounded-full border border-echo-navy/45 bg-white shadow-md transition-transform group-hover:scale-125 group-focus-visible:scale-125"
-        :class="divider.axis === 'x' ? 'h-9 w-2' : 'h-2 w-9'"
+        class="block border shadow-md transition-transform group-hover:scale-125 group-focus-visible:scale-125"
+        :class="[
+          handle.part === 'bend'
+            ? 'border-white bg-echo-teal-deep'
+            : 'border-echo-navy/45 bg-white',
+          handle.part !== 'middle'
+            ? 'h-4 w-4 rounded-full'
+            : handle.line.split.axis === 'x'
+              ? 'h-9 w-2 rounded-full'
+              : 'h-2 w-9 rounded-full',
+        ]"
       ></span>
     </button>
 
@@ -51,89 +83,138 @@
 import { computed, shallowRef } from 'vue'
 
 import { useWallpaperText } from '@/composables/lang/wallpaper'
-import { findDividers, moveDivider, type WallpaperDivider } from '@/composables/wallpaper/layouts'
+import {
+  dividerAt,
+  dividerCurve,
+  dividerSpan,
+  dragDivider,
+  findDividers,
+  layoutArea,
+  type DividerLine,
+  type DividerPart,
+} from '@/composables/wallpaper/dividers'
 import { normalizeRotation, stickerBox } from '@/composables/wallpaper/stickers'
-import type { WallpaperCell, WallpaperSticker } from '@/composables/wallpaper/types'
+import type { WallpaperLayout, WallpaperSticker } from '@/composables/wallpaper/types'
 
 const props = defineProps<{
   width: number
   height: number
   /** 外边距，画面短边的百分比 */
   margin: number
-  cells: WallpaperCell[]
+  layout: WallpaperLayout
   showDividers: boolean
   sticker: WallpaperSticker | null
 }>()
 const emit = defineEmits<{
-  cells: [cells: WallpaperCell[]]
+  layout: [layout: WallpaperLayout]
+  /** 点了一下手柄，要看这条线的设置 */
+  open: []
   sticker: [size: number, rotation: number]
   dragging: [active: boolean]
 }>()
+
+/** 选中的分割线，两端和弧度的手柄只在选中后显示 */
+const selected = defineModel<string | null>('selected', { required: true })
 
 const text = useWallpaperText()
 
 /* ---------- 分割线 ---------- */
 
-/** 拖动期间固定手柄列表：两条线对齐的瞬间分组会变，手柄若被重建就会断开手势 */
-const drag = shallowRef<{
-  divider: WallpaperDivider
-  list: WallpaperDivider[]
-  cells: WallpaperCell[]
-  position: number
-  origin: number
-} | null>(null)
+interface Handle {
+  key: string
+  line: DividerLine
+  part: DividerPart
+  /** 手柄在线上的位置，和它当前的坐标，都是 0–1 */
+  cross: number
+  value: number
+  x: number
+  y: number
+  angle: number
+}
 
-const dividers = computed(() => findDividers(props.cells))
-const shownDividers = computed(() => {
-  if (!props.showDividers) return []
-  const active = drag.value
-  if (!active) return dividers.value
-  return active.list.map((item) =>
-    item.id === active.divider.id ? { ...item, position: active.position } : item,
-  )
-})
+/** 两端的手柄往里收一点，不会贴着画面边缘难以按住 */
+const END_INSET = 18
 
-const area = computed(() => {
-  const margin = (props.margin / 100) * Math.min(props.width, props.height)
-  return { margin, width: props.width - margin * 2, height: props.height - margin * 2 }
-})
+const HANDLE_LABELS = computed<Record<DividerPart, string>>(() => ({
+  middle: text.value.divider,
+  start: text.value.dividerPanel.end,
+  end: text.value.dividerPanel.end,
+  bend: text.value.dividerPanel.bend,
+}))
 
-function dividerStyle(divider: WallpaperDivider) {
+const area = computed(() => layoutArea(props.width, props.height, props.margin))
+const lines = computed(() => (props.showDividers ? findDividers(props.layout) : []))
+
+function handleOf(line: DividerLine, part: DividerPart, cross: number): Handle {
   const { margin, width, height } = area.value
-  const middle = (divider.start + divider.end) / 2
-  const x = divider.axis === 'x' ? divider.position : middle
-  const y = divider.axis === 'x' ? middle : divider.position
+  const vertical = line.split.axis === 'x'
+  const value = dividerAt(line, cross)
+  const curve = dividerCurve(line, area.value)
+  const along = margin + cross * (vertical ? height : width)
+  const slope = (Math.atan((curve(along + 1) - curve(along - 1)) / 2) * 180) / Math.PI
   return {
-    left: `${margin + x * width}px`,
-    top: `${margin + y * height}px`,
-    transform: 'translate(-50%, -50%)',
+    key: `${line.id}-${part}`,
+    line,
+    part,
+    cross,
+    value,
+    x: vertical ? curve(along) : along,
+    y: vertical ? along : curve(along),
+    angle: vertical ? -slope : slope,
   }
 }
 
-const along = (event: PointerEvent, axis: 'x' | 'y') =>
-  axis === 'x' ? event.clientX / area.value.width : event.clientY / area.value.height
+const handles = computed(() =>
+  lines.value.flatMap((line) => {
+    const span = dividerSpan(line)
+    if (!span) return []
+    const [from, to] = span
+    const result = [handleOf(line, 'middle', (from + to) / 2)]
+    if (line.id === selected.value) {
+      const size = line.split.axis === 'x' ? area.value.height : area.value.width
+      const inset = Math.min(END_INSET / size, (to - from) * 0.15)
+      result.push(handleOf(line, 'start', from + inset), handleOf(line, 'end', to - inset))
+      if (line.split.curve === 'arc') result.push(handleOf(line, 'bend', from + (to - from) * 0.3))
+    }
+    return result
+  }),
+)
 
-function startDivider(event: PointerEvent, divider: WallpaperDivider) {
+const selectedPath = computed(() => {
+  const line = lines.value.find((item) => item.id === selected.value)
+  const span = line && dividerSpan(line)
+  if (!line || !span) return ''
+  const points = Array.from({ length: 41 }, (_, i) => {
+    const { x, y } = handleOf(line, 'middle', span[0] + ((span[1] - span[0]) * i) / 40)
+    return `${x.toFixed(1)} ${y.toFixed(1)}`
+  })
+  return `M${points.join('L')}`
+})
+
+const drag = shallowRef<{ handle: Handle; layout: WallpaperLayout; origin: number } | null>(null)
+/** 拖动结束时浏览器也会触发 click，只有没移动过才算点击 */
+let moved = false
+
+const pointerPosition = (event: PointerEvent, line: DividerLine) =>
+  line.split.axis === 'x' ? event.clientX / area.value.width : event.clientY / area.value.height
+
+function startDivider(event: PointerEvent, handle: Handle) {
   if (event.button !== 0 || drag.value) return
   ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-  drag.value = {
-    divider,
-    list: dividers.value,
-    cells: props.cells,
-    position: divider.position,
-    origin: along(event, divider.axis),
-  }
+  moved = false
+  selected.value = handle.line.id
+  drag.value = { handle, layout: props.layout, origin: pointerPosition(event, handle.line) }
   emit('dragging', true)
 }
 
-function dragDivider(event: PointerEvent) {
+function moveHandle(event: PointerEvent) {
   const active = drag.value
   if (!active) return
-  const { divider, origin, cells } = active
-  const target = divider.position + along(event, divider.axis) - origin
-  const position = Math.min(divider.max, Math.max(divider.min, target))
-  drag.value = { ...active, position }
-  emit('cells', moveDivider(cells, divider, position))
+  const { handle, layout, origin } = active
+  const delta = pointerPosition(event, handle.line) - origin
+  if (!moved && Math.abs(delta) * props.width < 3) return
+  moved = true
+  emit('layout', dragDivider(layout, handle.line, handle.part, handle.cross, handle.value + delta))
 }
 
 function endDivider() {
@@ -141,13 +222,25 @@ function endDivider() {
   emit('dragging', false)
 }
 
-function nudgeDivider(event: KeyboardEvent, divider: WallpaperDivider) {
-  const back = divider.axis === 'x' ? 'ArrowLeft' : 'ArrowUp'
-  const forward = divider.axis === 'x' ? 'ArrowRight' : 'ArrowDown'
+function openDivider(handle: Handle) {
+  if (moved) {
+    moved = false
+    return
+  }
+  selected.value = handle.line.id
+  emit('open')
+}
+
+function nudgeDivider(event: KeyboardEvent, handle: Handle) {
+  const vertical = handle.line.split.axis === 'x'
+  const back = vertical ? 'ArrowLeft' : 'ArrowUp'
+  const forward = vertical ? 'ArrowRight' : 'ArrowDown'
   if (event.key !== back && event.key !== forward) return
   event.preventDefault()
-  const step = event.key === back ? -0.01 : 0.01
-  emit('cells', moveDivider(props.cells, divider, divider.position + step))
+  // 端点和弧度的步长要大于自动摆正的范围，否则从直线按不动
+  const step = handle.part === 'middle' ? 0.01 : 0.015
+  const target = handle.value + (event.key === back ? -step : step)
+  emit('layout', dragDivider(props.layout, handle.line, handle.part, handle.cross, target))
 }
 
 /* ---------- 贴图 ---------- */

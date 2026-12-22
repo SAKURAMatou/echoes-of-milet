@@ -7,8 +7,27 @@ export interface WallpaperSize {
   height: number
 }
 
-/** 版式中的一格，坐标和宽高都是 0–1 的比例 */
-export type WallpaperCell = readonly [x: number, y: number, width: number, height: number]
+export type WallpaperCurve = 'line' | 'arc' | 'wave'
+
+/** 一条分割线，把所在区域切成 before（左或上）和 after（右或下） */
+export interface WallpaperSplit {
+  /** x 表示竖线（左右移动），y 表示横线（上下移动） */
+  readonly axis: 'x' | 'y'
+  /** 线段中点的位置，0–1 */
+  readonly position: number
+  /** 末端相对中点的偏移；另一端反向偏移同样的量 */
+  readonly slant: number
+  readonly curve: WallpaperCurve
+  /** 弧线中点的隆起，或波浪的起伏高度；正负表示方向 */
+  readonly bend: number
+  /** 波浪的个数 */
+  readonly waves: number
+  readonly before: WallpaperLayout
+  readonly after: WallpaperLayout
+}
+
+/** 数字是照片序号，null 是留白 */
+export type WallpaperLayout = number | null | WallpaperSplit
 
 export interface WallpaperRect {
   x: number

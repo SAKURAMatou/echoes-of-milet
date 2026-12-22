@@ -1,10 +1,11 @@
+import { cellSpan, createSplit, type ResolvedCell } from './dividers'
 import type {
-  WallpaperCell,
   WallpaperDevice,
+  WallpaperLayout,
   WallpaperPhoto,
   WallpaperRect,
-  WallpaperSettings,
   WallpaperSize,
+  WallpaperSplit,
 } from './types'
 
 export const MAX_PHOTOS = 4
@@ -24,145 +25,78 @@ export const WALLPAPER_SIZES: Record<WallpaperDevice, WallpaperSize[]> = {
   ],
 }
 
-const T = 1 / 3
+type SplitArguments = [
+  position: number,
+  before: WallpaperLayout,
+  after: WallpaperLayout,
+  shape?: Partial<WallpaperSplit>,
+]
+const vertical = (...options: SplitArguments) => createSplit('x', ...options)
+const horizontal = (...options: SplitArguments) => createSplit('y', ...options)
 
 /** 按设备和照片数量给出的版式，第一个是默认版式 */
-const LAYOUTS: Record<WallpaperDevice, Record<number, WallpaperCell[][]>> = {
+const LAYOUTS: Record<WallpaperDevice, Record<number, WallpaperLayout[]>> = {
   phone: {
-    1: [[[0, 0, 1, 1]], [[0, 0.3, 1, 0.7]], [[0, 0.22, 1, 0.56]]],
+    1: [0, horizontal(0.3, null, 0), horizontal(0.22, null, horizontal(0.78, 0, null))],
     2: [
-      [
-        [0, 0, 1, 0.5],
-        [0, 0.5, 1, 0.5],
-      ],
-      [
-        [0, 0, 1, 0.36],
-        [0, 0.36, 1, 0.64],
-      ],
-      [
-        [0, 0, 0.5, 1],
-        [0.5, 0, 0.5, 1],
-      ],
+      horizontal(0.5, 0, 1),
+      horizontal(0.36, 0, 1),
+      vertical(0.5, 0, 1),
+      horizontal(0.5, 0, 1, { slant: -0.09 }),
+      horizontal(0.46, 0, 1, { curve: 'arc', bend: 0.08 }),
     ],
     3: [
-      [
-        [0, 0, 1, T],
-        [0, T, 1, T],
-        [0, 2 * T, 1, T],
-      ],
-      [
-        [0, 0, 0.5, 0.36],
-        [0.5, 0, 0.5, 0.36],
-        [0, 0.36, 1, 0.64],
-      ],
-      [
-        [0, 0, 1, 0.58],
-        [0, 0.58, 0.5, 0.42],
-        [0.5, 0.58, 0.5, 0.42],
-      ],
+      horizontal(1 / 3, 0, horizontal(2 / 3, 1, 2)),
+      horizontal(0.36, vertical(0.5, 0, 1), 2),
+      horizontal(0.58, 0, vertical(0.5, 1, 2)),
+      horizontal(0.33, 0, horizontal(0.67, 1, 2, { slant: 0.06 }), { slant: -0.06 }),
+      horizontal(0.57, 0, vertical(0.5, 1, 2, { slant: -0.12 }), { slant: 0.05 }),
     ],
     4: [
-      [
-        [0, 0, 0.5, 0.5],
-        [0.5, 0, 0.5, 0.5],
-        [0, 0.5, 0.5, 0.5],
-        [0.5, 0.5, 0.5, 0.5],
-      ],
-      [
-        [0, 0, 0.5, 0.42],
-        [0.5, 0, 0.5, 0.3],
-        [0, 0.42, 0.5, 0.58],
-        [0.5, 0.3, 0.5, 0.7],
-      ],
-      [
-        [0, 0, 1, 0.25],
-        [0, 0.25, 1, 0.25],
-        [0, 0.5, 1, 0.25],
-        [0, 0.75, 1, 0.25],
-      ],
+      horizontal(0.5, vertical(0.5, 0, 1), vertical(0.5, 2, 3)),
+      vertical(0.5, horizontal(0.42, 0, 2), horizontal(0.3, 1, 3)),
+      horizontal(0.25, 0, horizontal(0.5, 1, horizontal(0.75, 2, 3))),
+      horizontal(0.5, vertical(0.5, 0, 1, { slant: -0.12 }), vertical(0.5, 2, 3, { slant: 0.12 }), {
+        slant: -0.06,
+      }),
     ],
   },
   pc: {
-    1: [[[0, 0, 1, 1]], [[0.42, 0, 0.58, 1]], [[0.25, 0.12, 0.5, 0.88]]],
+    1: [
+      0,
+      vertical(0.42, null, 0),
+      vertical(0.25, null, vertical(0.75, horizontal(0.12, null, 0), null)),
+    ],
     2: [
-      [
-        [0, 0, 0.5, 1],
-        [0.5, 0, 0.5, 1],
-      ],
-      [
-        [0, 0, 0.64, 1],
-        [0.64, 0, 0.36, 1],
-      ],
-      [
-        [0, 0, 0.36, 1],
-        [0.36, 0, 0.64, 1],
-      ],
+      vertical(0.5, 0, 1),
+      vertical(0.64, 0, 1),
+      vertical(0.36, 0, 1),
+      vertical(0.5, 0, 1, { slant: -0.08 }),
+      vertical(0.48, 0, 1, { curve: 'arc', bend: 0.07 }),
     ],
     3: [
-      [
-        [0, 0, T, 1],
-        [T, 0, T, 1],
-        [2 * T, 0, T, 1],
-      ],
-      [
-        [0, 0, 0.6, 1],
-        [0.6, 0, 0.4, 0.5],
-        [0.6, 0.5, 0.4, 0.5],
-      ],
-      [
-        [0, 0, 0.27, 1],
-        [0.27, 0, 0.46, 1],
-        [0.73, 0, 0.27, 1],
-      ],
+      vertical(1 / 3, 0, vertical(2 / 3, 1, 2)),
+      vertical(0.6, 0, horizontal(0.5, 1, 2)),
+      vertical(0.27, 0, vertical(0.73, 1, 2)),
+      vertical(0.34, 0, vertical(0.66, 1, 2, { slant: -0.06 }), { slant: -0.06 }),
+      vertical(0.58, 0, horizontal(0.5, 1, 2, { slant: 0.08 }), { slant: -0.07 }),
     ],
     4: [
-      [
-        [0, 0, 0.25, 1],
-        [0.25, 0, 0.25, 1],
-        [0.5, 0, 0.25, 1],
-        [0.75, 0, 0.25, 1],
-      ],
-      [
-        [0, 0, 0.5, 0.5],
-        [0.5, 0, 0.5, 0.5],
-        [0, 0.5, 0.5, 0.5],
-        [0.5, 0.5, 0.5, 0.5],
-      ],
-      [
-        [0, 0, 0.46, 1],
-        [0.46, 0, 0.27, 0.5],
-        [0.73, 0, 0.27, 0.5],
-        [0.46, 0.5, 0.54, 0.5],
-      ],
+      vertical(0.25, 0, vertical(0.5, 1, vertical(0.75, 2, 3))),
+      horizontal(0.5, vertical(0.5, 0, 1), vertical(0.5, 2, 3)),
+      vertical(0.46, 0, horizontal(0.5, vertical(0.73, 1, 2), 3)),
+      vertical(
+        0.26,
+        0,
+        vertical(0.5, 1, vertical(0.74, 2, 3, { slant: -0.05 }), { slant: -0.05 }),
+        { slant: -0.05 },
+      ),
     ],
   },
 }
 
-export function layoutsFor(device: WallpaperDevice, count: number): WallpaperCell[][] {
+export function layoutsFor(device: WallpaperDevice, count: number): WallpaperLayout[] {
   return LAYOUTS[device][Math.min(MAX_PHOTOS, Math.max(1, count))]
-}
-
-/** 把比例换算成像素；靠画布边缘的一侧不留间距，由外边距控制 */
-export function resolveCells(
-  cells: WallpaperCell[],
-  width: number,
-  height: number,
-  settings: WallpaperSettings,
-): WallpaperRect[] {
-  const unit = Math.min(width, height) / 100
-  const margin = settings.margin * unit
-  const half = (settings.gap * unit) / 2
-  const areaWidth = width - margin * 2
-  const areaHeight = height - margin * 2
-  const inset = (edge: number) => (edge < 0.001 || edge > 0.999 ? 0 : half)
-
-  return cells.map(([x, y, w, h]) => {
-    const left = margin + x * areaWidth + inset(x)
-    const top = margin + y * areaHeight + inset(y)
-    const right = margin + (x + w) * areaWidth - inset(x + w)
-    const bottom = margin + (y + h) * areaHeight - inset(y + h)
-    return { x: left, y: top, width: right - left, height: bottom - top }
-  })
 }
 
 /** 照片在画布上的实际位置：以 centerX/centerY 为中心旋转 angle（弧度）后绘制 */
@@ -249,101 +183,19 @@ export function zoomPhoto(
   panPhoto(photo, cell, focusX - after.x, focusY - after.y)
 }
 
-/** 识别到人物后自动构图：头部和上半身放在格子中间偏上 */
-export function framePhoto(photo: WallpaperPhoto, cell: WallpaperRect) {
+/** 识别到人物后自动构图：头部和上半身放在格子中间偏上，斜切的格子按实际形状取中间 */
+export function framePhoto(photo: WallpaperPhoto, cell: ResolvedCell) {
   if (!photo.subject || photo.placement.touched) return
+  let targetX = cell.x + cell.width / 2
+  let targetY = cell.y + cell.height * 0.46
+  for (let i = 0; i < 2; i += 1) {
+    const [top, bottom] = cellSpan(cell, 'y', targetX)
+    targetY = top + (bottom - top) * 0.46
+    const [left, right] = cellSpan(cell, 'x', targetY)
+    targetX = (left + right) / 2
+  }
   const { x, y, width, height } = photo.subject
   const focus = photoToCanvas(placePhoto(photo, cell), x + width / 2, y + height * 0.36)
-  panPhoto(photo, cell, cell.x + cell.width / 2 - focus.x, cell.y + cell.height * 0.46 - focus.y)
+  panPhoto(photo, cell, targetX - focus.x, targetY - focus.y)
   photo.placement.touched = false
-}
-
-/** 一条可以拖动的分割线：移动时，两侧相接的格子一起变 */
-export interface WallpaperDivider {
-  id: string
-  /** x 表示竖线（左右拖），y 表示横线（上下拖） */
-  axis: 'x' | 'y'
-  position: number
-  /** 线段在另一个方向上的范围 */
-  start: number
-  end: number
-  /** 线的左侧或上方的格子、右侧或下方的格子 */
-  before: number[]
-  after: number[]
-  min: number
-  max: number
-}
-
-const EPSILON = 0.002
-const MIN_CELL = 0.12
-
-export function findDividers(cells: readonly WallpaperCell[]): WallpaperDivider[] {
-  const dividers: WallpaperDivider[] = []
-  for (const axis of ['x', 'y'] as const) {
-    const main = axis === 'x' ? 0 : 1
-    const cross = 1 - main
-    const near = (cell: WallpaperCell) => cell[main]
-    const far = (cell: WallpaperCell) => cell[main] + cell[main + 2]
-    const positions: number[] = []
-    for (const cell of cells) {
-      for (const edge of [near(cell), far(cell)]) {
-        const interior = edge > EPSILON && edge < 1 - EPSILON
-        if (interior && !positions.some((item) => Math.abs(item - edge) < EPSILON)) {
-          positions.push(edge)
-        }
-      }
-    }
-
-    for (const position of positions.sort((a, b) => a - b)) {
-      const touching = cells.flatMap((cell, index) => {
-        const before = Math.abs(far(cell) - position) < EPSILON
-        const after = Math.abs(near(cell) - position) < EPSILON
-        if (!before && !after) return []
-        return [{ index, before, start: cell[cross], end: cell[cross] + cell[cross + 2] }]
-      })
-      // 同一条直线上互不重叠的线段可以分别拖动，例如田字格的上半截和下半截
-      touching.sort((a, b) => a.start - b.start)
-      const groups: (typeof touching)[] = []
-      for (const item of touching) {
-        const last = groups[groups.length - 1]
-        const reach = last ? Math.max(...last.map((entry) => entry.end)) : -1
-        if (last && item.start < reach - EPSILON) last.push(item)
-        else groups.push([item])
-      }
-      groups.forEach((group, order) => {
-        const before = group.filter((item) => item.before).map((item) => item.index)
-        const after = group.filter((item) => !item.before).map((item) => item.index)
-        dividers.push({
-          id: `${axis}-${before.join('.')}-${after.join('.')}-${order}`,
-          axis,
-          position,
-          start: Math.min(...group.map((item) => item.start)),
-          end: Math.max(...group.map((item) => item.end)),
-          before,
-          after,
-          min: Math.max(0.03, ...before.map((index) => near(cells[index]) + MIN_CELL)),
-          max: Math.min(0.97, ...after.map((index) => far(cells[index]) - MIN_CELL)),
-        })
-      })
-    }
-  }
-  return dividers
-}
-
-export function moveDivider(
-  cells: readonly WallpaperCell[],
-  divider: WallpaperDivider,
-  target: number,
-): WallpaperCell[] {
-  const position = Math.min(divider.max, Math.max(divider.min, target))
-  const main = divider.axis === 'x' ? 0 : 1
-  return cells.map((cell, index) => {
-    const next: [number, number, number, number] = [...cell]
-    if (divider.before.includes(index)) next[main + 2] = position - cell[main]
-    if (divider.after.includes(index)) {
-      next[main] = position
-      next[main + 2] = cell[main] + cell[main + 2] - position
-    }
-    return next
-  })
 }

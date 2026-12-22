@@ -1,14 +1,9 @@
-import { photoToCanvas, placePhoto, resolveCells, type PlacedPhoto } from './layouts'
+import { popOutPath, resolveCells, type ResolvedCell } from './dividers'
+import { photoToCanvas, placePhoto, type PlacedPhoto } from './layouts'
 import { averageTone, type PhotoEffectRenderer, type PhotoLayers } from './photoEffects'
 import { context2d, createCanvas } from './photoSource'
 import { drawSticker } from './stickers'
-import type {
-  WallpaperCell,
-  WallpaperPhoto,
-  WallpaperRect,
-  WallpaperSettings,
-  WallpaperSticker,
-} from './types'
+import type { WallpaperLayout, WallpaperPhoto, WallpaperSettings, WallpaperSticker } from './types'
 
 const GRAIN_TILE = 256
 let grainTile: HTMLCanvasElement | null = null
@@ -28,18 +23,6 @@ function getGrainTile() {
   }
   context.putImageData(image, 0, 0)
   return grainTile
-}
-
-/** 手写圆角路径：旧版 Safari 没有 roundRect */
-function addRoundRect(context: CanvasRenderingContext2D, rect: WallpaperRect, radius: number) {
-  const { x, y, width, height } = rect
-  const r = Math.min(radius, width / 2, height / 2)
-  context.moveTo(x + r, y)
-  context.arcTo(x + width, y, x + width, y + height, r)
-  context.arcTo(x + width, y + height, x, y + height, r)
-  context.arcTo(x, y + height, x, y, r)
-  context.arcTo(x, y, x + width, y, r)
-  context.closePath()
 }
 
 function drawPlaced(
@@ -62,7 +45,7 @@ export function backdropPhotoOf(photos: WallpaperPhoto[], settings: WallpaperSet
 export interface ComposeInput {
   width: number
   height: number
-  cells: WallpaperCell[]
+  layout: WallpaperLayout
   photos: WallpaperPhoto[]
   stickers: WallpaperSticker[]
   settings: WallpaperSettings
@@ -73,14 +56,14 @@ export interface ComposeInput {
 
 /** 预览和导出共用同一套绘制逻辑，只是画布尺寸不同 */
 export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput) {
-  const { width, height, cells, photos, stickers, settings, backdrop, layersOf } = input
+  const { width, height, layout, photos, stickers, settings, backdrop, layersOf } = input
   if (canvas.width !== width) canvas.width = width
   if (canvas.height !== height) canvas.height = height
   const context = context2d(canvas)
   const shortSide = Math.min(width, height)
   const radius = (settings.radius * shortSide) / 100
-  const rects = resolveCells(cells, width, height, settings)
-  const floating: { layer: HTMLCanvasElement; photo: WallpaperPhoto; rect: WallpaperRect }[] = []
+  const cells = resolveCells(layout, width, height, settings)
+  const floating: { layer: HTMLCanvasElement; photo: WallpaperPhoto; cell: ResolvedCell }[] = []
 
   context.imageSmoothingQuality = 'high'
   context.fillStyle = settings.backdrop
@@ -100,27 +83,25 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
     context.fillRect(0, 0, width, height)
   }
 
-  rects.forEach((rect, index) => {
+  cells.forEach((cell, index) => {
     const photo = photos[index]
     context.save()
-    context.beginPath()
-    addRoundRect(context, rect, radius)
-    context.clip()
+    context.clip(new Path2D(cell.path))
     if (photo) {
-      const drawn = placePhoto(photo, rect)
+      const drawn = placePhoto(photo, cell)
       const layers = layersOf(photo, Math.max(drawn.width, drawn.height))
       drawPlaced(context, layers.base, drawn)
-      if (layers.subject) floating.push({ layer: layers.subject, photo, rect })
+      if (layers.subject) floating.push({ layer: layers.subject, photo, cell })
     } else {
       context.fillStyle = 'rgba(96, 113, 122, 0.16)'
-      context.fillRect(rect.x, rect.y, rect.width, rect.height)
+      context.fillRect(cell.x, cell.y, cell.width, cell.height)
     }
     context.restore()
   })
 
   // 所有格子画完后再画出框人物，才能压在相邻照片上面；下沿仍然收在自己的格子里
-  for (const { layer, photo, rect } of floating) {
-    const drawn = placePhoto(photo, rect)
+  for (const { layer, photo, cell } of floating) {
+    const drawn = placePhoto(photo, cell)
     const scale = photo.effect.subjectScale / 100
     const anchorX = photo.subject
       ? photoToCanvas(
@@ -128,13 +109,10 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
           photo.subject.x + photo.subject.width / 2,
           photo.subject.y + photo.subject.height / 2,
         ).x
-      : rect.x + rect.width / 2
-    const anchorY = rect.y + rect.height
+      : cell.x + cell.width / 2
+    const anchorY = cell.y + cell.height
     context.save()
-    context.beginPath()
-    context.rect(0, 0, width, Math.max(0, rect.y + rect.height - radius))
-    addRoundRect(context, rect, radius)
-    context.clip()
+    context.clip(new Path2D(popOutPath(cell, width, radius)))
     context.translate(anchorX, anchorY)
     context.scale(scale, scale)
     context.translate(-anchorX, -anchorY)
