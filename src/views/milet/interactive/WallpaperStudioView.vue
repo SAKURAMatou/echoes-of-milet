@@ -741,6 +741,7 @@
                 :photo-count="photos.length"
                 @add-photo="addPhotoLayer"
                 @add-subject="addSubjectSticker"
+                @add-ghost="addGhost"
                 @add-text="addText(text.sticker.defaultText)"
                 @add-image="addImageSticker"
                 @compose="composeLayers"
@@ -1298,6 +1299,7 @@ const {
   full: stickersFull,
   addSubject: addSubjectSticker,
   addPhoto: addPhotoLayer,
+  addGhost,
   addImage: addImageSticker,
   addText,
   compose: composeLayers,

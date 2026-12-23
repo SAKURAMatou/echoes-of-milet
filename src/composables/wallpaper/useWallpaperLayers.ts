@@ -1,6 +1,7 @@
 import { computed, reactive, ref, type Ref } from 'vue'
 
 import {
+  createGhost,
   cutoutPhotos,
   fusionLayers,
   ghostLayers,
@@ -120,6 +121,19 @@ export function useWallpaperLayers(options: Options) {
   const addPhoto = () => {
     if (active.value) place(createPhotoSticker(active.value))
   }
+
+  /** 大幅虚影是用来衬托的：放在照片之上、人物和文字之下 */
+  const addGhost = () =>
+    run(async () => {
+      const photo = active.value
+      if (!photo) return
+      await settle(photo)
+      if (options.disposed()) return
+      const ghost = createGhost(photo, size.value.width, size.value.height)
+      const list = stickers.value
+      list.splice(list.map(({ kind }) => kind).lastIndexOf('photo') + 1, 0, ghost)
+      activeId.value = ghost.id
+    })
 
   const addImage = (file: File) =>
     run(async () => {
@@ -302,6 +316,7 @@ export function useWallpaperLayers(options: Options) {
     full,
     addSubject,
     addPhoto,
+    addGhost,
     addImage,
     addText,
     compose,

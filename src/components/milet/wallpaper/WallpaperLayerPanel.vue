@@ -1,7 +1,7 @@
 <template>
   <div class="grid grid-cols-1 gap-5">
     <div class="grid gap-2.5">
-      <div class="grid grid-cols-4 gap-1.5">
+      <div class="grid grid-cols-5 gap-1.5">
         <WallpaperToolButton
           icon="photo"
           :label="text.layer.addPhoto"
@@ -13,6 +13,13 @@
           :label="text.layer.addSubject"
           :disabled="full || busy || !hasPhoto"
           @click="$emit('add-subject')"
+        />
+        <WallpaperToolButton
+          icon="ghost"
+          :label="text.layer.addGhost"
+          :title="text.layer.effects.ghost[1]"
+          :disabled="full || busy || !hasPhoto"
+          @click="$emit('add-ghost')"
         />
         <WallpaperToolButton
           icon="text"
@@ -217,6 +224,37 @@
       </div>
 
       <WallpaperTextFields v-if="active.kind === 'text'" :sticker="active" />
+      <fieldset v-else>
+        <legend class="mb-2 text-[0.86rem] font-bold">{{ text.layer.effect }}</legend>
+        <div class="grid grid-cols-5 gap-1.5">
+          <button
+            v-for="id in LAYER_EFFECTS"
+            :key="id"
+            type="button"
+            class="cursor-pointer rounded-control border p-1 text-[0.74rem] font-bold leading-tight"
+            :class="
+              effect === id
+                ? 'border-echo-teal-deep bg-echo-teal/8 text-echo-teal-deep'
+                : 'border-echo-line-soft bg-white hover:border-echo-teal'
+            "
+            :aria-pressed="effect === id"
+            :title="text.layer.effects[id][1]"
+            @click="applyEffect(id)"
+          >
+            <span class="block h-12 overflow-hidden rounded-[3px] bg-echo-paper">
+              <WallpaperThumb
+                :source="active.source"
+                :contain="active.kind !== 'photo'"
+                :class="EFFECT_PREVIEW[id]"
+              />
+            </span>
+            <span class="mt-1 block pb-0.5">{{ text.layer.effects[id][0] }}</span>
+          </button>
+        </div>
+        <p class="mt-1.5 text-[0.78rem] leading-relaxed text-echo-muted">
+          {{ effect ? text.layer.effects[effect][1] : text.layer.effectCustom }}
+        </p>
+      </fieldset>
 
       <WallpaperSegmented v-model="section" :items="sections" :label="text.layer.adjust" />
 
@@ -317,6 +355,12 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { fillText, useWallpaperText } from '@/composables/lang/wallpaper'
 import type { CompositionId } from '@/composables/wallpaper/compositions'
 import { fileLabel } from '@/composables/wallpaper/fileLabel'
+import {
+  effectLook,
+  effectOf,
+  LAYER_EFFECTS,
+  type LayerEffectId,
+} from '@/composables/wallpaper/layerEffects'
 import { MIN_SIZE } from '@/composables/wallpaper/stickers'
 import type { WallpaperBlend, WallpaperSticker } from '@/composables/wallpaper/types'
 import { useSortable } from '@/composables/wallpaper/useSortable'
@@ -357,6 +401,15 @@ const SKETCHES: Record<CompositionId, [path: string, opacity: number][]> = {
     [person(32, 14, 10), 0.8],
   ],
 }
+/** 用图层自己的画面做示意，只求看得出区别 */
+const EFFECT_PREVIEW: Record<LayerEffectId, string> = {
+  none: '',
+  ghost:
+    'opacity-55 grayscale [mask-image:linear-gradient(to_right,transparent,#000_35%,#000_65%,transparent)]',
+  pale: 'opacity-75 brightness-125 saturate-[0.35]',
+  glow: 'scale-[0.8] [filter:drop-shadow(0_0_2px_#fff)_drop-shadow(0_0_3px_#7f8a99)]',
+  melt: '[mask-image:radial-gradient(closest-side,#000_35%,transparent)]',
+}
 const BLENDS: WallpaperBlend[] = [
   'source-over',
   'screen',
@@ -395,6 +448,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'add-photo': []
   'add-subject': []
+  'add-ghost': []
   'add-text': []
   'add-image': [file: File]
   compose: [id: CompositionId]
@@ -414,6 +468,10 @@ const fine = defineModel<boolean>('fine', { required: true })
 const text = useWallpaperText()
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const active = computed(() => props.layers.find((layer) => layer.id === activeId.value) || null)
+const effect = computed(() => active.value && effectOf(active.value))
+function applyEffect(id: LayerEffectId) {
+  if (active.value) Object.assign(active.value, effectLook(id, active.value.kind))
+}
 /** 图层属性分组显示；换选其他图层时停在同一组，方便连续调整 */
 const section = ref<'look' | 'blend' | 'fade' | 'color'>('look')
 const sections = computed(() => [

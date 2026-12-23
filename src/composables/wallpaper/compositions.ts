@@ -1,5 +1,6 @@
 import { fusionRows, groupSpots, overlapBands, splitRows, type PersonSpot } from './arrange'
 import { isPhotoTile, tileIdOf } from './design'
+import { GHOST, GLOW, PALE } from './layerEffects'
 import { photoCornerColors } from './photoSource'
 import type { PhotoEffectRenderer } from './photoEffects'
 import { createPhotoSticker, createSubjectSticker } from './stickers'
@@ -90,6 +91,24 @@ function stackOrder(items: { layer: WallpaperSticker; spot: PersonSpot }[]) {
     .map(({ layer }) => layer)
 }
 
+/** 铺满画面高度的大幅虚影；只取头肩，远景照片里的人物也能放大 */
+export function createGhost(photo: WallpaperPhoto, width: number, height: number, x = 0.5) {
+  const wide = width > height
+  const ghostWidth = wide ? height * 1.05 : width
+  const ghostHeight = wide ? height : height * 0.68
+  const { subject } = photo
+  const limit = subject ? Math.min(1, Math.max(0.35, subject.height * 0.66)) : 1
+  return Object.assign(createPhotoSticker(photo, ghostWidth / ghostHeight, limit), {
+    ...GHOST,
+    x,
+    y: wide ? 0.5 : 0.34,
+    size: (Math.max(ghostWidth, ghostHeight) / Math.min(width, height)) * 100,
+    fadeLeft: wide ? 40 : 0,
+    fadeRight: wide ? 40 : 0,
+    fadeBottom: 45,
+  } satisfies Partial<WallpaperSticker>)
+}
+
 export function ghostLayers(
   renderer: PhotoEffectRenderer,
   photos: WallpaperPhoto[],
@@ -101,21 +120,7 @@ export function ghostLayers(
   const people = cutoutPhotos(photos).filter((photo) => photo.subject)
   const pair = people.length > 1
 
-  const ghostWidth = wide ? height * 1.05 : width
-  const ghostHeight = wide ? height : height * 0.68
-  // 虚影只取头肩，远景照片里的人物也能放大
-  const { subject } = photos[0]
-  const limit = subject ? Math.min(1, Math.max(0.35, subject.height * 0.66)) : 1
-  const ghost = Object.assign(createPhotoSticker(photos[0], ghostWidth / ghostHeight, limit), {
-    x: wide && !pair ? 0.36 : 0.5,
-    y: wide ? 0.5 : 0.34,
-    size: (Math.max(ghostWidth, ghostHeight) / short) * 100,
-    blend: 'luminosity',
-    opacity: 62,
-    fadeLeft: wide ? 40 : 0,
-    fadeRight: wide ? 40 : 0,
-    fadeBottom: 45,
-  } satisfies Partial<WallpaperSticker>)
+  const ghost = createGhost(photos[0], width, height, wide && !pair ? 0.36 : 0.5)
 
   const beside = () =>
     people.map((photo, index) => {
@@ -219,9 +224,7 @@ export function moodboardLayers(
       x: keep(spot?.x ?? x, halfWidth),
       y: keep(spot?.y ?? y, halfHeight),
       size: (Math.max(source.width, source.height) * scale * 100) / short,
-      outline: 34,
-      outlineColor: '#cfd2d8',
-      outlineSoft: 45,
+      ...GLOW,
     })
   })
   if (main >= 0) layers.push(...layers.splice(main, 1))
@@ -262,9 +265,8 @@ export function lineupLayers(
     y: wide ? 0.5 : 0.3,
     size: (Math.max(faceWidth, faceHeight) / short) * 100,
     // 太淡的话大理石纹会明显压在脸上
-    opacity: wide ? 76 : 82,
-    saturation: -60,
-    brightness: 14,
+    ...PALE,
+    opacity: wide ? PALE.opacity : 82,
     fadeLeft: wide ? 55 : 0,
     fadeRight: wide ? 12 : 0,
     fadeBottom: wide ? 0 : 34,

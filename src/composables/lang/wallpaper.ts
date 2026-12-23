@@ -171,6 +171,7 @@ const zh = {
   layer: {
     addPhoto: '放入整张照片',
     addSubject: '放入抠出的人物',
+    addGhost: '放入大幅虚影',
     addImage: '上传图片素材',
     addNote: '先在上方选中一张照片，再放到画面上。',
     working: '正在处理，首次抠图需要几秒…',
@@ -182,6 +183,15 @@ const zh = {
       moodboard: ['拼贴墙', '小图铺满背景，人物带光边'],
       lineup: ['人物群像', '大理石背景，人物并排，配一张淡化大头像'],
     } as Record<string, [string, string]>,
+    effect: '图层效果',
+    effects: {
+      none: ['原样', '去掉所有效果，位置和大小不变。'],
+      ghost: ['虚影', '只留明暗，颜色跟随背景，边缘淡出。适合放大后衬在人物后面。'],
+      pale: ['淡化', '褪色提亮，边缘淡出。适合当背景里的大头像。'],
+      glow: ['光边', '沿轮廓加一圈柔和的浅色光，适合抠出的人物。'],
+      melt: ['融入', '边缘渐隐，和下面的图层接在一起。'],
+    } as Record<string, [string, string]>,
+    effectCustom: '已手动调整。点一种效果会覆盖现在的混合、渐隐、颜色和描边。',
     list: '图层（上面的盖住下面的）',
     kinds: { photo: '照片', subject: '人物', image: '图片', text: '文字' },
     hide: '隐藏',
@@ -559,6 +569,7 @@ const ja: WallpaperText = {
   layer: {
     addPhoto: '写真を配置',
     addSubject: '人物を切り抜いて配置',
+    addGhost: '大きな残像を配置',
     addImage: '画像素材を追加',
     addNote: '上で写真を選んでから配置します。',
     working: '処理中です。初回の切り抜きは数秒かかります…',
@@ -571,6 +582,19 @@ const ja: WallpaperText = {
       moodboard: ['コラージュ', '小さな画像を敷き詰め、人物を光るフチで配置'],
       lineup: ['人物の群像', '大理石の前に人物を並べ、淡い大きな顔を添えます'],
     } as Record<string, [string, string]>,
+    effect: 'レイヤー効果',
+    effects: {
+      none: ['なし', '効果をすべて外します。位置と大きさは変わりません。'],
+      ghost: [
+        '残像',
+        '明暗だけを残し、色は背景になじみます。大きくして人物の後ろに置くのがおすすめです。',
+      ],
+      pale: ['淡い', '色を薄く明るくし、端をぼかします。背景の大きな顔に向いています。'],
+      glow: ['光るフチ', '輪郭に沿って淡い光をつけます。切り抜いた人物に向いています。'],
+      melt: ['なじませ', '端をぼかして、下のレイヤーとつなげます。'],
+    } as Record<string, [string, string]>,
+    effectCustom:
+      '手動で調整されています。効果を選ぶと、合成、ぼかし、色、フチの設定が上書きされます。',
     list: 'レイヤー（上にあるほど手前）',
     kinds: { photo: '写真', subject: '人物', image: '画像', text: '文字' },
     hide: '隠す',
