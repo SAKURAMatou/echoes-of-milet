@@ -4,7 +4,14 @@
   >
     <section class="grid grid-cols-[minmax(0,0.9fr)_minmax(280px,1fr)] items-end gap-7 max-md:grid-cols-1">
       <div>
-        <div class="text-[0.78rem] font-bold uppercase tracking-[0.16em] text-echo-teal">{{ text.introEyebrow }}</div>
+        <div class="text-[0.78rem] font-bold uppercase tracking-[0.16em] text-echo-teal">
+          <RouterLink
+            :to="{ name: 'miletEchoRoom', params: { lang: route.params.lang || 'zh' } }"
+            class="text-inherit no-underline hover:underline"
+          >
+            {{ text.introEyebrow }}
+          </RouterLink>
+        </div>
         <h1 class="milet-page-title-font mt-3 text-[clamp(3rem,8vw,5rem)] leading-none text-echo-text-strong">
           {{ text.introTitle }}
         </h1>
@@ -82,7 +89,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import EchoButton from '@/components/interaction/EchoButton.vue'
 import SongGuessWaveform from '@/components/milet/interactive/SongGuessWaveform.vue'

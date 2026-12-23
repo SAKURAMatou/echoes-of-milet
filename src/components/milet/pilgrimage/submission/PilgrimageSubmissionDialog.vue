@@ -9,6 +9,7 @@ import {
   submissionErrorMessage,
   type SubmissionConfig,
 } from '@/composables/pilgrimageSubmissions'
+import { CONTACT_EMAIL } from '@/config/contact'
 const props = defineProps<{
   target?: { id: string; title: string }
   lang: string
@@ -259,9 +260,9 @@ onBeforeUnmount(() => {
               )
             }}
             <a
-              href="mailto:dml4015@miles-dml.org"
+              :href="`mailto:${CONTACT_EMAIL}`"
               class="break-all text-echo-blue-deep underline decoration-[#8bbddd] underline-offset-4"
-              >dml4015@miles-dml.org</a
+              >{{ CONTACT_EMAIL }}</a
             >
           </p>
         </div>

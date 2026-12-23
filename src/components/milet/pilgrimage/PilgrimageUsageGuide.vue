@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { CONTACT_EMAIL } from '@/config/contact'
 
 const props = defineProps<{ ja: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -165,9 +166,9 @@ onBeforeUnmount(() => {
           <p>{{ current.tip }}</p>
           <a
             v-if="step === 3"
-            href="mailto:dml4015@miles-dml.org"
+            :href="`mailto:${CONTACT_EMAIL}`"
             class="break-all text-echo-blue-deep underline decoration-[#8bbddd] underline-offset-4"
-            >dml4015@miles-dml.org</a
+            >{{ CONTACT_EMAIL }}</a
           >
         </div>
       </div>

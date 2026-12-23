@@ -209,6 +209,12 @@ export const routes: RouteRecordRaw[] = [
             component: () => import('@/views/milet/ReleasesPage.vue'),
           },
           {
+            path: 'interactive',
+            name: 'miletEchoRoom',
+            meta: { renderMode: 'csr', interactionPreset: 'challenge', showEchoProgress: false },
+            component: () => import('@/views/milet/interactive/EchoRoomView.vue'),
+          },
+          {
             path: 'interactive/song-guess',
             name: 'miletSongGuess',
             meta: { renderMode: 'csr', interactionPreset: 'challenge', showEchoProgress: false },
@@ -225,6 +231,17 @@ export const routes: RouteRecordRaw[] = [
             name: 'miletSongGuessResult',
             meta: { renderMode: 'csr', interactionPreset: 'challenge', showEchoProgress: false },
             component: () => import('@/views/milet/interactive/SongGuessResultView.vue'),
+          },
+          {
+            path: 'interactive/wallpaper',
+            name: 'miletWallpaper',
+            meta: {
+              renderMode: 'csr',
+              widePage: true,
+              interactionPreset: 'quiet',
+              showEchoProgress: false,
+            },
+            component: () => import('@/views/milet/interactive/WallpaperStudioView.vue'),
           },
           {
             path: 'pilgrimage',

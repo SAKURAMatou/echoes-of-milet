@@ -154,6 +154,8 @@ export default defineConfig(({ mode }) => {
       noExternal: ['vue3-lazyload'],
     },
     optimizeDeps: {
+      // 壁纸抠图按需加载；不提前打包的话，开发时第一次点击会触发整页刷新，丢掉已放好的照片
+      include: ['onnxruntime-web/wasm', '@mediapipe/tasks-vision'],
       exclude: ['@jsquash/webp'],
     },
     worker: {

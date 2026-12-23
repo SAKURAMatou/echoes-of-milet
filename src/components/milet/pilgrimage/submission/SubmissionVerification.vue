@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from 'vue'
-const props = defineProps<{ siteKey: string; ja: boolean }>()
+const props = withDefaults(defineProps<{ siteKey: string; ja: boolean; action?: string }>(), {
+  action: 'pilgrimage_submission',
+})
 const emit = defineEmits<{ token: [value: string] }>()
 const container = ref<HTMLElement>(),
   failed = ref(false)
@@ -25,7 +27,7 @@ function load() {
       widget = api()!.render(container.value, {
         sitekey: props.siteKey,
         size: widgetSize,
-        action: 'pilgrimage_submission',
+        action: props.action,
         language: props.ja ? 'ja' : 'zh-CN',
         callback: (token: string) => emit('token', token),
         'expired-callback': () => emit('token', ''),

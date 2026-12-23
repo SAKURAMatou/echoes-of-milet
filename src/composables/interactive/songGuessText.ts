@@ -4,10 +4,6 @@ import { useRoute } from 'vue-router'
 import { SONG_GUESS_TEXT } from '@/composables/lang/songGuess'
 
 type SongGuessText = {
-  homeTitle: string
-  homeDescription: string
-  homeCta: string
-  homeMeta: string
   introEyebrow: string
   introTitle: string
   introLead: string

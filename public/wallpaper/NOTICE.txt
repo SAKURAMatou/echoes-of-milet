@@ -1,0 +1,12 @@
+壁纸功能使用的第三方模型 / Third-party models used by the wallpaper maker
+
+1. selfie_segmenter.tflite — MediaPipe Selfie Segmenter, Google. Apache License 2.0.
+   https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter
+
+2. matting/ormbg-*.bin — ormbg (Open Remove Background Model) by Marvin Schirrmacher,
+   ONNX conversion and quantization by onnx-community. Apache License 2.0.
+   https://huggingface.co/schirrmacher/ormbg
+   https://huggingface.co/onnx-community/ormbg-ONNX
+   Changes: the quantized ONNX file is split into parts without modifying its content.
+
+License text: https://www.apache.org/licenses/LICENSE-2.0
