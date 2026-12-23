@@ -4,6 +4,7 @@ import { context2d, createCanvas, loadImage, scaledCopy } from './photoSource'
 import type { PhotoEffectRenderer } from './photoEffects'
 import {
   createId,
+  createStickerLook,
   type WallpaperMode,
   type WallpaperPhoto,
   type WallpaperRect,
@@ -32,36 +33,8 @@ export function createSticker(
     source: markRaw(source),
     photoId: null,
     region: null,
-    visible: true,
-    locked: false,
-    x: 0.5,
-    y: 0.5,
-    size: 60,
-    rotation: 0,
-    flip: false,
-    opacity: 100,
-    blend: 'source-over',
-    fadeLeft: 0,
-    fadeTop: 0,
-    fadeRight: 0,
-    fadeBottom: 0,
-    fadeRound: 0,
-    tint: '#c79a6b',
-    tintAmount: 0,
-    brightness: 0,
-    contrast: 0,
-    saturation: 0,
-    warmth: 0,
-    outline: 0,
-    outlineColor: '#ffffff',
-    outlineSoft: 0,
-    shadow: false,
-    text: '',
-    color: '#ffffff',
-    gradient: false,
-    color2: '#8fb8ff',
-    spacing: 0,
-    font: 'display',
+    slot: null,
+    ...createStickerLook(),
     ...options,
   }
 }
@@ -120,19 +93,19 @@ export function cropRegion(photo: WallpaperPhoto, aspect: number, limit = 1): Wa
   return { x: place(focusX, 0.5, width), y: place(focusY, 0.46, height), width, height }
 }
 
+/** 取整张时直接用原图，不多占一份内存 */
+export function cropPhoto({ source }: WallpaperPhoto, region: WallpaperRect) {
+  if (region.width === 1 && region.height === 1) return source
+  const canvas = createCanvas(region.width * source.width, region.height * source.height)
+  context2d(canvas).drawImage(source, -region.x * source.width, -region.y * source.height)
+  return canvas
+}
+
 /** 整张照片作为一层；给出宽高比时先裁好，边缘渐隐才会落在想要的位置 */
 export function createPhotoSticker(photo: WallpaperPhoto, aspect?: number, limit?: number) {
   const region = aspect ? cropRegion(photo, aspect, limit) : { x: 0, y: 0, width: 1, height: 1 }
-  let { source } = photo
-  if (aspect) {
-    source = createCanvas(region.width * source.width, region.height * source.height)
-    context2d(source).drawImage(
-      photo.source,
-      -region.x * photo.source.width,
-      -region.y * photo.source.height,
-    )
-  }
-  return createSticker('photo', photo.name, source, { photoId: photo.id, region, size: 80 })
+  const options = { photoId: photo.id, region, size: 80 }
+  return createSticker('photo', photo.name, cropPhoto(photo, region), options)
 }
 
 /** 修补抠图后换上新的剪影，人物在画面上的位置和大小保持不变 */

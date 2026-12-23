@@ -1,6 +1,7 @@
 import { markRaw } from 'vue'
 
 import { context2d, createCanvas, createPreview, loadImage, scaledCopy } from './photoSource'
+import type { PendingDesign } from './design'
 import type {
   WallpaperDevice,
   WallpaperLayout,
@@ -34,6 +35,7 @@ export interface DraftContent {
   device: WallpaperDevice
   sizeId: string
   preset: string | null
+  pending: PendingDesign | null
 }
 
 /** 画布换成图片编号后的内容，可以直接存进数据库 */
@@ -236,6 +238,8 @@ export async function loadDraft(): Promise<DraftContent> {
   const { version: _version, savedAt: _savedAt, ...rest } = record
   return {
     ...rest,
+    // 旧草稿没有这一项
+    pending: record.pending ?? null,
     photos,
     stickers: {
       grid: await inOrder(record.stickers.grid, restoreSticker),

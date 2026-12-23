@@ -38,6 +38,8 @@ const ICONS = {
   line: 'M4 5h16v14H4zM10 5v14M10 11h10',
   slant: 'M4 5h16v14H4zM13 5 9 19M11.5 11 20 9',
   curve: 'M4 5h16v14H4zM9 5q5 7 0 14M12 11h8',
+  design: 'M4 4h16v16H4zM4 10h16M11 10v10M7 7h.01',
+  download: 'M12 4v11M8 11l4 4 4-4M5 15v5h14v-5',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.5h.01',
   restart: 'M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5',
 } as const

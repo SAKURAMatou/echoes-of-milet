@@ -11,8 +11,10 @@ import {
   type Composition,
   type CompositionId,
 } from './compositions'
+import { isSamePhoto, printOf, type DesignSlot } from './design'
 import type { PhotoEffectRenderer } from './photoEffects'
 import { PhotoError } from './photoSource'
+import { fillPhotoLayer, fillSubjectLayer } from './placeholder'
 import {
   clampSize,
   coverSize,
@@ -70,7 +72,10 @@ export function useWallpaperLayers(options: Options) {
       activeId.value = value?.id ?? null
     },
   })
-  const busy = ref(false)
+  const working = ref(false)
+  /** 正在等抠图、准备填进设计的照片数量 */
+  const filling = ref(0)
+  const busy = computed(() => working.value || filling.value > 0)
   const full = computed(
     () => stickers.value.length >= (mode.value === 'layers' ? MAX_LAYERS : MAX_STICKERS),
   )
@@ -81,13 +86,13 @@ export function useWallpaperLayers(options: Options) {
   }
 
   async function run(action: () => Promise<void>) {
-    if (busy.value) return
-    busy.value = true
+    if (working.value) return
+    working.value = true
     options.report(null)
     try {
       await action()
     } finally {
-      busy.value = false
+      working.value = false
     }
   }
 
@@ -238,11 +243,58 @@ export function useWallpaperLayers(options: Options) {
   function refreshSubject(photo: WallpaperPhoto) {
     if (!photo.subject) return
     const targets = lists[mode.value].filter(
-      (item) => item.kind === 'subject' && item.photoId === photo.id,
+      (item) => item.kind === 'subject' && item.photoId === photo.id && !item.slot,
     )
     if (!targets.length) return
     const next = createSubjectSticker(options.renderer(), photo, mode.value)
     for (const item of targets) replaceSubject(item, next, size.value.width, size.value.height)
+  }
+
+  /** 等着用这张照片的占位图层；抠图要等几秒，期间可能被撤销或删除，每次都重新找 */
+  const waiting = (id: string) =>
+    (['grid', 'layers'] as const).flatMap((own) =>
+      lists[own]
+        .filter((item) => item.slot && item.photoId === id && item.kind !== 'image')
+        .map((item) => ({ item, own })),
+    )
+
+  /** 照片放进设计的某个位置后，把用到它的占位图层换成真正的图 */
+  async function fillSlot(id: string, slot: DesignSlot | null) {
+    const find = () => (options.disposed() ? undefined : photos.value.find((it) => it.id === id))
+    const photo = find()
+    if (!photo || !waiting(id).length) return
+    const same = Boolean(slot && isSamePhoto(slot.print, printOf(photo)))
+    filling.value += 1
+    try {
+      const needsSubject = waiting(id).some(({ item }) => item.kind === 'subject')
+      if (needsSubject || (slot?.masked && !same)) {
+        await options.extract(photo)
+        while (photo.maskStatus === 'loading') await new Promise((done) => setTimeout(done, 80))
+      }
+      if (find() !== photo) return
+      for (const { item, own } of waiting(id)) {
+        if (item.kind === 'photo') fillPhotoLayer(item, photo, same)
+        else if (photo.subject) fillSubjectLayer(item, options.renderer(), photo, own, size.value)
+        else options.report({ code: photo.maskStatus === 'error' ? 'mask' : 'no-subject' })
+      }
+    } finally {
+      filling.value -= 1
+    }
+  }
+
+  /** 设计里另外上传的素材；复制出来的几层一起换 */
+  async function fillImage(slot: string, file: File) {
+    options.report(null)
+    try {
+      const { source } = await createImageSticker(file)
+      if (options.disposed()) return
+      for (const item of [...lists.grid, ...lists.layers]) {
+        if (item.slot === slot) Object.assign(item, { source, name: file.name, slot: null })
+      }
+    } catch (error) {
+      const code = error instanceof PhotoError ? error.code : 'decode'
+      options.report({ code, name: file.name })
+    }
   }
 
   return {
@@ -265,5 +317,7 @@ export function useWallpaperLayers(options: Options) {
     duplicate,
     remove,
     refreshSubject,
+    fillSlot,
+    fillImage,
   }
 }

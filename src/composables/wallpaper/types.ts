@@ -190,6 +190,8 @@ export interface WallpaperSticker {
   /** 来自哪张照片，以及取了照片的哪一部分；修补抠图后按它更新 */
   photoId: string | null
   region: WallpaperRect | null
+  /** 套用设计后还没填图时，对应设计里的哪个位置；填好后为空 */
+  slot: string | null
   visible: boolean
   /** 锁定后不会被点选或拖动 */
   locked: boolean
@@ -232,6 +234,12 @@ export interface WallpaperSticker {
   spacing: number
   font: WallpaperStickerFont
 }
+
+/** 图层的外观和位置，不涉及用的是哪张图 */
+export type WallpaperStickerLook = Omit<
+  WallpaperSticker,
+  'id' | 'kind' | 'name' | 'source' | 'photoId' | 'region' | 'slot'
+>
 
 /** 铺底用的小图，与可编辑的照片分开存放，不占抠图和导出的内存 */
 export interface WallpaperTile {
@@ -293,6 +301,41 @@ export function createSettings(): WallpaperSettings {
     textureScale: 100,
     textureSeed: 1,
     unify: 0,
+  }
+}
+
+export function createStickerLook(): WallpaperStickerLook {
+  return {
+    visible: true,
+    locked: false,
+    x: 0.5,
+    y: 0.5,
+    size: 60,
+    rotation: 0,
+    flip: false,
+    opacity: 100,
+    blend: 'source-over',
+    fadeLeft: 0,
+    fadeTop: 0,
+    fadeRight: 0,
+    fadeBottom: 0,
+    fadeRound: 0,
+    tint: '#c79a6b',
+    tintAmount: 0,
+    brightness: 0,
+    contrast: 0,
+    saturation: 0,
+    warmth: 0,
+    outline: 0,
+    outlineColor: '#ffffff',
+    outlineSoft: 0,
+    shadow: false,
+    text: '',
+    color: '#ffffff',
+    gradient: false,
+    color2: '#8fb8ff',
+    spacing: 0,
+    font: 'display',
   }
 }
 

@@ -1,5 +1,6 @@
 import { markRaw } from 'vue'
 
+import { tileIdOf } from './design'
 import type { PhotoEffectRenderer } from './photoEffects'
 import { context2d, createCanvas, loadImage, scaledCopy } from './photoSource'
 import { createId, type WallpaperPhoto, type WallpaperSettings, type WallpaperTile } from './types'
@@ -32,7 +33,7 @@ export async function createTileFromFile(file: File) {
 export function createTileFromPhoto(photo: WallpaperPhoto): WallpaperTile {
   const { width, height } = photo.preview
   const source = scaledCopy(photo.preview, width, height, TILE_EDGE)
-  return { id: `tile-of-${photo.id}`, name: photo.name, source: markRaw(source) }
+  return { id: tileIdOf(photo), name: photo.name, source: markRaw(source) }
 }
 
 export interface PlacedTile {

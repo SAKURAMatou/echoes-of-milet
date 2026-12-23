@@ -152,6 +152,7 @@
 import { computed, ref } from 'vue'
 
 import { fillText, useWallpaperText } from '@/composables/lang/wallpaper'
+import { tileIdOf } from '@/composables/wallpaper/design'
 import { backdropPhotoOf } from '@/composables/wallpaper/composeWallpaper'
 import { photoCornerColors } from '@/composables/wallpaper/photoSource'
 import { createTileFromPhoto, MAX_TILES } from '@/composables/wallpaper/tiles'
@@ -181,7 +182,7 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 
 const blocked = computed(() => props.loading || tiles.value.length >= MAX_TILES)
 const freshPhotos = computed(() =>
-  props.photos.filter((photo) => !tiles.value.some((tile) => tile.id === `tile-of-${photo.id}`)),
+  props.photos.filter((photo) => !tiles.value.some((tile) => tile.id === tileIdOf(photo))),
 )
 
 function usePhotos() {

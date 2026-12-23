@@ -35,6 +35,12 @@
       @click="$emit('add', cell.index)"
     >
       <WallpaperIcon name="plus" class="h-5 w-5" />
+      <span
+        class="absolute left-1/2 top-full mt-0.5 -translate-x-1/2 font-accent text-[0.78rem] font-bold text-echo-navy/55"
+        aria-hidden="true"
+      >
+        {{ cell.index + 1 }}
+      </span>
     </button>
 
     <button

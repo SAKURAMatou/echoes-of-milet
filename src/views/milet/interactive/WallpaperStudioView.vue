@@ -29,7 +29,17 @@
           {{ text.mode.phoneHint }}
         </p>
       </div>
-      <div v-if="!unsupported" class="flex gap-2 xl:shrink-0 xl:whitespace-nowrap">
+      <div
+        v-if="!unsupported"
+        class="flex flex-wrap gap-2 xl:shrink-0 xl:flex-nowrap xl:whitespace-nowrap"
+      >
+        <WallpaperToolButton
+          row
+          class="px-3.5"
+          icon="design"
+          :label="text.designs.title"
+          @click="openDesigns()"
+        />
         <WallpaperToolButton
           row
           class="px-3.5"
@@ -160,6 +170,14 @@
                   @sticker="transformSticker"
                   @dragging="overlayDragging = $event"
                 />
+                <WallpaperSlotOverlay
+                  v-if="!screenPreview"
+                  :stickers="stickers"
+                  :width="stage.width"
+                  :height="stage.height"
+                  :busy="addingSticker"
+                  @fill="fillPlaceholder"
+                />
                 <span
                   v-for="line in guides"
                   :key="line.axis + line.at"
@@ -206,6 +224,14 @@
                       {{ text.choosePhotos }}
                     </EchoButton>
                     <p class="text-[0.78rem] max-lg:hidden">{{ text.dropHint }}</p>
+                    <EchoButton
+                      v-if="designs.length"
+                      variant="link"
+                      class="pointer-events-auto"
+                      @click="openDesigns()"
+                    >
+                      {{ text.designs.title }}
+                    </EchoButton>
                   </template>
                 </div>
                 <div
@@ -285,6 +311,13 @@
                 <WallpaperToolButton
                   v-if="expanded"
                   row
+                  icon="design"
+                  :label="text.designs.title"
+                  @click="openDesigns()"
+                />
+                <WallpaperToolButton
+                  v-if="expanded"
+                  row
                   icon="help"
                   :label="guide.open"
                   @click="guideOpen = true"
@@ -300,7 +333,7 @@
                 <EchoButton
                   class="whitespace-nowrap"
                   track="sky"
-                  :disabled="!hasContent || exporting"
+                  :disabled="!canSave || exporting"
                   @click="save"
                 >
                   {{ exporting ? text.saving : text.save }}
@@ -394,6 +427,14 @@
               role="tabpanel"
               :aria-labelledby="`wallpaper-tab-${activeTab}`"
             >
+              <WallpaperPendingCard
+                v-if="missing && pending?.mode === mode"
+                v-bind="missing"
+                :loading="loadingPhotos"
+                :can-choose="activeTab !== 'photos'"
+                @choose="fileInputRef?.click()"
+                @finish="finishDesign"
+              />
               <!-- 当前照片：每个标签页都要知道正在改哪一张 -->
               <WallpaperPhotoStrip
                 v-if="photos.length"
@@ -849,6 +890,14 @@
       multiple
       accept="image/jpeg,image/png,image/webp"
       @change="onFiles"
+      @cancel="slotPicked = false"
+    />
+    <input
+      ref="imageInputRef"
+      type="file"
+      class="hidden"
+      accept="image/jpeg,image/png,image/webp"
+      @change="onSlotImage"
     />
     <div
       v-if="dropping"
@@ -856,6 +905,20 @@
     >
       {{ text.dropHere }}
     </div>
+    <WallpaperDesigns
+      v-if="designsOpen"
+      :designs="designs"
+      :can-keep="hasContent"
+      :message="designMessage"
+      :format-time="formatTime"
+      @close="designsOpen = false"
+      @keep="keepDesign"
+      @use="applyDesign"
+      @download="downloadDesign"
+      @rename="renameDesign"
+      @remove="removeDesign"
+      @import="importDesign"
+    />
     <WallpaperGuide v-if="guideOpen" @close="guideOpen = false" />
     <WallpaperAlbumPicker
       v-if="pickerOpen"
@@ -897,6 +960,16 @@
           {{ size.width }} × {{ size.height }} · {{ (result.file.size / 1048576).toFixed(1) }} MB
         </span>
         <span class="w-full text-[0.8rem] text-echo-muted">{{ text.savedHint }}</span>
+        <p class="flex w-full flex-wrap items-center gap-x-3 text-[0.8rem] text-echo-muted">
+          {{ result.stored ? text.designs.saved : text.designs.notStored }}
+          <button
+            type="button"
+            class="min-h-9 cursor-pointer font-bold text-echo-teal-deep hover:underline"
+            @click="downloadDesign(result.design)"
+          >
+            {{ text.designs.download }}
+          </button>
+        </p>
       </footer>
     </WallpaperDialog>
   </article>
@@ -923,14 +996,17 @@ import WallpaperAlbumPicker, {
 } from '@/components/milet/wallpaper/WallpaperAlbumPicker.vue'
 import WallpaperCellOverlay from '@/components/milet/wallpaper/WallpaperCellOverlay.vue'
 import WallpaperCellPanel from '@/components/milet/wallpaper/WallpaperCellPanel.vue'
+import WallpaperPendingCard from '@/components/milet/wallpaper/WallpaperPendingCard.vue'
 import WallpaperPhotoStrip from '@/components/milet/wallpaper/WallpaperPhotoStrip.vue'
 import WallpaperBackdropPanel from '@/components/milet/wallpaper/WallpaperBackdropPanel.vue'
+import WallpaperDesigns from '@/components/milet/wallpaper/WallpaperDesigns.vue'
 import WallpaperDialog from '@/components/milet/wallpaper/WallpaperDialog.vue'
 import WallpaperGuide from '@/components/milet/wallpaper/WallpaperGuide.vue'
 import WallpaperIcon from '@/components/milet/wallpaper/WallpaperIcon.vue'
 import WallpaperLayerPanel from '@/components/milet/wallpaper/WallpaperLayerPanel.vue'
 import WallpaperMaskEditor from '@/components/milet/wallpaper/WallpaperMaskEditor.vue'
 import WallpaperDividerPanel from '@/components/milet/wallpaper/WallpaperDividerPanel.vue'
+import WallpaperSlotOverlay from '@/components/milet/wallpaper/WallpaperSlotOverlay.vue'
 import WallpaperSegmented from '@/components/milet/wallpaper/WallpaperSegmented.vue'
 import WallpaperStageOverlay from '@/components/milet/wallpaper/WallpaperStageOverlay.vue'
 import WallpaperStickerPanel from '@/components/milet/wallpaper/WallpaperStickerPanel.vue'
@@ -962,6 +1038,22 @@ import {
   layoutArea,
   resolveCells,
 } from '@/composables/wallpaper/dividers'
+import {
+  blankSlot,
+  bringSlotForward,
+  captureDesign,
+  chooseSlot,
+  isPhotoTile,
+  isSamePhoto,
+  printOf,
+  requiredSlots,
+  tileIdOf,
+  type DesignSlot,
+  type PendingDesign,
+  type WallpaperDesign,
+} from '@/composables/wallpaper/design'
+import { downloadDesign, readDesignFile, useDesignStore } from '@/composables/wallpaper/designStore'
+import { createDesignSticker } from '@/composables/wallpaper/placeholder'
 import { createHistory } from '@/composables/wallpaper/history'
 import {
   framePhoto,
@@ -1018,12 +1110,14 @@ import {
 import {
   createTile,
   createTileFromFile,
+  createTileFromPhoto,
   MAX_TILES,
   renderTiles,
   tilesKey,
 } from '@/composables/wallpaper/tiles'
 import { useWallpaperLayers } from '@/composables/wallpaper/useWallpaperLayers'
 import {
+  createId,
   createPlacement,
   createSettings,
   featherFor,
@@ -1091,6 +1185,19 @@ const activePreset = ref<WallpaperPresetId | null>('plain')
 const screenPreview = ref(false)
 const pickerOpen = ref(false)
 const guideOpen = ref(false)
+const designsOpen = ref(false)
+const designMessage = ref('')
+const {
+  designs,
+  refresh: refreshDesigns,
+  add: storeDesign,
+  rename: renameDesign,
+  remove: removeDesign,
+} = useDesignStore()
+/** 套用设计后还空着的位置；整体替换，不原地修改 */
+const pending = shallowRef<PendingDesign | null>(null)
+/** 点过某个位置的加号，下一张照片一定放在那里 */
+const slotPicked = ref(false)
 const pickerTarget = ref<'photos' | 'tiles'>('photos')
 /** 铺底用的小图，整组替换，不会原地修改 */
 const tiles = shallowRef<WallpaperTile[]>([])
@@ -1104,7 +1211,12 @@ const loadingPhotos = ref(false)
 const exporting = ref(false)
 const unsupported = ref(false)
 const messages = ref<string[]>([])
-const result = shallowRef<{ url: string; file: File } | null>(null)
+const result = shallowRef<{
+  url: string
+  file: File
+  design: WallpaperDesign
+  stored: boolean
+} | null>(null)
 const canShare = ref(false)
 const unsaved = ref(false)
 const panelRef = ref<HTMLElement | null>(null)
@@ -1113,6 +1225,7 @@ const dividerPanelRef = ref<{ $el: HTMLElement } | null>(null)
 const stageRef = ref<HTMLCanvasElement | null>(null)
 const stageBoxRef = ref<HTMLElement | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
+const imageInputRef = ref<HTMLInputElement | null>(null)
 const stageBox = reactive({ width: 300, height: 400 })
 
 // 编辑时整页都要拖动和涂抹，桌宠先休息
@@ -1129,12 +1242,17 @@ const sizes = computed<WallpaperSize[]>(() => {
   ]
 })
 const size = computed(() => sizes.value.find((item) => item.id === sizeId.value) || sizes.value[0])
+/** 套用设计时，还没填的照片也要留出格子 */
+const cellsWanted = computed(() => {
+  const slots = pending.value?.mode === 'grid' ? requiredSlots(pending.value.slots) : 0
+  return Math.min(gridMax.value, photos.value.length + slots)
+})
 const thumbSize = computed(() =>
   device.value === 'phone' ? { width: 42, height: 86 } : { width: 86, height: 50 },
 )
 const layoutThumbs = computed(() => {
   const { width, height } = thumbSize.value
-  return layoutsFor(device.value, photos.value.length).map((item) =>
+  return layoutsFor(device.value, cellsWanted.value).map((item) =>
     resolveCells(item, width, height, { gap: 4, margin: 0, radius: 0 }).map(({ path }) => path),
   )
 })
@@ -1168,6 +1286,8 @@ const {
   duplicate: duplicateSticker,
   remove: removeSticker,
   refreshSubject,
+  fillSlot,
+  fillImage,
 } = useWallpaperLayers({
   mode,
   photos,
@@ -1192,8 +1312,13 @@ const tilesShown = computed(() => settings.backdropMode === 'tiles' && tiles.val
 const backdropShown = computed(
   () => tilesShown.value || (mode.value === 'layers' && hasTexture(settings, textureImage.value)),
 )
+/** 占位图层不会出现在成品里 */
+const filledStickers = computed(() => stickers.value.filter((sticker) => !sticker.slot))
+const canSave = computed(
+  () => photos.value.length > 0 || filledStickers.value.length > 0 || backdropShown.value,
+)
 const hasContent = computed(
-  () => photos.value.length > 0 || stickers.value.length > 0 || backdropShown.value,
+  () => canSave.value || stickers.value.length > 0 || pending.value !== null,
 )
 /** 还没有照片时也可以先切好格子 */
 const editable = computed(
@@ -1227,7 +1352,7 @@ const lowResolution = computed<(number | string)[]>(() => {
   if (mode.value === 'layers') {
     const { width, height } = size.value
     return stickers.value
-      .filter(({ kind, visible }) => visible && kind !== 'text')
+      .filter(({ kind, visible, slot }) => visible && !slot && kind !== 'text')
       .filter((sticker) => stickerBox(sticker, width, height).scale > UPSCALE_WARNING)
       .map(({ name }) => name)
   }
@@ -1375,7 +1500,7 @@ function draw() {
     const width = Math.max(1, Math.round(stage.value.width * ratio))
     const height = Math.max(1, Math.round(stage.value.height * ratio))
     composeWallpaper(canvas, {
-      stickers: stickers.value,
+      stickers: screenPreview.value ? filledStickers.value : stickers.value,
       backdrop: cachedBackdrop(effects, width, height),
       texture: cachedTexture(effects, width, height),
       width,
@@ -1406,9 +1531,11 @@ function schedule() {
   if (!frame) frame = requestAnimationFrame(draw)
 }
 
-watch([photos, stickers, tiles, textureImage, settings, stage, activeLayout], schedule, {
-  deep: true,
-})
+watch(
+  [photos, stickers, tiles, textureImage, settings, stage, activeLayout, screenPreview],
+  schedule,
+  { deep: true },
+)
 
 /* ---------- 撤销 ---------- */
 
@@ -1428,6 +1555,7 @@ interface StudioSnapshot {
   device: WallpaperDevice
   sizeId: string
   preset: WallpaperPresetId | null
+  pending: PendingDesign | null
 }
 
 const history = createHistory<StudioSnapshot>()
@@ -1464,6 +1592,7 @@ function takeSnapshot(): StudioSnapshot {
     device: device.value,
     sizeId: sizeId.value,
     preset: activePreset.value,
+    pending: pending.value,
   }
 }
 
@@ -1487,6 +1616,7 @@ function snapshotKey(snapshot: StudioSnapshot) {
     snapshot.layout,
     snapshot.device,
     snapshot.sizeId,
+    snapshot.pending?.slots.map(({ id }) => id),
   ])
 }
 
@@ -1557,6 +1687,8 @@ function travel(direction: 'undo' | 'redo') {
   device.value = snapshot.device
   sizeId.value = snapshot.sizeId
   activePreset.value = snapshot.preset
+  pending.value = snapshot.pending
+  slotPicked.value = false
   activeIndex.value = Math.max(0, Math.min(activeIndex.value, photos.value.length - 1))
 }
 
@@ -1599,7 +1731,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 watch(
-  [photos, stickerLists, tiles, textureImage, mode, settings, layout, size],
+  [photos, stickerLists, tiles, textureImage, mode, settings, layout, size, pending],
   () => {
     if (hasContent.value || draftStored) unsaved.value = true
     queueCommit()
@@ -1681,6 +1813,7 @@ function applyContent(content: DraftContent) {
   layoutIndex.value = content.layoutIndex
   layout.value = content.layout
   activePreset.value = content.preset as WallpaperPresetId | null
+  pending.value = content.pending
   activeTab.value = content.mode === 'layers' ? 'layers' : 'photos'
 }
 
@@ -1726,6 +1859,7 @@ function restart() {
   activeIndex.value = 0
   activeTab.value = 'photos'
   layerCache.clear()
+  pending.value = null
   chooseLayout(0)
 }
 
@@ -1749,8 +1883,7 @@ async function addPhotos(sources: { name: string; load: () => Promise<WallpaperP
           return
         }
         loadedPhotos.set(photo.id, photo)
-        photos.value.push(photo)
-        fitLayout()
+        admitPhoto(photo)
         activeIndex.value = photos.value.length - 1
         if (mode.value === 'grid' && preset && preset !== 'plain')
           applyPreset(preset, photos.value, settings)
@@ -1780,7 +1913,12 @@ function onFiles(event: Event) {
 
 const dropping = ref(false)
 const dialogOpen = computed(
-  () => guideOpen.value || pickerOpen.value || maskEditorOpen.value || Boolean(result.value),
+  () =>
+    guideOpen.value ||
+    designsOpen.value ||
+    pickerOpen.value ||
+    maskEditorOpen.value ||
+    Boolean(result.value),
 )
 const carriesFiles = (event: DragEvent) =>
   !unsupported.value && !dialogOpen.value && event.dataTransfer?.types.includes('Files') === true
@@ -1804,7 +1942,12 @@ function onDrop(event: DragEvent) {
   const cell =
     mode.value === 'grid' && event.target === stageRef.value ? cellAt(stagePoint(event)) : -1
   if (cell >= photos.value.length) reserveCell(cell)
-  void addPhotoFiles([...event.dataTransfer!.files])
+  const files = [...event.dataTransfer!.files]
+  const design = files.find(({ name }) => /\.json$/i.test(name))
+  if (design) {
+    openDesigns()
+    void importDesign(design)
+  } else void addPhotoFiles(files)
 }
 
 function onPaste(event: ClipboardEvent) {
@@ -1870,6 +2013,12 @@ function removeActive() {
   // 自己改过的版式只收掉这一格，其余保持不变
   else if (index < countCells(layout.value)) customize(removeCell(layout.value, index))
   selectPhoto(Math.max(0, Math.min(index, photos.value.length - 1)))
+  // 用这张照片却没抠出人物的占位图层，退回去等下一张
+  for (const item of stickers.value) {
+    if (!item.slot || item.photoId !== removed.id) continue
+    item.photoId = null
+    requeueSlot(item.slot)
+  }
 }
 
 function movePhoto(from: number, to: number) {
@@ -2017,6 +2166,7 @@ async function onMaskSaved(mask: HTMLCanvasElement) {
   active.value.subject = measure(mask)
   active.value.maskStatus = active.value.subject ? 'ready' : 'empty'
   if (mode.value === 'layers') refreshSubject(active.value)
+  if (active.value.subject) void fillSlot(active.value.id, null)
 }
 
 function editLayerMask() {
@@ -2066,7 +2216,10 @@ function chooseMode(value: WallpaperMode) {
 
 function chooseLayout(index: number) {
   layoutIndex.value = index
-  layout.value = layoutsFor(device.value, Math.min(gridMax.value, photos.value.length))[index]
+  if (pending.value?.mode === 'grid') {
+    pending.value = { ...pending.value, slots: pending.value.slots.filter((slot) => slot.required) }
+  }
+  layout.value = layoutsFor(device.value, cellsWanted.value)[index]
   activeDividerId.value = null
   emptyCell.value = null
 }
@@ -2105,14 +2258,22 @@ function removeActiveCell() {
     removeActive()
     return
   }
+  const slot = activeCell.value - photos.value.length
   customize(removeCell(layout.value, activeCell.value))
+  if (pending.value?.mode === 'grid') {
+    pending.value = { ...pending.value, slots: pending.value.slots.filter((_, i) => i !== slot) }
+  }
   emptyCell.value = null
   activeDividerId.value = null
 }
 
 /** 空格子按编号依次放照片，把点中的这一格换到最前面 */
 function reserveCell(cell: number) {
-  if (cell !== photos.value.length) customize(swapCells(layout.value, cell, photos.value.length))
+  if (pending.value?.mode === 'grid') {
+    pickSlot(cell - photos.value.length)
+  } else if (cell !== photos.value.length) {
+    customize(swapCells(layout.value, cell, photos.value.length))
+  }
   emptyCell.value = photos.value.length
 }
 
@@ -2175,6 +2336,245 @@ function chooseDevice(value: WallpaperDevice) {
     else chooseLayout(0)
     sizeId.value = deviceSize.value?.device === value ? 'device' : WALLPAPER_SIZES[value][0].id
   })
+}
+
+/* ---------- 设计 ---------- */
+
+/** 还差哪些图；都补齐后为空 */
+const missing = computed(() => {
+  if (!pending.value) return null
+  const images = stickers.value.filter(({ kind, slot }) => kind === 'image' && slot)
+  const wantsTiles = settings.backdropMode === 'tiles' && tiles.value.every(isPhotoTile)
+  const result = {
+    photos: requiredSlots(pending.value.slots),
+    images: new Set(images.map(({ slot }) => slot)).size,
+    tiles: wantsTiles ? pending.value.tiles : 0,
+    texture: settings.texture === 'image' && !textureImage.value,
+  }
+  return Object.values(result).some(Boolean) ? result : null
+})
+
+watch(missing, (value) => {
+  if (!value) pending.value = null
+})
+
+const formatTime = (time: number) =>
+  new Date(time).toLocaleString(route.params.lang === 'ja' ? 'ja' : 'zh', {
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+
+function openDesigns() {
+  designMessage.value = ''
+  refreshDesigns()
+  designsOpen.value = true
+}
+
+const currentDesign = () =>
+  captureDesign({
+    mode: mode.value,
+    device: device.value,
+    width: size.value.width,
+    height: size.value.height,
+    settings,
+    layout: layout.value,
+    photos: photos.value,
+    stickers: stickers.value,
+    tiles: tiles.value,
+    pending: pending.value,
+  })
+
+function keepDesign() {
+  const { designs: words } = text.value
+  designMessage.value = storeDesign(currentDesign()) ? words.kept : words.notStored
+}
+
+async function importDesign(file: File) {
+  const { designs: words } = text.value
+  const design = await readDesignFile(file)
+  if (!design) designMessage.value = words.invalid
+  // 换一个编号，别人改过的同一份设计不会盖掉自己的
+  else
+    designMessage.value = storeDesign({ ...design, id: createId('design'), savedAt: Date.now() })
+      ? words.imported
+      : words.notStored
+}
+
+/** 有同样尺寸就用；没有时用本机屏幕，再不行选比例最接近的 */
+function sizeFor(design: WallpaperDesign) {
+  const own = deviceSize.value?.device === design.device ? deviceSize.value : null
+  const list = WALLPAPER_SIZES[design.device]
+  const exact = (item: { width: number; height: number }) =>
+    item.width === design.width && item.height === design.height
+  if (own && exact(own)) return 'device'
+  const same = list.find(exact)
+  if (same) return same.id
+  if (own) return 'device'
+  const distance = (item: WallpaperSize) =>
+    Math.abs(Math.log(item.width / item.height / (design.width / design.height)))
+  return [...list].sort((a, b) => distance(a) - distance(b))[0].id
+}
+
+let applying = false
+/** 换上设计；画面上已有的照片直接填进去，差的显示占位框 */
+async function applyDesign(design: WallpaperDesign) {
+  const layered = design.mode === 'layers'
+  if (
+    (layered && !window.matchMedia('(min-width: 1024px)').matches) ||
+    countCells(design.layout) > gridMax.value
+  ) {
+    designMessage.value = text.value.designs.needPc
+    return
+  }
+  if (applying || loadingPhotos.value) return
+  applying = true
+  try {
+    // 编号每次重新生成，撤销后再套用别的设计也不会串
+    const ids = new Map(design.slots.map((slot) => [slot.id, createId('slot')]))
+    const words = text.value.designs
+    const layers = await Promise.all(
+      design.layers.map((layer) => {
+        if (layer.slot && !ids.has(layer.slot)) ids.set(layer.slot, createId('slot'))
+        const order = layer.slot ? [...ids.keys()].indexOf(layer.slot) : 0
+        const name = fillText(layer.kind === 'image' ? words.imageName : words.slotName, {
+          n: order + 1,
+        })
+        return createDesignSticker(layer, order, name, layer.slot && ids.get(layer.slot)!)
+      }),
+    )
+    if (disposed) return
+    if (commitTimer) commitHistory()
+
+    const slots = design.slots.map((slot) => ({ ...slot, id: ids.get(slot.id)! }))
+    const known = (photo: WallpaperPhoto) =>
+      slots.some((slot) => isSamePhoto(slot.print, printOf(photo)))
+    // 原来就在这个设计里的照片优先；格子放不下的移除
+    const current = [...photos.value].sort((a, b) => Number(known(b)) - Number(known(a)))
+    const kept = layered ? current : current.slice(0, requiredSlots(slots))
+    messages.value =
+      kept.length < current.length
+        ? [fillText(words.dropped, { count: current.length - kept.length })]
+        : []
+
+    photos.value = []
+    Object.assign(settings, design.settings)
+    mode.value = design.mode
+    device.value = design.device
+    sizeId.value = sizeFor(design)
+    stickerLists[design.mode] = layers
+    refit(stickerLists.layers, design, size.value)
+    if (layered) {
+      if (layoutIndex.value < 0) chooseLayout(0)
+    } else customize(design.layout)
+    tiles.value = tiles.value.filter((tile) => !isPhotoTile(tile))
+    pending.value = { mode: design.mode, slots, tiles: design.tiles, tileOrder: {} }
+    activePreset.value = null
+    activeStickerId.value = null
+    activeDividerId.value = null
+    slotPicked.value = false
+    kept.forEach(admitPhoto)
+    selectPhoto(0)
+    photos.value.forEach((_, index) => frameAt(index))
+    activeTab.value = 'photos'
+    designsOpen.value = false
+  } finally {
+    applying = false
+  }
+}
+
+/** 把照片加进来；套用设计时放到对应的空位，并换上那个位置的效果 */
+function admitPhoto(photo: WallpaperPhoto) {
+  let slot: DesignSlot | undefined
+  if (pending.value) {
+    const index = chooseSlot(pending.value.slots, printOf(photo), slotPicked.value)
+    if (index > 0) pickSlot(index)
+    slotPicked.value = false
+    const [first, ...rest] = pending.value.slots
+    slot = first
+    pending.value = { ...pending.value, slots: rest }
+  }
+  photos.value.push(photo)
+  fitLayout()
+  if (slot?.required) dressPhoto(photos.value[photos.value.length - 1], slot)
+}
+
+function dressPhoto(photo: WallpaperPhoto, slot: DesignSlot) {
+  photo.effect = { ...slot.effect }
+  if (photo.mask) photo.effect.feather = featherFor(photo.effect.feather, photo.fineMask)
+  // 位置和缩放只对原来那张照片有意义，换了照片就重新对准人物
+  photo.placement = isSamePhoto(slot.print, printOf(photo))
+    ? { ...slot.placement }
+    : createPlacement()
+  if (slot.backdrop) settings.backdropPhoto = photo.id
+  if (slot.tile && !tiles.value.some(({ id }) => id === tileIdOf(photo))) {
+    const order = { ...pending.value?.tileOrder, [tileIdOf(photo)]: slot.tile }
+    if (pending.value) pending.value = { ...pending.value, tileOrder: order }
+    // 照片不一定按顺序填，小图仍按设计里的顺序排；另外上传的放在后面
+    tiles.value = [...tiles.value, createTileFromPhoto(photo)].sort(
+      (a, b) => (order[a.id] ?? Infinity) - (order[b.id] ?? Infinity) || 0,
+    )
+  }
+  for (const item of [...stickerLists.grid, ...stickerLists.layers]) {
+    if (item.slot === slot.id) item.photoId = photo.id
+  }
+  void fillSlot(photo.id, slot)
+}
+
+/** 下一张照片放进第 index 个空位 */
+function pickSlot(index: number) {
+  if (!pending.value) return
+  const next = bringSlotForward(pending.value, layout.value, photos.value.length, index)
+  if (next.layout !== layout.value) customize(next.layout)
+  pending.value = next.pending
+  slotPicked.value = true
+}
+
+function requeueSlot(id: string) {
+  const current = pending.value ?? { mode: mode.value, slots: [], tiles: 0, tileOrder: {} }
+  if (current.slots.some((slot) => slot.id === id)) return
+  const slot = { ...blankSlot(id), required: true, masked: true }
+  pending.value = { ...current, slots: [...current.slots, slot] }
+}
+
+const imageSlot = ref('')
+
+function fillPlaceholder(sticker: WallpaperSticker) {
+  if (!sticker.slot) return
+  if (sticker.kind === 'image') {
+    imageSlot.value = sticker.slot
+    imageInputRef.value?.click()
+    return
+  }
+  const index = photos.value.findIndex((photo) => photo.id === sticker.photoId)
+  if (index >= 0) {
+    // 照片已经放好，只是没抠出人物：有遮罩就直接用，没有就打开画笔修补
+    selectPhoto(index)
+    if (photos.value[index].subject) void fillSlot(photos.value[index].id, null)
+    else maskEditorOpen.value = true
+    return
+  }
+  requeueSlot(sticker.slot)
+  pickSlot(pending.value!.slots.findIndex(({ id }) => id === sticker.slot))
+  activeTab.value = 'photos'
+  fileInputRef.value?.click()
+}
+
+function onSlotImage(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) void fillImage(imageSlot.value, file)
+}
+
+/** 不再等剩下的图：占位图层去掉，空格子留着露出背景 */
+function finishDesign() {
+  stickers.value = filledStickers.value
+  activeStickerId.value = null
+  if (settings.texture === 'image' && !textureImage.value) settings.texture = 'none'
+  pending.value = null
+  slotPicked.value = false
 }
 
 /* ---------- 手势 ---------- */
@@ -2320,7 +2720,7 @@ function onWheel(event: WheelEvent) {
 /* ---------- 导出 ---------- */
 
 async function save() {
-  if (!hasContent.value || exporting.value) return
+  if (!canSave.value || exporting.value) return
   exporting.value = true
   messages.value = []
   await new Promise((resolve) => setTimeout(resolve, 30))
@@ -2332,7 +2732,7 @@ async function save() {
         height: size.value.height,
         layout: activeLayout.value,
         photos: photos.value,
-        stickers: stickers.value,
+        stickers: filledStickers.value,
         tiles: tiles.value,
         textureImage: textureImage.value,
         settings,
@@ -2347,7 +2747,8 @@ async function save() {
     canShare.value =
       window.matchMedia('(pointer: coarse)').matches &&
       Boolean(navigator.canShare?.({ files: [file] }))
-    result.value = { url: URL.createObjectURL(blob), file }
+    const design = currentDesign()
+    result.value = { url: URL.createObjectURL(blob), file, design, stored: storeDesign(design) }
   } catch (error) {
     console.error('wallpaper export failed', error)
     messages.value = [text.value.errors.export]
@@ -2428,18 +2829,10 @@ onMounted(() => {
   findDraft()
     .then((found) => {
       if (!found || disposed || hasContent.value) return
-      const time = new Date(found.savedAt).toLocaleString(
-        route.params.lang === 'ja' ? 'ja' : 'zh',
-        {
-          month: 'long',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        },
-      )
-      draft.value = { time }
+      draft.value = { time: formatTime(found.savedAt) }
     })
     .catch(() => undefined)
+  refreshDesigns()
   commitHistory()
   schedule()
 })
