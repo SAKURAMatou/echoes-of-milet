@@ -85,7 +85,10 @@
       <!-- iv. 回函：反馈表单做成明信片 -->
       <section id="about-feedback" class="ln-sec" aria-labelledby="about-feedback-title">
         <SectionHead id="about-feedback-title" :no="ROMAN[3]" :head="copy.sections.reply" />
-        <p class="ln-reply-desc">{{ copy.reply.desc }}</p>
+        <p class="ln-reply-desc">
+          {{ copy.reply.desc }}<br />
+          {{ copy.reply.mail }}<a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a>
+        </p>
 
         <form novalidate @submit.prevent="openConfirm">
           <div class="ln-card">
@@ -363,6 +366,7 @@ const ROMAN = ['i.', 'ii.', 'iii.', 'iv.']
 /** 明信片左上角的“邮编”格子，空格是两组之间的间隔 */
 const ZIP = 'EOM 0001'.split('')
 const TITLE_MAX = 120
+const CONTACT_EMAIL = 'contact@miles-dml.org'
 const CONTENT_MAX = 2000
 const CHIP_SEPARATOR = '：'
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -1060,6 +1064,14 @@ onBeforeUnmount(() => {
   color: var(--color-echo-muted);
 }
 
+.ln-reply-desc a {
+  font-weight: 700;
+  color: var(--color-echo-teal-deep);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  white-space: nowrap;
+}
+
 .ln-card {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
@@ -1325,7 +1337,8 @@ onBeforeUnmount(() => {
 
 .ln-chip:focus-visible,
 .ln-index a:focus-visible,
-.ln-val a:focus-visible {
+.ln-val a:focus-visible,
+.ln-reply-desc a:focus-visible {
   outline: 2px solid var(--color-echo-track-sage);
   outline-offset: 3px;
 }

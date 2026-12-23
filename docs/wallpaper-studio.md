@@ -46,6 +46,8 @@ Echo Room 里的壁纸制作工具：用户选几张照片，拼成手机或电�
 | `history.ts`、`draft.ts`                                            | 撤销、草稿                                                  |
 | `design.ts`、`designStore.ts`、`designShare.ts`、`placeholder.ts`   | 设计的提取与解析、本地保存、上传与读取、未填图时的占位      |
 
+页面标题下方和“使用说明”末尾有反馈入口（`WallpaperFeedback.vue`）：在新标签页打开 About Me 的反馈栏。联系邮箱只写在 About Me，那里可以寄带截图的邮件。
+
 文案在 `src/composables/lang/wallpaper.ts` 和 `wallpaperGuide.ts`，中日文各一份，改文案时两边一起改。
 
 ## 3. 渲染与导出
