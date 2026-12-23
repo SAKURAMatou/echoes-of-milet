@@ -72,7 +72,8 @@ const gradientTransform = computed(
 )
 
 function colorOf(index: number) {
-  const mean = props.design.slots[index]?.print?.mean
+  const slot = props.design.slots[index]
+  const mean = slot?.print?.mean ?? slot?.tone
   return mean
     ? `rgb(${mean.map((value) => Math.round(value * 255)).join(' ')})`
     : FALLBACK[Math.max(0, index) % FALLBACK.length]

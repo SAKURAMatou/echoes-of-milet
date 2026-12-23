@@ -2,7 +2,7 @@ import { shallowRef } from 'vue'
 
 import { designKey, parseDesign, type WallpaperDesign } from './design'
 
-/** 设计只有几 KB，存在浏览器的 localStorage 里，不会上传 */
+/** 设计只有几 KB，存在浏览器的 localStorage 里，这里的记录不会自动上传 */
 const KEY = 'echo-wallpaper-designs'
 export const MAX_DESIGNS = 30
 /** 正常的设计文件不到 50 KB */

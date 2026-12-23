@@ -224,12 +224,7 @@
                       {{ text.choosePhotos }}
                     </EchoButton>
                     <p class="text-[0.78rem] max-lg:hidden">{{ text.dropHint }}</p>
-                    <EchoButton
-                      v-if="designs.length"
-                      variant="link"
-                      class="pointer-events-auto"
-                      @click="openDesigns()"
-                    >
+                    <EchoButton variant="link" class="pointer-events-auto" @click="openDesigns()">
                       {{ text.designs.title }}
                     </EchoButton>
                   </template>
@@ -907,6 +902,7 @@
     </div>
     <WallpaperDesigns
       v-if="designsOpen"
+      v-model:tab="designTab"
       :designs="designs"
       :can-keep="hasContent"
       :message="designMessage"
@@ -953,6 +949,7 @@
           :href="result.url"
           :download="result.file.name"
           class="echo-btn echo-btn--outline echo-btn--md"
+          @click="askShare"
         >
           {{ text.download }}
         </a>
@@ -969,9 +966,24 @@
           >
             {{ text.designs.download }}
           </button>
+          <span v-if="result.shared">{{ text.shareDesign.shared }}</span>
+          <button
+            v-else
+            type="button"
+            class="min-h-9 cursor-pointer font-bold text-echo-teal-deep hover:underline"
+            @click="sharing = true"
+          >
+            {{ text.shareDesign.again }}
+          </button>
         </p>
       </footer>
     </WallpaperDialog>
+    <WallpaperSharePrompt
+      v-if="result && sharing"
+      :design="result.design"
+      @close="sharing = false"
+      @shared="onShared"
+    />
   </article>
 </template>
 
@@ -999,13 +1011,14 @@ import WallpaperCellPanel from '@/components/milet/wallpaper/WallpaperCellPanel.
 import WallpaperPendingCard from '@/components/milet/wallpaper/WallpaperPendingCard.vue'
 import WallpaperPhotoStrip from '@/components/milet/wallpaper/WallpaperPhotoStrip.vue'
 import WallpaperBackdropPanel from '@/components/milet/wallpaper/WallpaperBackdropPanel.vue'
-import WallpaperDesigns from '@/components/milet/wallpaper/WallpaperDesigns.vue'
+import WallpaperDesigns, { type DesignTab } from '@/components/milet/wallpaper/WallpaperDesigns.vue'
 import WallpaperDialog from '@/components/milet/wallpaper/WallpaperDialog.vue'
 import WallpaperGuide from '@/components/milet/wallpaper/WallpaperGuide.vue'
 import WallpaperIcon from '@/components/milet/wallpaper/WallpaperIcon.vue'
 import WallpaperLayerPanel from '@/components/milet/wallpaper/WallpaperLayerPanel.vue'
 import WallpaperMaskEditor from '@/components/milet/wallpaper/WallpaperMaskEditor.vue'
 import WallpaperDividerPanel from '@/components/milet/wallpaper/WallpaperDividerPanel.vue'
+import WallpaperSharePrompt from '@/components/milet/wallpaper/WallpaperSharePrompt.vue'
 import WallpaperSlotOverlay from '@/components/milet/wallpaper/WallpaperSlotOverlay.vue'
 import WallpaperSegmented from '@/components/milet/wallpaper/WallpaperSegmented.vue'
 import WallpaperStageOverlay from '@/components/milet/wallpaper/WallpaperStageOverlay.vue'
@@ -1053,6 +1066,7 @@ import {
   type WallpaperDesign,
 } from '@/composables/wallpaper/design'
 import { downloadDesign, readDesignFile, useDesignStore } from '@/composables/wallpaper/designStore'
+import { sharePromptOff } from '@/composables/wallpaper/designShare'
 import { createDesignSticker } from '@/composables/wallpaper/placeholder'
 import { createHistory } from '@/composables/wallpaper/history'
 import {
@@ -1187,6 +1201,7 @@ const pickerOpen = ref(false)
 const guideOpen = ref(false)
 const designsOpen = ref(false)
 const designMessage = ref('')
+const designTab = ref<DesignTab>('reference')
 const {
   designs,
   refresh: refreshDesigns,
@@ -1216,7 +1231,10 @@ const result = shallowRef<{
   file: File
   design: WallpaperDesign
   stored: boolean
+  shared: boolean
 } | null>(null)
+/** 正在询问是否把设计上传到“设计参考” */
+const sharing = ref(false)
 const canShare = ref(false)
 const unsaved = ref(false)
 const panelRef = ref<HTMLElement | null>(null)
@@ -1945,7 +1963,7 @@ function onDrop(event: DragEvent) {
   const files = [...event.dataTransfer!.files]
   const design = files.find(({ name }) => /\.json$/i.test(name))
   if (design) {
-    openDesigns()
+    openDesigns('mine')
     void importDesign(design)
   } else void addPhotoFiles(files)
 }
@@ -2366,7 +2384,8 @@ const formatTime = (time: number) =>
     minute: '2-digit',
   })
 
-function openDesigns() {
+function openDesigns(tab?: DesignTab) {
+  if (tab) designTab.value = tab
   designMessage.value = ''
   refreshDesigns()
   designsOpen.value = true
@@ -2748,7 +2767,14 @@ async function save() {
       window.matchMedia('(pointer: coarse)').matches &&
       Boolean(navigator.canShare?.({ files: [file] }))
     const design = currentDesign()
-    result.value = { url: URL.createObjectURL(blob), file, design, stored: storeDesign(design) }
+    result.value = {
+      url: URL.createObjectURL(blob),
+      file,
+      design,
+      stored: storeDesign(design),
+      shared: false,
+    }
+    prompted = false
   } catch (error) {
     console.error('wallpaper export failed', error)
     messages.value = [text.value.errors.export]
@@ -2757,10 +2783,24 @@ async function save() {
   }
 }
 
+let prompted = false
+/** 下载说明这张壁纸做完了，问一次要不要分享设计；同一张只问一次 */
+function askShare() {
+  if (prompted || !result.value || result.value.shared || sharePromptOff()) return
+  prompted = true
+  // 等浏览器先开始下载
+  window.setTimeout(() => (sharing.value = Boolean(result.value)), 300)
+}
+
+function onShared() {
+  if (result.value) result.value = { ...result.value, shared: true }
+}
+
 async function shareResult() {
   if (!result.value) return
   try {
     await navigator.share({ files: [result.value.file] })
+    askShare()
   } catch {
     // 用户取消分享，不需要提示
   }
@@ -2769,6 +2809,7 @@ async function shareResult() {
 function closeResult() {
   if (result.value) URL.revokeObjectURL(result.value.url)
   result.value = null
+  sharing.value = false
 }
 
 /* ---------- 生命周期 ---------- */

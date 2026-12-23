@@ -27,6 +27,7 @@
     "miletPilgrimageDistrictSpots": "/api/milet/pilgrimage/districts",
     "miletPilgrimageSubmissions": "/api/milet/pilgrimage/submissions",
     "miletPilgrimageSpot": "/api/milet/pilgrimage/spots",
+    "miletWallpaperDesigns": "/api/milet/wallpaper/designs",
     "miletArticle": "/api/articles/",
     "aboutFeedback": "/api/milet/feedback",
     "blogDetail": "/api/blog/detail/",

@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import { countCells } from '@/composables/wallpaper/cells'
 import {
+  anonymizeDesign,
   bringSlotForward,
   captureDesign,
   chooseSlot,
@@ -11,6 +12,7 @@ import {
   isSamePhoto,
   parseDesign,
   printOf,
+  SAMPLE_TEXT,
   type DesignSource,
   type WallpaperDesign,
 } from '@/composables/wallpaper/design'
@@ -97,6 +99,34 @@ test('设计里没有图片、文件名和照片编号，存取后内容不变',
   )
   assert.equal(design.layers[1].slot, design.slots[2].id)
   assert.ok(!design.slots.some(({ id }) => id === design.layers[2].slot), '上传的素材另外补')
+})
+
+test('公开的设计不带文字、名称、时间和能认出照片的数据，套用时文字换成示例', () => {
+  const design = captureDesign(
+    source({ stickers: [sticker({ kind: 'text', text: '写给你的话', font: 'hand' })] }),
+  )
+  const shared = anonymizeDesign({ ...design, name: '生日礼物' })
+  const json = JSON.stringify(shared)
+  assert.doesNotMatch(json, /写给你的话|生日礼物|savedAt|print|placement|luma|"id":"design/)
+  // 剩下的字符串只有编号、颜色和选项名
+  for (const [, value] of json.matchAll(/:"([^"]*)"/g)) {
+    assert.match(value, /^(|#[0-9a-f]{6}|[a-z0-9]+(-[a-z0-9]+)*)$/i)
+  }
+  const restored = parseDesign({ ...shared, id: 'server-id' })
+  assert.ok(restored)
+  assert.equal(restored.id, 'server-id')
+  assert.equal(restored.layers[0].text, SAMPLE_TEXT)
+  assert.equal(restored.layers[0].font, 'hand')
+  assert.deepEqual(restored.settings, design.settings)
+  assert.deepEqual(restored.layout, design.layout)
+  assert.deepEqual(restored.slots[0].effect, design.slots[0].effect)
+  assert.equal(restored.slots[0].print, null)
+  assert.deepEqual(restored.slots[0].tone, [0.4, 0.3, 0.2])
+})
+
+test('清空了内容的文字图层不记进设计', () => {
+  const design = captureDesign(source({ stickers: [sticker({ kind: 'text', text: ' ' })] }))
+  assert.equal(design.layers.length, 0)
 })
 
 test('自由图层只记用到的照片；照片已移除的图层也留出位置', () => {

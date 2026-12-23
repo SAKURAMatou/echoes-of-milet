@@ -29,6 +29,8 @@ const MAX_CELLS = 9
 const MAX_SLOTS = 24
 const MAX_LAYERS = 24
 const MAX_TEXT = 500
+/** 公开的设计不带文字，套用时先放这个，再由用户改成自己的 */
+export const SAMPLE_TEXT = 'milet'
 
 /** 照片的宽高比和平均颜色，只用来认出“还是原来那张”，看不出画面内容 */
 export interface PhotoPrint {
@@ -46,6 +48,8 @@ export interface DesignSlot {
   /** 换成别的照片时不沿用，由自动构图决定 */
   placement: WallpaperPlacement
   print: PhotoPrint | null
+  /** 公开的设计没有 print，只留照片的大致颜色画示意图 */
+  tone: [number, number, number] | null
   /** 原来识别过人物，换上的照片也先识别再裁切 */
   masked: boolean
   /** 同时用作第几张铺底小图，0 表示没有；顺序会影响排列 */
@@ -132,6 +136,7 @@ export const blankSlot = (id: string): DesignSlot => ({
   effect: createEffect(),
   placement: createPlacement(),
   print: null,
+  tone: null,
   masked: false,
   tile: 0,
   backdrop: false,
@@ -175,6 +180,7 @@ export function captureDesign(source: DesignSource): WallpaperDesign {
     effect: photo.effect,
     placement: photo.placement,
     print: printOf(photo),
+    tone: null,
     masked: Boolean(photo.subject),
     tile: tileIds.indexOf(tileIdOf(photo)) + 1,
     backdrop: photo.id === backdropId,
@@ -199,7 +205,9 @@ export function captureDesign(source: DesignSource): WallpaperDesign {
     for (const slot of waiting) add(slot.id, { ...slot, id: nextId() })
   }
 
-  const layers = stickers.map((sticker): DesignLayer => {
+  // 清空了内容的文字图层看不见，不记进设计
+  const seen = stickers.filter(({ kind, text }) => kind !== 'text' || text.trim())
+  const layers = seen.map((sticker): DesignLayer => {
     let { kind } = sticker
     let slot: string | null = null
     if (kind !== 'text') {
@@ -255,6 +263,22 @@ export function captureDesign(source: DesignSource): WallpaperDesign {
 /** 除去名字和时间；同一张壁纸反复保存只留一份，换过照片或调整过的各留一份，都能还原 */
 export const designKey = (design: WallpaperDesign) =>
   JSON.stringify({ ...design, id: '', name: '', savedAt: 0 })
+
+/**
+ * 准备公开的一份：去掉编号、名称、时间、文字，以及能认出原照片的数据（宽高比、明暗、取景位置）。
+ * 颜色只保留一位小数，够画示意图就行。
+ */
+export function anonymizeDesign(design: WallpaperDesign) {
+  const { id: _id, name: _name, savedAt: _savedAt, ...rest } = design
+  return plain({
+    ...rest,
+    slots: design.slots.map(({ print, tone, placement: _placement, ...slot }) => ({
+      ...slot,
+      tone: (print?.mean ?? tone)?.map((value) => Math.round(value * 10) / 10) ?? null,
+    })),
+    layers: design.layers.map((layer) => ({ ...layer, text: '' })),
+  })
+}
 
 export const requiredSlots = (slots: DesignSlot[]) =>
   slots.filter(({ required }) => required).length
@@ -403,6 +427,9 @@ function read<T extends object>(
   return result as T
 }
 
+const layerText = (value: unknown) =>
+  typeof value === 'string' && value ? value.slice(0, MAX_TEXT) : SAMPLE_TEXT
+
 function readRegion(value: unknown): WallpaperRect | null {
   if (!isObject(value)) return null
   const x = numberIn(value.x, 0, [0, 0.99])
@@ -415,15 +442,19 @@ function readRegion(value: unknown): WallpaperRect | null {
   }
 }
 
+function readTone(value: unknown): [number, number, number] {
+  const [red, green, blue] = listOf(value).map((item) => numberIn(item, 0, [0, 1]))
+  return [red ?? 0, green ?? 0, blue ?? 0]
+}
+
 function readPrint(value: unknown): PhotoPrint | null {
   if (!isObject(value)) return null
   const unit = (item: unknown) => numberIn(item, 0, [0, 1])
-  const mean = listOf(value.mean)
   return {
     aspect: numberIn(value.aspect, 1, [0.05, 20]),
     luma: unit(value.luma),
     deviation: unit(value.deviation),
-    mean: [unit(mean[0]), unit(mean[1]), unit(mean[2])],
+    mean: readTone(value.mean),
   }
 }
 
@@ -483,6 +514,7 @@ export function parseDesign(value: unknown): WallpaperDesign | null {
           quarter: [0, 90, 180, 270].includes(quarter) ? quarter : 0,
         },
         print: readPrint(slot.print),
+        tone: Array.isArray(slot.tone) ? readTone(slot.tone) : null,
         masked: slot.masked === true,
         tile: Math.round(numberIn(slot.tile, 0, [0, 60])),
         backdrop: slot.backdrop === true,
@@ -498,13 +530,14 @@ export function parseDesign(value: unknown): WallpaperDesign | null {
     .flatMap((layer): DesignLayer[] => {
       const kind = oneOf(layer.kind, ['photo', 'subject', 'image', 'text'], 'image')
       const slot = typeof layer.slot === 'string' ? layer.slot.slice(0, 40) : null
-      if (kind === 'text' ? !layer.text : !slot) return []
+      if (kind !== 'text' && !slot) return []
       if ((kind === 'photo' || kind === 'subject') && !known.has(slot!)) return []
       const area: Range = [-2, 3]
       return [
         {
           ...read(layer, createStickerLook(), { x: area, y: area }),
           kind,
+          text: kind === 'text' ? layerText(layer.text) : '',
           slot: kind === 'text' ? null : slot,
           aspect: numberIn(layer.aspect, 1, [0.02, 50]),
           region: readRegion(layer.region),

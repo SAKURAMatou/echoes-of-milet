@@ -48,8 +48,8 @@ export type StickerTextStyle = Pick<
   'text' | 'color' | 'color2' | 'gradient' | 'spacing' | 'font'
 >
 
-/** 文字先画成图片，之后和其他图层用同一套移动、旋转、描边逻辑 */
-export async function renderStickerText(options: StickerTextStyle) {
+/** 逐行排好字，算出实际墨迹范围 */
+async function layoutText(options: StickerTextStyle) {
   const content = options.text.trim() || ' '
   const style = await resolveFont(options.font, content)
   const spacing = (options.spacing / 100) * TEXT_SIZE
@@ -85,6 +85,19 @@ export async function renderStickerText(options: StickerTextStyle) {
   const pad = TEXT_SIZE * 0.08
   const width = right - left + pad * 2
   const height = bottom - top + pad * 2
+  return { style, lines, widest, left, top, right, bottom, pad, width, height }
+}
+
+/** 字号固定时这段文字占多大 */
+export async function measureStickerText(options: StickerTextStyle) {
+  const { width, height } = await layoutText(options)
+  return { width, height }
+}
+
+/** 文字先画成图片，之后和其他图层用同一套移动、旋转、描边逻辑 */
+export async function renderStickerText(options: StickerTextStyle) {
+  const { style, lines, widest, left, top, right, bottom, pad, width, height } =
+    await layoutText(options)
   const scale = Math.min(1, 2400 / Math.max(width, height))
   const canvas = createCanvas(width * scale, height * scale)
   const context = context2d(canvas)
