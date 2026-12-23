@@ -715,7 +715,7 @@ Worker 的外部邮件能力放在 `src/component/shared/external-email`，调�
 
 ### 16.13 公开端说明与投稿完成反馈（2026-10-01）
 
-`PilgrimageSubmissionDialog` 在弹窗头部展示备用邮件投稿说明，并提供 `mailto:dml4015@miles-dml.org` 链接。填写资料、上传照片和预览确认各步骤均可见，提交成功后隐藏。此说明覆盖弱网、网络策略等上传失败情况，不替代细分错误提示，也不把网络失败误判为文件过大。邮件需包含地点信息、照片及说明。
+`PilgrimageSubmissionDialog` 在弹窗头部展示备用邮件投稿说明，并提供 `mailto:contact@miles-dml.org` 链接。填写资料、上传照片和预览确认各步骤均可见，提交成功后隐藏。此说明覆盖弱网、网络策略等上传失败情况，不替代细分错误提示，也不把网络失败误判为文件过大。邮件需包含地点信息、照片及说明。
 
 `SubmissionResultPanel` 只在最终提交成功后展示成功状态、投稿编号及邮箱通知说明。移除保存查询凭证、刷新状态和页面投稿记录入口，不在本设备保存投稿凭证；页面挂载时清除旧版本的 `pilgrimage-submission-receipt`。草稿创建、幂等提交及服务端 `/status` 协议保持兼容，无需 Worker 或数据库变更。
 

@@ -353,6 +353,7 @@ import { useSiteInteraction } from '@/composables/site-interaction'
 import { usePageScroll } from '@/composables/page-scroll'
 import { usePageAnchorScroll } from '@/composables/usePageAnchorScroll'
 import { usePetOverlay } from '@/composables/pet'
+import { CONTACT_EMAIL } from '@/config/contact'
 
 type FieldName = 'email' | 'title' | 'content' | 'turnstile'
 type TurnstileStatus = 'loading' | 'ready' | 'failed'
@@ -366,7 +367,6 @@ const ROMAN = ['i.', 'ii.', 'iii.', 'iv.']
 /** 明信片左上角的“邮编”格子，空格是两组之间的间隔 */
 const ZIP = 'EOM 0001'.split('')
 const TITLE_MAX = 120
-const CONTACT_EMAIL = 'contact@miles-dml.org'
 const CONTENT_MAX = 2000
 const CHIP_SEPARATOR = '：'
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
