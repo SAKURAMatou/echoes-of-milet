@@ -98,6 +98,8 @@ export interface ComposeInput {
   backdrop: HTMLCanvasElement | null
   /** 已按画面比例生成好的纹理 */
   texture: HTMLCanvasElement | null
+  /** 一张照片都没有时画出浅色底，只用于预览 */
+  placeholder?: boolean
   layersOf: (photo: WallpaperPhoto, drawnEdge: number) => PhotoLayers
   imageOf: (sticker: WallpaperSticker, drawnEdge: number) => LayerImage
 }
@@ -149,7 +151,7 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
       const layers = layersOf(photo, Math.max(drawn.width, drawn.height))
       drawPlaced(context, layers.base, drawn)
       if (layers.subject) floating.push({ layer: layers.subject, photo, cell })
-    } else {
+    } else if (input.placeholder) {
       context.fillStyle = 'rgba(96, 113, 122, 0.16)'
       context.fillRect(cell.x, cell.y, cell.width, cell.height)
     }

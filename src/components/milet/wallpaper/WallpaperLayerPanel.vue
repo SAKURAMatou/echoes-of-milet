@@ -94,21 +94,25 @@
 
     <fieldset v-if="layers.length">
       <legend class="mb-2 text-[0.86rem] font-bold">{{ text.layer.list }}</legend>
-      <ul ref="listRef" class="grid max-h-[17rem] gap-1 overflow-y-auto">
+      <ul ref="listRef" class="relative grid max-h-[17rem] gap-1 overflow-y-auto">
         <li
-          v-for="layer in [...layers].reverse()"
+          v-for="(layer, row) in [...layers].reverse()"
           :key="layer.id"
+          data-sort
           class="flex items-center gap-1 rounded-control border px-1.5 py-1"
-          :class="
+          :class="[
             layer.id === activeId
               ? 'border-echo-teal bg-echo-teal/8'
-              : 'border-transparent hover:bg-echo-mist/60'
-          "
+              : 'border-transparent hover:bg-echo-mist/60',
+            dragging === row ? 'bg-white shadow-md' : '',
+          ]"
         >
           <button
             type="button"
-            class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
+            class="flex min-w-0 flex-1 cursor-grab select-none items-center gap-2.5 text-left"
+            :class="dragging === row ? 'cursor-grabbing' : ''"
             data-row
+            @pointerdown="onPointerDown($event, row)"
             :aria-pressed="layer.id === activeId"
             @click="activeId = layer.id === activeId ? null : layer.id"
           >
@@ -309,6 +313,7 @@ import { useWallpaperText } from '@/composables/lang/wallpaper'
 import type { CompositionId } from '@/composables/wallpaper/compositions'
 import { MIN_SIZE } from '@/composables/wallpaper/stickers'
 import type { WallpaperBlend, WallpaperSticker } from '@/composables/wallpaper/types'
+import { useSortable } from '@/composables/wallpaper/useSortable'
 import WallpaperOutlineFields from './WallpaperOutlineFields.vue'
 import WallpaperSegmented from './WallpaperSegmented.vue'
 import WallpaperSlider from './WallpaperSlider.vue'
@@ -394,6 +399,7 @@ const emit = defineEmits<{
   'refine-mask': []
   duplicate: []
   remove: []
+  dragging: [active: boolean]
 }>()
 const activeId = defineModel<string | null>('activeId', { required: true })
 /** 之后抠人物都用精细模型 */
@@ -413,6 +419,12 @@ const sections = computed(() => [
 
 // 在画面上点选图层后，列表里对应的一行也要看得到
 const listRef = ref<HTMLElement | null>(null)
+/** 列表最上面一行是最上层，和图层数组的顺序相反 */
+const { dragging, onPointerDown } = useSortable({
+  container: listRef,
+  move: (from, to) => emit('reorder', from - to, props.layers[props.layers.length - 1 - from].id),
+  onDragging: (value) => emit('dragging', value),
+})
 watch(activeId, async () => {
   await nextTick()
   const row = listRef.value?.querySelector<HTMLElement>('[aria-pressed="true"][data-row]')

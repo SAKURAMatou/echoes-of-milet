@@ -1,6 +1,11 @@
 <template>
-  <article class="px-4 py-6 text-echo-text sm:px-6 lg:px-8 lg:py-9">
-    <header class="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:mb-4">
+  <!-- 左右分栏时整页固定在一屏内：画面不动，只有右侧选项滚动；窗口太矮时才恢复整页滚动 -->
+  <article
+    class="px-4 py-6 text-echo-text sm:px-6 lg:px-8 lg:py-9 xl:flex xl:h-[calc(100dvh-5.25rem)] xl:min-h-[36rem] xl:flex-col xl:pb-4 xl:pt-5"
+  >
+    <header
+      class="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:mb-4 xl:mb-4 xl:shrink-0 xl:flex-nowrap"
+    >
       <div>
         <div class="text-[0.76rem] font-bold uppercase tracking-[0.16em] text-echo-teal">
           <RouterLink
@@ -11,18 +16,20 @@
           / wallpaper
         </div>
         <h1
-          class="mt-1.5 font-serif text-[clamp(1.9rem,5vw,2.9rem)] leading-tight text-echo-text-strong"
+          class="mt-1.5 font-serif text-[clamp(1.9rem,5vw,2.9rem)] leading-tight text-echo-text-strong xl:mt-0.5 xl:text-[2rem]"
         >
           {{ text.title }}
         </h1>
-        <p class="mt-2 max-w-[640px] text-[0.92rem] leading-[1.8] text-echo-muted">
+        <p
+          class="mt-2 max-w-[640px] text-[0.92rem] leading-[1.8] text-echo-muted xl:mt-1 xl:max-w-none xl:text-[0.84rem] xl:leading-relaxed"
+        >
           {{ text.lead }}
         </p>
         <p v-if="!unsupported" class="mt-1 text-[0.8rem] font-bold text-echo-teal-deep lg:hidden">
           {{ text.mode.phoneHint }}
         </p>
       </div>
-      <div v-if="!unsupported" class="flex gap-2">
+      <div v-if="!unsupported" class="flex gap-2 xl:shrink-0 xl:whitespace-nowrap">
         <WallpaperToolButton
           row
           class="px-3.5"
@@ -50,23 +57,27 @@
     <Teleport v-if="!unsupported" to="body" :disabled="!expanded">
       <div
         :class="
-          expanded ? 'fixed inset-0 z-[120] overflow-auto bg-white px-6 py-4 text-echo-text' : ''
+          expanded
+            ? 'fixed inset-0 z-[120] overflow-auto bg-white px-6 py-4 text-echo-text'
+            : 'xl:min-h-0 xl:flex-1'
         "
       >
         <div
           class="grid gap-5 lg:gap-7"
           :class="
-            expanded ? 'lg:grid-cols-[minmax(0,1fr)_400px]' : 'xl:grid-cols-[minmax(0,1fr)_380px]'
+            expanded
+              ? 'lg:h-full lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[minmax(0,1fr)]'
+              : 'xl:h-full xl:grid-cols-[minmax(0,1fr)_380px] xl:grid-rows-[minmax(0,1fr)]'
           "
         >
           <!-- 画面：手机上吸顶，调参数时始终能看到结果 -->
           <section
             ref="stageSectionRef"
-            class="z-10 max-lg:sticky max-lg:top-16 max-lg:-mx-4 max-lg:border-b max-lg:border-echo-line-soft max-lg:bg-white max-lg:px-4 max-lg:py-2 lg:sticky lg:self-start"
+            class="z-10 max-lg:sticky max-lg:top-16 max-lg:-mx-4 max-lg:border-b max-lg:border-echo-line-soft max-lg:bg-white max-lg:px-4 max-lg:py-2"
             :class="
               expanded
-                ? ''
-                : 'lg:max-xl:top-0 lg:max-xl:bg-white lg:max-xl:pb-2 lg:max-xl:pt-4 xl:top-4'
+                ? 'lg:flex lg:min-h-0 lg:flex-col'
+                : 'lg:max-xl:sticky lg:max-xl:top-0 lg:max-xl:bg-white lg:max-xl:pb-2 lg:max-xl:pt-4 xl:flex xl:min-h-0 xl:flex-col'
             "
           >
             <div
@@ -74,10 +85,10 @@
               class="flex items-center justify-center"
               :class="
                 expanded
-                  ? 'h-[calc(100dvh-108px)]'
+                  ? 'h-[60dvh] lg:h-auto lg:min-h-0 lg:flex-1'
                   : device === 'phone'
-                    ? 'h-[44dvh] xl:h-[min(68dvh,760px)]'
-                    : 'max-h-[60dvh] lg:max-xl:max-h-[44dvh]'
+                    ? 'h-[44dvh] xl:h-auto xl:min-h-0 xl:flex-1'
+                    : 'max-h-[60dvh] lg:max-xl:max-h-[44dvh] xl:max-h-none xl:min-h-0 xl:shrink'
               "
               :style="
                 device === 'pc' && !expanded
@@ -93,7 +104,7 @@
                 <canvas
                   ref="stageRef"
                   class="block h-full w-full"
-                  :class="hasContent ? 'cursor-grab touch-none active:cursor-grabbing' : ''"
+                  :class="editable ? 'cursor-grab touch-none active:cursor-grabbing' : ''"
                   role="img"
                   :aria-label="text.title"
                   @pointerdown="onPointerDown"
@@ -122,8 +133,21 @@
                     :d="activeOutline"
                   />
                 </svg>
+                <WallpaperCellOverlay
+                  v-if="editable && mode === 'grid' && !screenPreview && !activeSticker"
+                  :cells="rects"
+                  :width="size.width"
+                  :height="size.height"
+                  :scale="stage.scale"
+                  :photos="photos"
+                  :handles="dividerHandles"
+                  :active="activeCell"
+                  @add="addToCell"
+                  @swap="swapPhotos"
+                  @dragging="overlayDragging = $event"
+                />
                 <WallpaperStageOverlay
-                  v-if="hasContent && !screenPreview"
+                  v-if="editable && !screenPreview"
                   :width="stage.width"
                   :height="stage.height"
                   :margin="settings.margin"
@@ -131,7 +155,7 @@
                   :layout="activeLayout"
                   :show-dividers="!activeSticker"
                   :sticker="activeSticker?.visible ? activeSticker : null"
-                  @layout="layout = $event"
+                  @layout="customize"
                   @open="openDividerPanel"
                   @sticker="transformSticker"
                   @dragging="overlayDragging = $event"
@@ -165,7 +189,7 @@
                   <span class="text-[0.74rem] text-echo-muted">{{ text.draft.replaceNote }}</span>
                 </div>
                 <div
-                  v-else-if="mode === 'grid' ? !photos.length : !stickers.length && !backdropShown"
+                  v-else-if="mode === 'grid' ? !editable : !stickers.length && !backdropShown"
                   class="pointer-events-none absolute inset-0 grid place-content-center justify-items-center gap-2.5 p-4 text-center text-sm text-echo-muted [text-wrap:balance]"
                 >
                   <p>
@@ -296,7 +320,10 @@
             </p>
           </section>
 
-          <section class="min-w-0">
+          <section
+            class="min-w-0"
+            :class="expanded ? 'lg:flex lg:min-h-0 lg:flex-col' : 'xl:flex xl:min-h-0 xl:flex-col'"
+          >
             <WallpaperSegmented
               class="mb-2.5 max-lg:hidden"
               :model-value="mode"
@@ -326,7 +353,7 @@
               <WallpaperSegmented v-model="format" :items="FORMATS" :label="text.format" />
             </div>
             <div
-              class="mb-5 grid auto-cols-fr grid-flow-col border-b border-echo-line-soft"
+              class="mb-3 grid auto-cols-fr grid-flow-col border-b border-echo-line-soft"
               role="tablist"
               :aria-label="text.title"
             >
@@ -361,42 +388,25 @@
 
             <div
               id="wallpaper-panel"
-              class="grid gap-5"
+              ref="panelRef"
+              class="grid content-start gap-5"
+              :class="PANEL_SCROLL[expanded ? 'expanded' : 'page']"
               role="tabpanel"
               :aria-labelledby="`wallpaper-tab-${activeTab}`"
             >
-              <!-- 当前照片：除“版式”外的标签页都要知道正在改哪一张 -->
-              <div v-if="photos.length" class="flex flex-wrap items-center gap-2">
-                <button
-                  v-for="(photo, index) in photos"
-                  :key="photo.id"
-                  type="button"
-                  class="relative h-16 w-14 cursor-pointer overflow-hidden rounded-control"
-                  :class="
-                    index === activeIndex ? 'ring-3 ring-echo-teal' : 'opacity-75 hover:opacity-100'
-                  "
-                  :aria-label="`${index + 1}. ${photo.name}`"
-                  :aria-pressed="index === activeIndex"
-                  @click="activeIndex = index"
-                >
-                  <WallpaperThumb :source="photo.preview" />
-                  <span
-                    v-if="photo.maskStatus === 'loading'"
-                    class="absolute inset-0 animate-pulse bg-white/60"
-                  ></span>
-                </button>
-                <button
-                  v-if="photos.length < maxPhotos && activeTab !== 'photos'"
-                  type="button"
-                  class="grid h-16 w-14 cursor-pointer place-items-center rounded-control border border-dashed border-echo-line text-echo-teal-deep hover:border-echo-teal hover:bg-echo-mist/60 disabled:opacity-40"
-                  :disabled="loadingPhotos"
-                  :aria-label="text.addMore"
-                  :title="text.addMore"
-                  @click="activeTab = 'photos'"
-                >
-                  <WallpaperIcon name="plus" class="h-5 w-5" />
-                </button>
-              </div>
+              <!-- 当前照片：每个标签页都要知道正在改哪一张 -->
+              <WallpaperPhotoStrip
+                v-if="photos.length"
+                :active="activeIndex"
+                :photos="photos"
+                :can-add="photos.length < maxPhotos && activeTab !== 'photos'"
+                :loading="loadingPhotos"
+                :note="mode === 'grid' ? text.photoOrder : text.layerOrder"
+                @update:active="selectPhoto"
+                @add="activeTab = 'photos'"
+                @move="movePhoto"
+                @dragging="onSort"
+              />
 
               <template v-if="activeTab === 'photos'">
                 <div class="grid gap-2">
@@ -430,6 +440,20 @@
                   <div v-if="active" class="grid grid-cols-3 gap-1.5">
                     <WallpaperToolButton
                       row
+                      icon="earlier"
+                      :label="text.moveEarlier"
+                      :disabled="activeIndex === 0"
+                      @click="(movePhoto(activeIndex, activeIndex - 1), recomposeLayers())"
+                    />
+                    <WallpaperToolButton
+                      row
+                      icon="later"
+                      :label="text.moveLater"
+                      :disabled="activeIndex === photos.length - 1"
+                      @click="(movePhoto(activeIndex, activeIndex + 1), recomposeLayers())"
+                    />
+                    <WallpaperToolButton
+                      row
                       icon="remove"
                       :label="text.remove"
                       @click="removeActive"
@@ -438,10 +462,10 @@
                 </div>
                 <template v-else-if="active">
                   <p
-                    v-if="photos.length > MAX_PHOTOS"
+                    v-if="photos.length > gridMax"
                     class="rounded-control bg-echo-paper px-3 py-2 text-[0.82rem]"
                   >
-                    {{ fillText(text.mode.extraPhotos, { max: MAX_PHOTOS }) }}
+                    {{ fillText(text.mode.extraPhotos, { max: gridMax }) }}
                   </p>
                   <WallpaperSlider
                     v-model="activeZoom"
@@ -486,14 +510,14 @@
                       icon="earlier"
                       :label="text.moveEarlier"
                       :disabled="activeIndex === 0"
-                      @click="move(-1)"
+                      @click="movePhoto(activeIndex, activeIndex - 1)"
                     />
                     <WallpaperToolButton
                       row
                       icon="later"
                       :label="text.moveLater"
                       :disabled="activeIndex === photos.length - 1"
-                      @click="move(1)"
+                      @click="movePhoto(activeIndex, activeIndex + 1)"
                     />
                     <WallpaperToolButton
                       row
@@ -682,6 +706,7 @@
                 @add-image="addImageSticker"
                 @compose="composeLayers"
                 @reorder="reorderSticker"
+                @dragging="overlayDragging = $event"
                 @fill="fillSticker"
                 @center="centerSticker"
                 @edit-mask="editLayerMask"
@@ -723,7 +748,8 @@
                   ref="dividerPanelRef"
                   v-if="activeDividerId"
                   v-model:selected="activeDividerId"
-                  v-model:layout="layout"
+                  :layout="layout"
+                  @update:layout="customize"
                 />
                 <fieldset>
                   <legend class="mb-2 text-[0.86rem]">{{ text.layouts }}</legend>
@@ -750,6 +776,15 @@
                   </div>
                   <p class="mt-2.5 text-[0.8rem] text-echo-muted">{{ text.dividerHint }}</p>
                 </fieldset>
+                <WallpaperCellPanel
+                  :layout="layout"
+                  :active="activeCell"
+                  :max="gridMax"
+                  :ratio="size.width / size.height"
+                  @layout="customize"
+                  @random="randomizeLayout"
+                  @remove="removeActiveCell"
+                />
                 <WallpaperSlider
                   v-model="settings.gap"
                   :label="text.gap"
@@ -886,6 +921,9 @@ import EchoButton from '@/components/interaction/EchoButton.vue'
 import WallpaperAlbumPicker, {
   type AlbumImage,
 } from '@/components/milet/wallpaper/WallpaperAlbumPicker.vue'
+import WallpaperCellOverlay from '@/components/milet/wallpaper/WallpaperCellOverlay.vue'
+import WallpaperCellPanel from '@/components/milet/wallpaper/WallpaperCellPanel.vue'
+import WallpaperPhotoStrip from '@/components/milet/wallpaper/WallpaperPhotoStrip.vue'
 import WallpaperBackdropPanel from '@/components/milet/wallpaper/WallpaperBackdropPanel.vue'
 import WallpaperDialog from '@/components/milet/wallpaper/WallpaperDialog.vue'
 import WallpaperGuide from '@/components/milet/wallpaper/WallpaperGuide.vue'
@@ -909,12 +947,27 @@ import {
   exportWallpaper,
   type WallpaperFormat,
 } from '@/composables/wallpaper/composeWallpaper'
-import { insideCell, resolveCells } from '@/composables/wallpaper/dividers'
+import {
+  countCells,
+  growLayout,
+  randomLayout,
+  removeCell,
+  swapCells,
+  transposeLayout,
+  type LineStyle,
+} from '@/composables/wallpaper/cells'
+import {
+  dividerMiddles,
+  insideCell,
+  layoutArea,
+  resolveCells,
+} from '@/composables/wallpaper/dividers'
 import { createHistory } from '@/composables/wallpaper/history'
 import {
   framePhoto,
   layoutsFor,
   MAX_PHOTOS,
+  MAX_TOUCH_PHOTOS,
   panPhoto,
   placePhoto,
   WALLPAPER_SIZES,
@@ -995,6 +1048,12 @@ const FORMATS: { id: WallpaperFormat; label: string }[] = [
   { id: 'image/jpeg', label: 'JPEG' },
   { id: 'image/png', label: 'PNG' },
 ]
+/** 左右分栏时选项区自己滚动；底部渐隐提示下面还有内容 */
+const PANEL_SCROLL = {
+  page: 'xl:-mx-2 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain xl:px-2 xl:pb-7 xl:pt-1 xl:[mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] xl:[scrollbar-color:rgba(49,127,141,0.36)_transparent] xl:[scrollbar-width:thin]',
+  expanded:
+    'lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:px-2 lg:pb-7 lg:pt-1 lg:[mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] lg:[scrollbar-color:rgba(49,127,141,0.36)_transparent] lg:[scrollbar-width:thin]',
+}
 const TONES = ['brightness', 'contrast', 'saturation', 'warmth'] as const
 /** 预览按屏幕像素绘制即可，单张照片不需要更大 */
 const PREVIEW_EDGE = 960
@@ -1015,10 +1074,13 @@ const sizeId = ref(WALLPAPER_SIZES.phone[0].id)
 const deviceSize = shallowRef<{ device: WallpaperDevice; width: number; height: number } | null>(
   null,
 )
+/** 选用的内置版式；-1 表示自己改过，加减照片时在原来的基础上调整 */
 const layoutIndex = ref(0)
-/** 当前版式，拖动分割线后会偏离模板 */
 const layout = shallowRef<WallpaperLayout>(layoutsFor('phone', 1)[0])
 const activeDividerId = ref<string | null>(null)
+/** 点选了还没有照片的格子 */
+const emptyCell = ref<number | null>(null)
+const gridMax = ref(MAX_PHOTOS)
 const mode = ref<WallpaperMode>('grid')
 /** 占满整个窗口编辑，只在电脑上提供 */
 const expanded = ref(false)
@@ -1045,6 +1107,7 @@ const messages = ref<string[]>([])
 const result = shallowRef<{ url: string; file: File } | null>(null)
 const canShare = ref(false)
 const unsaved = ref(false)
+const panelRef = ref<HTMLElement | null>(null)
 const stageSectionRef = ref<HTMLElement | null>(null)
 const dividerPanelRef = ref<{ $el: HTMLElement } | null>(null)
 const stageRef = ref<HTMLCanvasElement | null>(null)
@@ -1082,7 +1145,7 @@ const modes = computed(() =>
 const devices = computed(() =>
   (['phone', 'pc'] as const).map((id) => ({ id, label: text.value[id] })),
 )
-const maxPhotos = computed(() => (mode.value === 'layers' ? MAX_LAYER_PHOTOS : MAX_PHOTOS))
+const maxPhotos = computed(() => (mode.value === 'layers' ? MAX_LAYER_PHOTOS : gridMax.value))
 const activeLayout = computed(() => (mode.value === 'grid' ? layout.value : null))
 
 const {
@@ -1097,6 +1160,7 @@ const {
   addImage: addImageSticker,
   addText,
   compose: composeLayers,
+  recompose: recomposeLayers,
   transform: transformSticker,
   fill: fillSticker,
   center: centerSticker,
@@ -1131,6 +1195,10 @@ const backdropShown = computed(
 const hasContent = computed(
   () => photos.value.length > 0 || stickers.value.length > 0 || backdropShown.value,
 )
+/** 还没有照片时也可以先切好格子 */
+const editable = computed(
+  () => hasContent.value || (mode.value === 'grid' && countCells(layout.value) > 1),
+)
 const stage = computed(() => {
   const scale = Math.min(stageBox.width / size.value.width, stageBox.height / size.value.height)
   return { width: size.value.width * scale, height: size.value.height * scale, scale }
@@ -1140,8 +1208,19 @@ const rects = computed(() =>
   resolveCells(activeLayout.value, size.value.width, size.value.height, settings),
 )
 
+const dividerHandles = computed(() =>
+  dividerMiddles(
+    activeLayout.value,
+    layoutArea(size.value.width, size.value.height, settings.margin),
+  ),
+)
+const activeCell = computed(() => {
+  const empty = emptyCell.value
+  const valid = empty !== null && empty >= photos.value.length && empty < rects.value.length
+  return valid ? empty : activeIndex.value
+})
 const activeOutline = computed(() =>
-  active.value && photos.value.length > 1 ? rects.value[activeIndex.value]?.path : undefined,
+  rects.value.length > 1 ? rects.value[activeCell.value]?.path : undefined,
 )
 
 const lowResolution = computed<(number | string)[]>(() => {
@@ -1304,6 +1383,7 @@ function draw() {
       layout: activeLayout.value,
       photos: photos.value,
       settings,
+      placeholder: !editable.value,
       imageOf: (sticker, drawnEdge) => stickerCache.get(effects, sticker, drawnEdge),
       layersOf: (photo) => {
         // 拖动和换版式不会改变单张照片的效果，命中缓存就不用重算
@@ -1434,11 +1514,14 @@ function commitHistory() {
   queueDraft()
 }
 
+/** 手还按着，画面处在拖动的中间状态 */
+const handling = () => pointers.size > 0 || overlayDragging.value
+
 /** 停手一小会儿才记一步，拖一次滑块不会产生几十步 */
 function queueCommit() {
   window.clearTimeout(commitTimer)
   commitTimer = window.setTimeout(() => {
-    if (pointers.size || overlayDragging.value) queueCommit()
+    if (handling()) queueCommit()
     else commitHistory()
   }, 350)
 }
@@ -1538,7 +1621,9 @@ let draftQueue: Promise<boolean> = Promise.resolve(true)
 
 function queueDraft() {
   window.clearTimeout(draftTimer)
-  if (unsaved.value && !restoring.value) draftTimer = window.setTimeout(flushDraft, 1200)
+  if (!unsaved.value || restoring.value) return
+  // 存草稿会先记一步撤销，拖动途中先不存
+  draftTimer = window.setTimeout(() => (handling() ? queueDraft() : void flushDraft()), 1200)
 }
 
 /** 立即存一次，返回是否已经安全存下 */
@@ -1665,7 +1750,7 @@ async function addPhotos(sources: { name: string; load: () => Promise<WallpaperP
         }
         loadedPhotos.set(photo.id, photo)
         photos.value.push(photo)
-        chooseLayout(0)
+        fitLayout()
         activeIndex.value = photos.value.length - 1
         if (mode.value === 'grid' && preset && preset !== 'plain')
           applyPreset(preset, photos.value, settings)
@@ -1715,6 +1800,10 @@ function onDrop(event: DragEvent) {
   dropping.value = false
   if (!carriesFiles(event)) return
   event.preventDefault()
+  // 直接拖到某个空格子上，就放进那一格
+  const cell =
+    mode.value === 'grid' && event.target === stageRef.value ? cellAt(stagePoint(event)) : -1
+  if (cell >= photos.value.length) reserveCell(cell)
   void addPhotoFiles([...event.dataTransfer!.files])
 }
 
@@ -1767,21 +1856,34 @@ async function addTiles(sources: { name: string; load: () => Promise<WallpaperTi
   }
 }
 
-function removeActive() {
-  const [removed] = photos.value.splice(activeIndex.value, 1)
-  if (!removed) return
-  layerCache.delete(removed.id)
-  chooseLayout(0)
-  activeIndex.value = Math.max(0, Math.min(activeIndex.value, photos.value.length - 1))
+function selectPhoto(index: number) {
+  activeIndex.value = index
+  emptyCell.value = null
 }
 
-function move(step: -1 | 1) {
-  const from = activeIndex.value
-  const to = from + step
-  if (to < 0 || to >= photos.value.length) return
+function removeActive() {
+  const index = activeIndex.value
+  const [removed] = photos.value.splice(index, 1)
+  if (!removed) return
+  layerCache.delete(removed.id)
+  if (layoutIndex.value >= 0) chooseLayout(0)
+  // 自己改过的版式只收掉这一格，其余保持不变
+  else if (index < countCells(layout.value)) customize(removeCell(layout.value, index))
+  selectPhoto(Math.max(0, Math.min(index, photos.value.length - 1)))
+}
+
+function movePhoto(from: number, to: number) {
   const list = photos.value
-  ;[list[from], list[to]] = [list[to], list[from]]
-  activeIndex.value = to
+  if (!list[from] || !list[to]) return
+  const chosen = active.value
+  list.splice(to, 0, ...list.splice(from, 1))
+  selectPhoto(Math.max(0, chosen ? list.indexOf(chosen) : 0))
+}
+
+/** 拖动缩略图的途中不记撤销；松手后，刚生成的一键构图按新顺序重排 */
+function onSort(value: boolean) {
+  overlayDragging.value = value
+  if (!value) recomposeLayers()
 }
 
 function recenter() {
@@ -1964,9 +2066,73 @@ function chooseMode(value: WallpaperMode) {
 
 function chooseLayout(index: number) {
   layoutIndex.value = index
-  layout.value = layoutsFor(device.value, photos.value.length)[index]
+  layout.value = layoutsFor(device.value, Math.min(gridMax.value, photos.value.length))[index]
+  activeDividerId.value = null
+  emptyCell.value = null
+}
+
+/** 改成自己的版式：拖过分割线、切过格子、随机生成的都算 */
+function customize(next: WallpaperLayout) {
+  layout.value = next
+  layoutIndex.value = -1
+}
+
+/** 照片变多后保证每张都有格子：先用空格子，不够时再切开最大的一格 */
+function fitLayout() {
+  emptyCell.value = null
+  const count = Math.min(gridMax.value, photos.value.length)
+  if (countCells(layout.value) >= count) return
+  let next: WallpaperLayout | null = layoutIndex.value < 0 ? layout.value : null
+  while (next !== null && countCells(next) < count) {
+    next = growLayout(next, size.value.width / size.value.height)
+  }
+  if (next === null) chooseLayout(0)
+  else customize(next)
+}
+
+function randomizeLayout(style: LineStyle) {
+  const shapes = photos.value.map(({ source, placement }) =>
+    placement.quarter % 180 ? source.height / source.width : source.width / source.height,
+  )
+  const ratio = size.value.width / size.value.height
+  customize(randomLayout(countCells(layout.value), ratio, shapes, style))
   activeDividerId.value = null
 }
+
+function removeActiveCell() {
+  if (activeCell.value < photos.value.length) {
+    layoutIndex.value = -1
+    removeActive()
+    return
+  }
+  customize(removeCell(layout.value, activeCell.value))
+  emptyCell.value = null
+  activeDividerId.value = null
+}
+
+/** 空格子按编号依次放照片，把点中的这一格换到最前面 */
+function reserveCell(cell: number) {
+  if (cell !== photos.value.length) customize(swapCells(layout.value, cell, photos.value.length))
+  emptyCell.value = photos.value.length
+}
+
+function addToCell(cell: number) {
+  reserveCell(cell)
+  activeTab.value = 'photos'
+  fileInputRef.value?.click()
+}
+
+function swapPhotos(from: number, to: number) {
+  const list = photos.value
+  if (list[to]) {
+    ;[list[from], list[to]] = [list[to], list[from]]
+    selectPhoto(to)
+  } else customize(swapCells(layout.value, from, to))
+}
+
+watch(activeTab, () => {
+  if (panelRef.value) panelRef.value.scrollTop = 0
+})
 
 /** 手机上画面吸顶，设置面板可能在屏幕外或被画面挡住，滚到画面正下方 */
 async function openDividerPanel() {
@@ -1974,7 +2140,11 @@ async function openDividerPanel() {
   await nextTick()
   const panel = dividerPanelRef.value?.$el.getBoundingClientRect()
   const stageBox = stageSectionRef.value?.getBoundingClientRect()
-  if (!panel || !stageBox || stageBox.right <= panel.left) return
+  if (!panel || !stageBox) return
+  if (stageBox.right <= panel.left) {
+    panelRef.value?.scrollTo({ top: 0 })
+    return
+  }
   // 画面还没吸顶时，滚动后会停在 64px 的页头下方
   const stageBottom = Math.min(stageBox.top, 64) + stageBox.height
   if (panel.top >= stageBottom && panel.bottom <= window.innerHeight) return
@@ -1997,9 +2167,12 @@ const chosenSize = computed({
 })
 
 function chooseDevice(value: WallpaperDevice) {
+  if (value === device.value) return
   resize(() => {
     device.value = value
-    chooseLayout(0)
+    // 自己改的版式留着，左右分的改成上下分
+    if (layoutIndex.value < 0) customize(transposeLayout(layout.value))
+    else chooseLayout(0)
     sizeId.value = deviceSize.value?.device === value ? 'device' : WALLPAPER_SIZES[value][0].id
   })
 }
@@ -2036,7 +2209,7 @@ function stickerAt(point: { x: number; y: number }) {
 }
 
 function onPointerDown(event: PointerEvent) {
-  if (!hasContent.value || event.button !== 0) return
+  if (!editable.value || event.button !== 0) return
   stageRef.value?.setPointerCapture(event.pointerId)
   const point = stagePoint(event)
   if (!pointers.size) {
@@ -2049,7 +2222,8 @@ function onPointerDown(event: PointerEvent) {
       loose = { x: sticker.x, y: sticker.y }
     }
     const index = sticker ? -1 : cellAt(point)
-    if (index >= 0 && photos.value[index]) activeIndex.value = index
+    if (index >= 0 && photos.value[index]) selectPhoto(index)
+    else if (index >= 0) emptyCell.value = index
   }
   pointers.set(event.pointerId, point)
 }
@@ -2098,7 +2272,7 @@ function onPointerMove(event: PointerEvent) {
     return
   }
   const rect = rects.value[activeIndex.value]
-  if (!previous || !active.value || !rect) return
+  if (!previous || !active.value || !rect || activeCell.value !== activeIndex.value) return
   const point = stagePoint(event)
   const dx = point.x - previous.x
   const dy = point.y - previous.y
@@ -2139,7 +2313,7 @@ function onWheel(event: WheelEvent) {
   const photo = photos.value[index]
   if (!point || !photo) return
   event.preventDefault()
-  activeIndex.value = index
+  selectPhoto(index)
   zoomPhoto(photo, rects.value[index], Math.exp(-event.deltaY * 0.0012), point.x, point.y)
 }
 
@@ -2232,7 +2406,12 @@ onMounted(() => {
     width: Math.round((own === 'phone' ? short : long) * limit),
     height: Math.round((own === 'phone' ? long : short) * limit),
   }
-  chooseDevice(own)
+  if (window.matchMedia('(pointer: coarse)').matches) gridMax.value = MAX_TOUCH_PHOTOS
+  resize(() => {
+    device.value = own
+    chooseLayout(0)
+    sizeId.value = 'device'
+  })
 
   resizeObserver = new ResizeObserver(([entry]) => {
     stageBox.width = entry.contentRect.width

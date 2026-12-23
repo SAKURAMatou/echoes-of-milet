@@ -31,6 +31,13 @@ const ICONS = {
   recenter: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 3v3M12 18v3M3 12h3M18 12h3',
   front: 'M12 19V8M7 13l5-5 5 5M5 4h14',
   plus: 'M12 5v14M5 12h14',
+  move: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
+  cutX: 'M4 5h16v14H4zM12 3v18',
+  cutY: 'M4 5h16v14H4zM2 12h20',
+  cutSlant: 'M4 5h16v14H4zM15 3 9 21',
+  line: 'M4 5h16v14H4zM10 5v14M10 11h10',
+  slant: 'M4 5h16v14H4zM13 5 9 19M11.5 11 20 9',
+  curve: 'M4 5h16v14H4zM9 5q5 7 0 14M12 11h8',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.5h.01',
   restart: 'M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5',
 } as const

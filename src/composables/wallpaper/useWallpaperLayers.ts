@@ -174,7 +174,20 @@ export function useWallpaperLayers(options: Options) {
       Object.assign(options.settings, composition.settings)
       if (composition.tiles) options.tiles.value = composition.tiles
       activeId.value = null
+      composed = { id, key: layersKey() }
     })
+
+  /** 刚生成、还没动过的一键构图；照片换了顺序就按新顺序重新生成，手动改过的不动 */
+  let composed: { id: CompositionId; key: string } | null = null
+  const layersKey = () =>
+    JSON.stringify([
+      mode.value,
+      lists.layers.map((item) => ({ ...item, source: null })),
+      options.settings,
+    ])
+  function recompose() {
+    if (composed && composed.key === layersKey()) void compose(composed.id)
+  }
 
   function transform(nextSize: number, rotation: number) {
     if (!activeSticker.value) return
@@ -244,6 +257,7 @@ export function useWallpaperLayers(options: Options) {
     addImage,
     addText,
     compose,
+    recompose,
     transform,
     fill,
     center,

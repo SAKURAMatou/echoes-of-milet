@@ -1,3 +1,4 @@
+import { randomLayout, seededRandom, type LineStyle } from './cells'
 import { cellSpan, createSplit, type ResolvedCell } from './dividers'
 import type {
   WallpaperDevice,
@@ -8,7 +9,9 @@ import type {
   WallpaperSplit,
 } from './types'
 
-export const MAX_PHOTOS = 4
+/** 格子拼接最多几张照片；触屏设备内存小，少放一些 */
+export const MAX_PHOTOS = 9
+export const MAX_TOUCH_PHOTOS = 4
 
 export const WALLPAPER_SIZES: Record<WallpaperDevice, WallpaperSize[]> = {
   phone: [
@@ -95,8 +98,15 @@ const LAYOUTS: Record<WallpaperDevice, Record<number, WallpaperLayout[]>> = {
   },
 }
 
+/** 5 张以上不再逐个手写，用固定的随机种子生成，每次打开都一样 */
+const MANY_STYLES: LineStyle[] = ['line', 'line', 'line', 'slant', 'curve']
+
 export function layoutsFor(device: WallpaperDevice, count: number): WallpaperLayout[] {
-  return LAYOUTS[device][Math.min(MAX_PHOTOS, Math.max(1, count))]
+  const cells = Math.min(MAX_PHOTOS, Math.max(1, count))
+  const ratio = device === 'phone' ? 9 / 19.5 : 16 / 9
+  return (LAYOUTS[device][cells] ??= MANY_STYLES.map((style, index) =>
+    randomLayout(cells, ratio, [], style, seededRandom(cells * 31 + index * 7)),
+  ))
 }
 
 /** 照片在画布上的实际位置：以 centerX/centerY 为中心旋转 angle（弧度）后绘制 */

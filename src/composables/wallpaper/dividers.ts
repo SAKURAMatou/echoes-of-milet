@@ -397,6 +397,18 @@ export function layoutArea(width: number, height: number, margin: number) {
   return { margin: pixels, width: width - pixels * 2, height: height - pixels * 2 }
 }
 
+/** 每条分割线中间手柄的位置，和 layoutArea 用同一种单位 */
+export function dividerMiddles(layout: WallpaperLayout, area: ReturnType<typeof layoutArea>) {
+  return findDividers(layout).flatMap((line) => {
+    const span = dividerSpan(line)
+    if (!span) return []
+    const vertical = line.split.axis === 'x'
+    const along = area.margin + ((span[0] + span[1]) / 2) * (vertical ? area.height : area.width)
+    const across = dividerCurve(line, area)(along)
+    return [vertical ? { x: across, y: along } : { x: along, y: across }]
+  })
+}
+
 /** 换算成像素轮廓，按照片顺序返回；靠画布边缘的一侧不留间距，由外边距控制 */
 export function resolveCells(
   layout: WallpaperLayout,
