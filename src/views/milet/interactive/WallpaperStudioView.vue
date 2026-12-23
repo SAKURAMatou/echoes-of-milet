@@ -1527,6 +1527,7 @@ function draw() {
       photos: photos.value,
       settings,
       placeholder: !editable.value,
+      watermark: screenPreview.value && editable.value,
       imageOf: (sticker, drawnEdge) => stickerCache.get(effects, sticker, drawnEdge),
       layersOf: (photo) => {
         // 拖动和换版式不会改变单张照片的效果，命中缓存就不用重算
