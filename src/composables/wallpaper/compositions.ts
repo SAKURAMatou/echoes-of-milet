@@ -1,3 +1,5 @@
+import { fusionRows, groupSpots, overlapBands, splitRows, type PersonSpot } from './arrange'
+import { isPhotoTile, tileIdOf } from './design'
 import { photoCornerColors } from './photoSource'
 import type { PhotoEffectRenderer } from './photoEffects'
 import { createPhotoSticker, createSubjectSticker } from './stickers'
@@ -5,9 +7,10 @@ import { createTileFromPhoto } from './tiles'
 import type { WallpaperPhoto, WallpaperSettings, WallpaperSticker, WallpaperTile } from './types'
 
 /**
- * fusion：几张照片首尾相融；ghost：中间一张大的虚影，两侧是抠出来的人物；
+ * 四种构图都会用上全部照片，按张数安排位置。
+ * fusion：照片首尾相融，多了就分行；ghost：第一张做大的虚影，其余抠出人物围在周围；
  * moodboard：小图铺满背景，人物带柔和光边；
- * lineup：大理石底，几个人物并排，旁边淡入一张大头像
+ * lineup：大理石底，人物像合影一样站成一排或几排，旁边淡入一张大头像
  */
 export type CompositionId = 'fusion' | 'ghost' | 'moodboard' | 'lineup'
 
@@ -18,40 +21,73 @@ export interface Composition {
   tiles?: WallpaperTile[]
 }
 
-/** 拼贴里最多放几个人物 */
-export const MAX_PEOPLE = 6
-
-/** 群像里并排的人物；第一张留给大头像，只有一张照片时两处都用它 */
-export function lineupPhotos(photos: WallpaperPhoto[], wide: boolean) {
-  return photos.length > 1 ? photos.slice(1, wide ? 6 : 4) : photos.slice(0, 1)
-}
-
-/** 虚影构图里需要抠图的照片 */
+/** 第一张照片单独做大图，其余抠出人物；只有一张照片时两处都用它 */
 export function cutoutPhotos(photos: WallpaperPhoto[]) {
-  return photos.length > 1 ? photos.slice(1, 3) : photos.slice(0, 1)
+  return photos.length > 1 ? photos.slice(1) : photos.slice(0, 1)
 }
 
 export function fusionLayers(photos: WallpaperPhoto[], width: number, height: number): Composition {
-  const wide = width > height
-  const used = photos.slice(0, 3)
-  const count = used.length
-  // 每张照片占的长度比平分多一些，多出来的就是相融的部分
-  const share = count > 1 ? 1 / count + (count > 2 ? 0.08 : 0.12) : 1
-  const step = count > 1 ? (1 - share) / (count - 1) : 0
-  const fade = count > 1 ? ((share - step) / share) * 100 : 0
-  const bandWidth = wide ? width * share : width
-  const bandHeight = wide ? height : height * share
-  const layers = used.map((photo, index) => {
-    const center = index * step + share / 2
-    return Object.assign(createPhotoSticker(photo, bandWidth / bandHeight), {
-      x: wide ? center : 0.5,
-      y: wide ? 0.5 : center,
-      size: (Math.max(bandWidth, bandHeight) / Math.min(width, height)) * 100,
-      // 下层保持完整，上层渐隐，相融处才不会透出底色
-      [wide ? 'fadeLeft' : 'fadeTop']: index ? fade : 0,
-    })
+  const rows = fusionRows(photos.length, width, height)
+  const down = overlapBands(rows.length)
+  const layers: WallpaperSticker[] = []
+  rows.forEach((size, row) => {
+    const across = overlapBands(size)
+    const bandWidth = width * across.size
+    const bandHeight = height * down.size
+    for (let column = 0; column < size; column += 1) {
+      const photo = photos[layers.length]
+      layers.push(
+        Object.assign(createPhotoSticker(photo, bandWidth / bandHeight), {
+          x: across.centers[column],
+          y: down.centers[row],
+          size: (Math.max(bandWidth, bandHeight) / Math.min(width, height)) * 100,
+          // 下层保持完整，上层渐隐，相融处才不会透出底色
+          fadeLeft: column ? across.fade : 0,
+          fadeTop: row ? down.fade : 0,
+        }),
+      )
+    }
   })
   return { layers, settings: {} }
+}
+
+/** 按算好的位置放一个人物；底边压在位置的底边上，两侧按 bleed 允许稍微出画 */
+function standAt(
+  layer: WallpaperSticker,
+  spot: PersonSpot,
+  width: number,
+  height: number,
+  bleed = 0,
+) {
+  const { source } = layer
+  const scale = Math.min(
+    (height * spot.height) / source.height,
+    (width * spot.width) / source.width,
+  )
+  const half = (source.width * scale) / 2 / width
+  const edge = Math.min(0.5, half * (1 - bleed))
+  // 照片边缘截断身体的一侧会留下竖直硬边，朝画面内的那一侧渐隐掉
+  const { x: left, width: extent } = layer.region!
+  const x = Math.min(1 - edge, Math.max(edge, spot.x))
+  return Object.assign(layer, {
+    x,
+    y: spot.bottom - (source.height * scale) / 2 / height,
+    size: (Math.max(source.width, source.height) * scale * 100) / Math.min(width, height),
+    fadeLeft: left < 0.01 && x - half > 0.01 ? 14 : 0,
+    fadeRight: left + extent > 0.99 && x + half < 0.99 ? 14 : 0,
+    // 后排的底边悬在画面中间，前排没挡住的地方要淡掉
+    fadeBottom: spot.row ? 22 : 0,
+  })
+}
+
+/** 一排站几个人：太多会挤得很小，太少又要站很多排 */
+const perRow = (count: number, wide: boolean) => (wide ? (count > 8 ? 6 : 4) : count > 6 ? 4 : 3)
+
+/** 后排先画；同一排里越靠中间越在前面 */
+function stackOrder(items: { layer: WallpaperSticker; spot: PersonSpot }[]) {
+  return [...items]
+    .sort((a, b) => b.spot.row - a.spot.row || b.spot.depth - a.spot.depth)
+    .map(({ layer }) => layer)
 }
 
 export function ghostLayers(
@@ -81,26 +117,46 @@ export function ghostLayers(
     fadeBottom: 45,
   } satisfies Partial<WallpaperSticker>)
 
-  const cutouts = people.map((photo, index) => {
-    const layer = createSubjectSticker(renderer, photo, 'layers')
-    const { source } = layer
-    const scale = Math.min(
-      (height * (wide ? 0.94 : 0.52)) / source.height,
-      (width * (wide ? 0.46 : pair ? 0.66 : 0.9)) / source.width,
-    )
-    const x = pair ? [wide ? 0.21 : 0.3, wide ? 0.79 : 0.7][index] : wide ? 0.74 : 0.5
-    // 照片边缘截断身体的一侧会留下竖直硬边，朝画面内的那一侧渐隐掉
-    const { x: left, width: extent } = layer.region!
-    const cutLeft = left < 0.01
-    const cutRight = left + extent > 0.99
-    return Object.assign(layer, {
-      fadeLeft: cutLeft && x > 0.3 ? 16 : 0,
-      fadeRight: cutRight && x < 0.7 ? 16 : 0,
-      x,
-      y: 1 - (source.height * scale) / 2 / height,
-      size: (Math.max(source.width, source.height) * scale * 100) / short,
+  const beside = () =>
+    people.map((photo, index) => {
+      const layer = createSubjectSticker(renderer, photo, 'layers')
+      const { source } = layer
+      const scale = Math.min(
+        (height * (wide ? 0.94 : 0.52)) / source.height,
+        (width * (wide ? 0.46 : pair ? 0.66 : 0.9)) / source.width,
+      )
+      const x = pair ? [wide ? 0.21 : 0.3, wide ? 0.79 : 0.7][index] : wide ? 0.74 : 0.5
+      // 照片边缘截断身体的一侧会留下竖直硬边，朝画面内的那一侧渐隐掉
+      const { x: left, width: extent } = layer.region!
+      const cutLeft = left < 0.01
+      const cutRight = left + extent > 0.99
+      return Object.assign(layer, {
+        fadeLeft: cutLeft && x > 0.3 ? 16 : 0,
+        fadeRight: cutRight && x < 0.7 ? 16 : 0,
+        x,
+        y: 1 - (source.height * scale) / 2 / height,
+        size: (Math.max(source.width, source.height) * scale * 100) / short,
+      })
     })
-  })
+
+  // 三个人以上围成一圈，中间的矮一些，露出虚影的脸
+  const around = () => {
+    const spots = groupSpots(people.length, {
+      perRow: perRow(people.length, wide),
+      area: 1,
+      total: wide ? 0.92 : 0.56,
+      overlap: wide ? 1.5 : 1.9,
+    })
+    return stackOrder(
+      people.map((photo, index) => {
+        const spot = spots[index]
+        const tall = spot.height * (wide ? 0.62 + spot.depth * 0.38 : 0.86 + spot.depth * 0.14)
+        const layer = createSubjectSticker(renderer, photo, 'layers')
+        return { spot, layer: standAt(layer, { ...spot, height: tall }, width, height, 0.24) }
+      }),
+    )
+  }
+  const cutouts = people.length > 2 ? around() : beside()
 
   const [from, to] = photoCornerColors(people[0] ?? photos[0])
   return {
@@ -118,21 +174,38 @@ export function moodboardLayers(
 ): Composition {
   const wide = width > height
   const short = Math.min(width, height)
-  const people = photos.filter((photo) => photo.subject).slice(0, MAX_PEOPLE)
+  const people = photos.filter((photo) => photo.subject)
   const count = people.length
   // 横版中间一个最大，两侧一高一低；竖版左右交错往下排
-  const main = wide && count > 2 ? Math.floor(count / 2) : -1
+  const main = wide && count > 2 && count <= 6 ? Math.floor(count / 2) : -1
+  // 人多时分成几行，相邻的上下错开
+  const crowd = count > 6 ? splitRows(count, wide ? 2 : Math.ceil(count / 3)) : []
+  const crowdSpot = (index: number) => {
+    let row = 0
+    while (index >= crowd[row]) index -= crowd[row++]
+    const size = crowd[row]
+    const shift = (index % 2 ? 0.06 : -0.06) / crowd.length
+    return {
+      share: Math.min(0.6, 1.24 / crowd.length),
+      span: 1.35 / Math.max(...crowd),
+      x: (index + 0.5) / size,
+      y: (row + 0.5) / crowd.length + shift,
+    }
+  }
   const layers = people.map((photo, index) => {
     const layer = createSubjectSticker(renderer, photo, 'layers')
     const { source } = layer
-    const share = wide
-      ? index === main
-        ? 0.9
-        : count > 2
-          ? 0.6
-          : 0.82
-      : Math.min(0.56, 1.45 / count)
-    const span = wide ? Math.min(0.6, 1.3 / count) : count > 1 ? 0.64 : 0.9
+    const spot = crowd.length ? crowdSpot(index) : null
+    const share = spot
+      ? spot.share
+      : wide
+        ? index === main
+          ? 0.9
+          : count > 2
+            ? 0.6
+            : 0.82
+        : Math.min(0.56, 1.45 / count)
+    const span = spot ? spot.span : wide ? Math.min(0.6, 1.3 / count) : count > 1 ? 0.64 : 0.9
     const scale = Math.min((height * share) / source.height, (width * span) / source.width)
     const halfWidth = (source.width * scale) / 2 / width
     const halfHeight = (source.height * scale) / 2 / height
@@ -143,8 +216,8 @@ export function moodboardLayers(
     const keep = (value: number, half: number) =>
       half > 0.47 ? 0.5 : Math.min(0.97 - half, Math.max(0.03 + half, value))
     return Object.assign(layer, {
-      x: keep(x, halfWidth),
-      y: keep(y, halfHeight),
+      x: keep(spot?.x ?? x, halfWidth),
+      y: keep(spot?.y ?? y, halfHeight),
       size: (Math.max(source.width, source.height) * scale * 100) / short,
       outline: 34,
       outlineColor: '#cfd2d8',
@@ -153,7 +226,12 @@ export function moodboardLayers(
   })
   if (main >= 0) layers.push(...layers.splice(main, 1))
 
-  const used = tiles.length ? tiles : photos.map(createTileFromPhoto)
+  // 铺底图全是由照片生成的，就跟着照片增减；用户另外上传过的保持不变
+  const used = tiles.every(isPhotoTile)
+    ? photos.map(
+        (photo) => tiles.find(({ id }) => id === tileIdOf(photo)) ?? createTileFromPhoto(photo),
+      )
+    : tiles
   return {
     layers,
     tiles: used,
@@ -172,7 +250,7 @@ export function lineupLayers(
 ): Composition {
   const wide = width > height
   const short = Math.min(width, height)
-  const people = lineupPhotos(photos, wide).filter((photo) => photo.subject)
+  const people = cutoutPhotos(photos).filter((photo) => photo.subject)
   const count = people.length
 
   const faceWidth = wide ? height * 0.98 : width
@@ -192,37 +270,28 @@ export function lineupLayers(
     fadeBottom: wide ? 0 : 34,
   } satisfies Partial<WallpaperSticker>)
 
-  // 人物底边对齐画面底边，照片里被截断的腿或腰正好藏在画面外
-  const area = wide ? (count > 2 ? 0.86 : 0.7) : 1
-  const slot = area / count
+  // 前排底边对齐画面底边，照片里被截断的腿或腰正好藏在画面外；
   // 竖屏每人分到的宽度很窄，多叠一些、两侧稍微出画，人物才不会太小
-  const overlap = count > 1 ? (wide ? 1.45 : 1.95) : 1
-  const cutouts = people.map((photo, index) => {
-    const layer = createSubjectSticker(renderer, photo, 'layers')
-    const { source } = layer
-    // 相邻的人可以略微重叠；中间的高一些，两边的低一些，避免排成一条直线
-    const middle = (count - 1) / 2
-    const depth = count > 1 ? Math.abs(index - middle) / middle : 0
-    const tall = (wide ? 0.94 : 0.56) - depth * 0.1
-    const scale = Math.min((height * tall) / source.height, (width * slot * overlap) / source.width)
-    const half = (source.width * scale) / 2 / width
-    const edge = half * (wide ? 1 : 0.72)
-    const x = slot * (index + 0.5)
-    const { x: left, width: extent } = layer.region!
-    return Object.assign(layer, {
-      x: half * 2 > area ? area / 2 : Math.min(1 - edge, Math.max(edge, x)),
-      y: 1 - (source.height * scale) / 2 / height,
-      size: (Math.max(source.width, source.height) * scale * 100) / short,
-      saturation: -18,
-      fadeLeft: left < 0.01 && index > 0 ? 14 : 0,
-      fadeRight: left + extent > 0.99 ? 14 : 0,
-    })
+  const spots = groupSpots(count, {
+    perRow: perRow(count, wide),
+    area: wide ? (count > 2 ? 0.86 : 0.7) : 1,
+    total: wide ? 0.94 : count > 3 ? 0.62 : 0.56,
+    overlap: wide || count === 2 ? 1.45 : 1.95,
   })
-  // 中间的人站在最前面
-  const order = cutouts
-    .map((layer, index) => ({ layer, depth: Math.abs(index - (count - 1) / 2) }))
-    .sort((a, b) => b.depth - a.depth)
-    .map(({ layer }) => layer)
+  const order = stackOrder(
+    people.map((photo, index) => {
+      const spot = spots[index]
+      // 中间的高一些，两边的低一些，避免排成一条直线
+      const tall = { ...spot, height: spot.height - spot.depth * 0.1 }
+      const layer = createSubjectSticker(renderer, photo, 'layers')
+      return {
+        spot,
+        layer: Object.assign(standAt(layer, tall, width, height, wide ? 0 : 0.28), {
+          saturation: -18,
+        }),
+      }
+    }),
+  )
 
   return {
     layers: [face, ...order],

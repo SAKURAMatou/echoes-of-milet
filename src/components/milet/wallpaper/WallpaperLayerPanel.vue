@@ -1,5 +1,5 @@
 <template>
-  <div class="grid gap-5">
+  <div class="grid grid-cols-1 gap-5">
     <div class="grid gap-2.5">
       <div class="grid grid-cols-4 gap-1.5">
         <WallpaperToolButton
@@ -56,6 +56,9 @@
 
     <fieldset v-if="hasPhoto">
       <legend class="mb-2 text-[0.86rem] font-bold">{{ text.layer.compositions }}</legend>
+      <p class="mb-2 text-[0.78rem] leading-relaxed text-echo-muted">
+        {{ fillText(text.layer.compositionNote, { count: photoCount }) }}
+      </p>
       <!-- 画面上还没有内容时展示说明；有了内容就收成一排，把位置让给图层 -->
       <div class="grid gap-1.5" :class="layers.length ? 'grid-cols-4' : 'grid-cols-2'">
         <button
@@ -94,7 +97,7 @@
 
     <fieldset v-if="layers.length">
       <legend class="mb-2 text-[0.86rem] font-bold">{{ text.layer.list }}</legend>
-      <ul ref="listRef" class="relative grid max-h-[17rem] gap-1 overflow-y-auto">
+      <ul ref="listRef" class="relative grid max-h-[17rem] grid-cols-1 gap-1 overflow-y-auto">
         <li
           v-for="(layer, row) in [...layers].reverse()"
           :key="layer.id"
@@ -123,7 +126,9 @@
               <WallpaperThumb :source="layer.source" contain />
             </span>
             <span class="min-w-0 text-[0.84rem]" :class="layer.visible ? '' : 'opacity-45'">
-              <span class="block truncate">{{ layer.text || layer.name }}</span>
+              <span class="block truncate" :title="layer.text || layer.name">{{
+                layer.text || fileLabel(layer.name)
+              }}</span>
               <span class="block truncate text-[0.74rem] text-echo-muted">
                 {{ text.layer.kinds[layer.kind] }}
                 <template v-if="layer.blend !== 'source-over'">
@@ -177,7 +182,7 @@
       </ul>
     </fieldset>
 
-    <div v-if="active" class="grid gap-4 border-t border-echo-line-soft pt-4">
+    <div v-if="active" class="grid grid-cols-1 gap-4 border-t border-echo-line-soft pt-4">
       <div class="grid grid-cols-4 gap-1.5">
         <WallpaperToolButton icon="fill" :label="text.layer.fill" @click="$emit('fill')" />
         <WallpaperToolButton icon="center" :label="text.layer.center" @click="$emit('center')" />
@@ -309,8 +314,9 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 
-import { useWallpaperText } from '@/composables/lang/wallpaper'
+import { fillText, useWallpaperText } from '@/composables/lang/wallpaper'
 import type { CompositionId } from '@/composables/wallpaper/compositions'
+import { fileLabel } from '@/composables/wallpaper/fileLabel'
 import { MIN_SIZE } from '@/composables/wallpaper/stickers'
 import type { WallpaperBlend, WallpaperSticker } from '@/composables/wallpaper/types'
 import { useSortable } from '@/composables/wallpaper/useSortable'

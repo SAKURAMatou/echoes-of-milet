@@ -5,8 +5,6 @@ import {
   fusionLayers,
   ghostLayers,
   lineupLayers,
-  lineupPhotos,
-  MAX_PEOPLE,
   moodboardLayers,
   type Composition,
   type CompositionId,
@@ -85,10 +83,11 @@ export function useWallpaperLayers(options: Options) {
     activeId.value = sticker.id
   }
 
-  async function run(action: () => Promise<void>) {
+  /** quiet：不是用户点出来的操作，保留已有的提示 */
+  async function run(action: () => Promise<void>, quiet = false) {
     if (working.value) return
     working.value = true
-    options.report(null)
+    if (!quiet) options.report(null)
     try {
       await action()
     } finally {
@@ -96,10 +95,15 @@ export function useWallpaperLayers(options: Options) {
     }
   }
 
-  /** 确保照片已经抠好图；没有人物时报告原因并返回 false */
-  async function ensureSubject(photo: WallpaperPhoto) {
+  /** 抠好图再继续；别处已经在抠这张时等它结束 */
+  async function settle(photo: WallpaperPhoto) {
     await options.extract(photo)
     while (photo.maskStatus === 'loading') await new Promise((done) => setTimeout(done, 80))
+  }
+
+  /** 确保照片已经抠好图；没有人物时报告原因并返回 false */
+  async function ensureSubject(photo: WallpaperPhoto) {
+    await settle(photo)
     if (options.disposed()) return false
     if (photo.subject) return true
     options.report({ code: photo.maskStatus === 'error' ? 'mask' : 'no-subject' })
@@ -134,55 +138,47 @@ export function useWallpaperLayers(options: Options) {
       if (!options.disposed()) place(sticker)
     })
 
-  const compose = (id: CompositionId) =>
+  const compose = (id: CompositionId, quiet = false) =>
     run(async () => {
+      const ids = () => photos.value.map((photo) => photo.id).join()
+      let used: string
+      do {
+        used = ids()
+        // 识别到人物后裁切会对准头肩；没有识别到的照片只用来相融、铺底或做虚影
+        for (const photo of [...photos.value]) await settle(photo)
+        if (options.disposed() || !photos.value.length) return
+        // 等待抠图时照片有增减，就把新的也算进去
+      } while (used !== ids())
+
       const { width, height } = size.value
-      let composition: Composition
-      if (id === 'fusion') {
-        // 识别到人物后裁切会对准头肩；没有人物也能照常相融
-        for (const photo of photos.value.slice(0, 3)) {
-          await options.extract(photo)
-        }
-        if (options.disposed()) return
-        composition = fusionLayers(photos.value, width, height)
-      } else if (id === 'moodboard') {
-        // 没有识别到人物的照片只用来铺底
-        for (const photo of photos.value.slice(0, MAX_PEOPLE)) {
-          await options.extract(photo)
-        }
-        if (options.disposed()) return
-        composition = moodboardLayers(
-          options.renderer(),
-          photos.value,
-          options.tiles.value,
-          width,
-          height,
-        )
-      } else if (id === 'lineup') {
-        const wide = width > height
-        const people = lineupPhotos(photos.value, wide)
-        for (const photo of new Set([photos.value[0], ...people])) await options.extract(photo)
-        if (options.disposed()) return
+      const list = photos.value
+      if (id !== 'fusion' && id !== 'moodboard') {
+        const people = cutoutPhotos(list)
         // 个别照片没有识别到人物时跳过它，全都没有才提示
         if (!people.some((photo) => photo.subject)) {
-          options.report({ code: 'no-subject' })
+          const failed = people.some((photo) => photo.maskStatus === 'error')
+          options.report({ code: failed ? 'mask' : 'no-subject' })
           return
         }
-        composition = lineupLayers(options.renderer(), photos.value, width, height)
-      } else {
-        for (const photo of new Set([photos.value[0], ...cutoutPhotos(photos.value)])) {
-          if (!(await ensureSubject(photo))) return
-        }
-        composition = ghostLayers(options.renderer(), photos.value, width, height)
       }
+      let composition: Composition
+      if (id === 'fusion') composition = fusionLayers(list, width, height)
+      else if (id === 'moodboard')
+        composition = moodboardLayers(options.renderer(), list, options.tiles.value, width, height)
+      else if (id === 'lineup') composition = lineupLayers(options.renderer(), list, width, height)
+      else composition = ghostLayers(options.renderer(), list, width, height)
+
+      // 大理石纹是“人物群像”自带的，换成别的构图时一起去掉
+      if (composed?.id === 'lineup' && options.settings.texture === 'marble')
+        options.settings.texture = 'none'
       stickers.value = composition.layers
       Object.assign(options.settings, composition.settings)
       if (composition.tiles) options.tiles.value = composition.tiles
       activeId.value = null
       composed = { id, key: layersKey() }
-    })
+    }, quiet)
 
-  /** 刚生成、还没动过的一键构图；照片换了顺序就按新顺序重新生成，手动改过的不动 */
+  /** 刚生成、还没动过的一键构图；照片增减或换了顺序就重新生成，手动改过的不动 */
   let composed: { id: CompositionId; key: string } | null = null
   const layersKey = () =>
     JSON.stringify([
@@ -191,7 +187,7 @@ export function useWallpaperLayers(options: Options) {
       options.settings,
     ])
   function recompose() {
-    if (composed && composed.key === layersKey()) void compose(composed.id)
+    if (photos.value.length && composed?.key === layersKey()) void compose(composed.id, true)
   }
 
   function transform(nextSize: number, rotation: number) {
