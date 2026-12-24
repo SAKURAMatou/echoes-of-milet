@@ -128,7 +128,7 @@ export function pageDataUnavailable(path: string, state: AppState) {
   }
   if (/^\/milet\/articles\/[^/]+$/.test(pathname)) return Boolean(state.miletArticleError)
   // ssrLoadErrors 每次请求都是新的，有记录就说明当前页面取数失败
-  if (/^\/milet\/(?:live|galleryList|(?:live|anniversary)\/[^/]+)$/.test(pathname)) {
+  if (/^\/milet\/(?:live|galleryList|timeline|(?:live|anniversary)\/[^/]+)$/.test(pathname)) {
     return Object.keys(state.ssrLoadErrors).length > 0
   }
   const galleryId = pathname.match(/^\/milet\/galleryDetail\/([^/]+)$/)?.[1]

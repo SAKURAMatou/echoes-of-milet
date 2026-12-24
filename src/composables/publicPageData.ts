@@ -1,3 +1,5 @@
+import type { RelatedArticleGroup } from './articleType'
+import type { ExtraInformationGroup } from './extraInformation'
 import type { Work } from './releaseType'
 
 export interface GalleryImage {
@@ -57,6 +59,23 @@ export interface NewsPageData {
   error?: string
   items: PublicNewsItem[]
   topics: PublicNewsTopic[]
+  hasMore: boolean
+}
+
+export interface PublicTimelineItem {
+  event_date: string
+  timeline_title: string
+  timeline_body: string
+  link_url: string
+  timeline_id?: number | string
+  extraInfo?: ExtraInformationGroup
+  articles?: RelatedArticleGroup
+}
+
+/** 时间线第一页，两种语言一起返回，切换语言时不用重新请求 */
+export interface TimelinePageData {
+  zh: PublicTimelineItem[]
+  jp: PublicTimelineItem[]
   hasMore: boolean
 }
 

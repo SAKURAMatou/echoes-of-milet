@@ -1,5 +1,10 @@
 import { inject, type InjectionKey } from 'vue'
-import type { GalleryPageData, NewsPageData, ReleasePageData } from './publicPageData'
+import type {
+  GalleryPageData,
+  NewsPageData,
+  ReleasePageData,
+  TimelinePageData,
+} from './publicPageData'
 
 import type { AnniversaryApiPayload } from '@/composables/miletAnniversary'
 import type { PublicArticleDetail, RelatedArticleSummary } from '@/composables/articleType'
@@ -15,6 +20,7 @@ export interface AppState {
   miletGalleryPageData: CachedPayload<GalleryPageData> | null
   miletNewsPageData: CachedPayload<NewsPageData> | null
   miletReleasePageData: Record<string, ReleasePageData>
+  miletTimelineData: TimelinePageData | null
   lang: SupportedLang
   miletHomeData: Record<string, any> | null
   miletHomeDataFetchedAt: number
@@ -27,7 +33,7 @@ export interface AppState {
   miletLiveDetailData: CachedPayload<LiveEventDetailPayload> | null
   miletLivePreviewData: CachedPayload<LiveEventDetailPayload> | null
   /**
-   * 服务端取数失败时的提示，按页面各自的缓存 key 记录（目前用于 Live 列表 / 详情 / 预览、相册列表、周年页）。
+   * 服务端取数失败时的提示，按页面各自的缓存 key 记录（目前用于 Live 列表 / 详情 / 预览、相册列表、周年页、时间线）。
    * 客户端水合时据此还原同样的错误状态，首屏结构才会和服务端 HTML 一致；
    * 挂载后照常重新请求，开始请求时删除对应记录。
    */
@@ -42,6 +48,7 @@ export function createInitialState(initialState?: Partial<AppState>): AppState {
     miletGalleryPageData: initialState?.miletGalleryPageData ?? null,
     miletNewsPageData: initialState?.miletNewsPageData ?? null,
     miletReleasePageData: initialState?.miletReleasePageData ?? {},
+    miletTimelineData: initialState?.miletTimelineData ?? null,
     lang: initialState?.lang === 'jp' ? 'jp' : 'zh',
     miletHomeData: initialState?.miletHomeData ?? null,
     miletHomeDataFetchedAt: initialState?.miletHomeDataFetchedAt ?? 0,
