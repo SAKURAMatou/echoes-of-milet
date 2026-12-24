@@ -865,11 +865,13 @@ export const onRequest = async (context: FunctionContext) => {
 - 静态资源判断依赖路径扩展名，不能让 CSS/JS/图片进入 SSR。
 - `/api/*` 只能代理白名单路径，不能做全量透明代理。
 - SSR 模板必须包含 `<!--app-html-->`、`<!--app-head-->`、`<!--app-state-->` 等占位。
-- `rendered.styleTags` 是本次渲染用到的页面组件样式（`<link rel="stylesheet">`），`injectHtml` 把它插在 `</head>` 前。没有它，关闭 JS 或 JS 较慢时页面会先以无样式出现（见《public-ui-rebuild-two.md》第 13.1 节）。
+- `rendered.assetTags` 是本次渲染用到的页面组件样式（`<link rel="stylesheet">`）和页面脚本的预加载标签（`<link rel="modulepreload">`），`injectHtml` 把它插在 `</head>` 前。没有它，关闭 JS 或 JS 较慢时页面会先以无样式出现（见《public-ui-rebuild-two.md》第 13.1 节）。
 - 渲染抛错时，生产域名返回状态码 500 和没有正文的模板，由浏览器完成渲染，访客仍能看到页面；preview host 直接返回错误堆栈。连模板都读不到时才返回 `Internal Server Error`。
 - 渲染结果统一由 `src/server/runtime.ts` 的 `injectHtml` 填进模板，Pages Function、`prerender.mjs` 和 `verify-ssr-local.mjs` 共用。不要改回 `.replace('<!--app-html-->', html)`：内容里的 `$` 会被当成替换符号，打乱整页。
 - 访客语言统一由 `src/composables/useLangRoute.ts` 的 `resolvePreferredUrlLang` 判断：先看 `lang` cookie，再按权重读 `Accept-Language`，都没有时用中文。
 - 语言前缀下没有匹配的地址由 `notFound` 路由显示 `NotFoundView.vue`，状态码 404。短链接路由只匹配 `shortLinks` 里的名称。
+- 页面脚本原本要等入口脚本执行后才开始下载，预加载能少等一个网络来回。只收服务端实际渲染出来的组件和它们静态依赖的分包（见 `scripts/route-assets.mjs`）；曲目弹窗这类打开时才渲染的异步组件不收。CSR 页面没有服务端渲染，不输出这些标签。
+- `public/_headers` 让 `/assets/*` 在浏览器里缓存一年，`public/_routes.json` 让它们不经过 Page Function。只有文件名带内容哈希的文件才能这样缓存；`public/` 里的图片、壁纸模型等文件名不变，不要加进去，否则更新后访客仍会看到旧文件。
 - 缺失的文件（路径带扩展名）由 `public/404.html` 应答。这个文件不能删：没有它时 Cloudflare Pages 会用首页模板应答并返回 200，浏览器和搜索引擎都会把它当成真实文件。
 - 发版后，没刷新的旧标签页切换页面时会找不到旧脚本，`src/router/reloadOnMissingChunk.ts` 会改为完整打开目标页。弹窗等组件加载失败时不刷新，以免丢掉访客正在填写的内容。
 - 相册、Live、文章、周年年份的详情页在接口返回 404（或参数格式错误的 400 / 411）时，页面状态码也是 404，页面仍显示原来的错误提示。判断在 `src/server/page-seo.ts` 的 `pageContentMissing`。

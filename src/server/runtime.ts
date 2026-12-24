@@ -41,7 +41,7 @@ export function injectHtml(
   payload: {
     htmlLang: string
     headTags: string
-    styleTags?: string
+    assetTags?: string
     appHtml: string
     initialState: unknown
   },
@@ -49,7 +49,7 @@ export function injectHtml(
   const slots: Record<string, string> = {
     __HTML_LANG__: payload.htmlLang,
     '<!--app-head-->': payload.headTags,
-    '</head>': `${payload.styleTags || ''}</head>`,
+    '</head>': `${payload.assetTags || ''}</head>`,
     '<!--app-html-->': payload.appHtml,
     '<!--app-state-->': `<script>window.__INITIAL_STATE__=${JSON.stringify(payload.initialState).replace(/</g, '\\u003c')}</script>`,
   }

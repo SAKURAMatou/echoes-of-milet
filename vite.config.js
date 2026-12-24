@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
@@ -7,6 +7,7 @@ import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import tailwindcss from '@tailwindcss/vite'
 import apiProxyConfig from './api-proxy.config.json' with { type: 'json' }
+import { collectRouteAssets } from './scripts/route-assets.mjs'
 import { json } from 'node:stream/consumers'
 
 const hopByHopResponseHeaders = new Set([
@@ -37,26 +38,21 @@ const stripWoffFontFallback = {
   },
 }
 
-// 客户端构建（--ssrManifest）后，从 ssr-manifest 里只挑出「组件 → 路由分包 CSS」写到
-// dist/route-styles.json，由 src/server/render.ts 在服务端构建时内联，SSR / SSG 输出时补上
-// 当前页用到的样式表链接。完整清单里有上千个字体子集，约 6MB，直接内联会让服务端包膨胀几十倍；
-// 文件放在 dist/client 之外，不会作为静态资源发布。
-const routeStylesManifest = {
-  name: 'route-styles-manifest',
+// 客户端构建（--ssrManifest）后，从 ssr-manifest 里只挑出「组件 → 路由分包 CSS 和页面脚本」写到
+// dist/route-assets.json，由 src/server/render.ts 在服务端构建时内联，SSR / SSG 输出时补上
+// 当前页用到的样式表和脚本预加载标签。完整清单里有上千个字体子集，约 6MB，直接内联会让服务端包
+// 膨胀几十倍；用完就从 dist/client 删掉，避免作为静态资源发布，公开源码文件名。
+const routeAssetsManifest = {
+  name: 'route-assets-manifest',
   apply: 'build',
   writeBundle(outputOptions, bundle) {
-    const asset = bundle['.vite/ssr-manifest.json']
-    if (!asset || asset.type !== 'asset' || !outputOptions.dir) return
-    const styles = {}
-    for (const [id, files] of Object.entries(JSON.parse(String(asset.source)))) {
-      // SSR 渲染时只登记 .vue 组件自身的路径（不带 ?vue&type=... 查询），其他模块用不到
-      if (!id.endsWith('.vue')) continue
-      const css = files.filter((file) => file.endsWith('.css'))
-      if (css.length) styles[id] = css
-    }
-    const target = path.resolve(outputOptions.dir, '..', 'route-styles.json')
+    const manifest = bundle['.vite/ssr-manifest.json']
+    if (!manifest || manifest.type !== 'asset' || !outputOptions.dir) return
+    const assets = collectRouteAssets(JSON.parse(String(manifest.source)), bundle)
+    const target = path.resolve(outputOptions.dir, '..', 'route-assets.json')
     mkdirSync(path.dirname(target), { recursive: true })
-    writeFileSync(target, JSON.stringify(styles))
+    writeFileSync(target, JSON.stringify(assets))
+    rmSync(path.resolve(outputOptions.dir, manifest.fileName), { force: true })
   },
 }
 
@@ -91,7 +87,7 @@ export default defineConfig(({ mode }) => {
       vue(),
       vueDevTools(),
       tailwindcss(),
-      routeStylesManifest,
+      routeAssetsManifest,
       {
         name: 'api-proxy-guard',
         configureServer(server) {

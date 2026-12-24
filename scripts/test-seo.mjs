@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import apiProxyConfig from '../api-proxy.config.json' with { type: 'json' }
+import { collectRouteAssets } from './route-assets.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const server = await createServer({
@@ -208,7 +210,7 @@ try {
   const injected = injectHtml(htmlTemplate, {
     htmlLang: 'ja-JP',
     headTags: `<title>${tricky}</title>`,
-    styleTags: '<link rel="stylesheet" href="/route.css">',
+    assetTags: '<link rel="stylesheet" href="/route.css">',
     appHtml: `<p>${tricky}</p>`,
     initialState: { text: tricky },
   })
@@ -219,6 +221,59 @@ try {
   assert.equal((injected.match(/<!doctype/gi) || []).length, 1)
   const stateJson = injected.match(/__INITIAL_STATE__=(.*?)<\/script>/)[1]
   assert.deepEqual(JSON.parse(stateJson), { text: tricky })
+
+  // 提前加载的文件：组件所在分包连同静态依赖的脚本，不含入口已加载的分包
+  const chunk = (imports = [], isEntry = false) => ({ type: 'chunk', isEntry, imports })
+  assert.deepEqual(
+    collectRouteAssets(
+      {
+        'src/views/PageView.vue': ['/assets/PageView.js', '/assets/PageView.css', '/assets/a.woff2'],
+        'src/views/PageView.vue?vue&type=style': ['/assets/PageView.css'],
+        'src/components/AsyncBlock.vue': ['/assets/AsyncBlock.js', '/assets/AsyncBlock.css'],
+        'src/components/Inline.vue': ['/assets/PageView.js'],
+        'src/util.ts': ['/assets/shared.js'],
+      },
+      {
+        'assets/index.js': chunk(['assets/vendor.js'], true),
+        'assets/vendor.js': chunk(),
+        'assets/PageView.js': chunk(['assets/index.js', 'assets/shared.js']),
+        // 分包之间可能互相引用，不能死循环
+        'assets/shared.js': chunk(['assets/vendor.js', 'assets/PageView.js']),
+        'assets/AsyncBlock.js': chunk(['assets/vendor.js']),
+        'assets/PageView.css': { type: 'asset' },
+      },
+    ),
+    {
+      'src/views/PageView.vue': ['/assets/PageView.css', '/assets/PageView.js', '/assets/shared.js'],
+      'src/components/AsyncBlock.vue': ['/assets/AsyncBlock.css', '/assets/AsyncBlock.js'],
+      'src/components/Inline.vue': ['/assets/PageView.js', '/assets/shared.js'],
+    },
+  )
+  // 已经构建过时，再用真实产物检查：标签指向的文件都存在，没渲染的弹窗不提前下载
+  const clientDist = path.join(root, 'dist', 'client')
+  if (existsSync(path.join(root, 'dist', 'route-assets.json'))) {
+    // 只检查标签，不关心数据；让取数失败，页面用内置内容渲染
+    console.error = () => {}
+    for (const [route, view] of [
+      ['/zh', 'MiletSiteHome'],
+      ['/zh/milet', 'MiletHomeView'],
+      ['/zh/milet', 'MiletHomeGallery'],
+      ['/zh/milet/no-such-page', 'NotFoundView'],
+    ]) {
+      const { assetTags } = await render(route, { apiFetch })
+      const preloads = [...assetTags.matchAll(/rel="modulepreload" crossorigin href="([^"]+)"/g)]
+      const names = preloads.map(([, href]) => href)
+      assert.ok(names.some((name) => name.includes(`/${view}-`)), `${route} preloads ${view}`)
+      assert.ok(!names.some((name) => /\/(TrackModal|index)-/.test(name)), route)
+      assert.equal(new Set(names).size, names.length, route)
+      for (const [, href] of assetTags.matchAll(/href="([^"]+)"/g)) {
+        assert.ok(existsSync(path.join(clientDist, href)), href)
+      }
+    }
+    console.error = silenced
+    setSsrApiFetch(undefined)
+    assert.ok(!existsSync(path.join(clientDist, '.vite', 'ssr-manifest.json')))
+  }
 
   // 访客语言：按权重选第一个受支持的语言；cookie 优先，损坏的 cookie 忽略
   const { resolvePreferredUrlLang } = await server.ssrLoadModule('/src/composables/useLangRoute.ts')
