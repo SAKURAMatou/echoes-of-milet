@@ -12,14 +12,19 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(__dirname, '..')
 const port = Number(process.env.PORT || 5173)
 const watchMode = process.argv.includes('--watch')
+// 默认使用正式 Worker 的数据；加上 --local-worker 改为请求本地 Worker（npm run dev 启动的 8787）
+const useLocalWorker = process.argv.includes('--local-worker')
 const runtimeRoot = path.join(root, '.ssr-runtime', 'verify-ssr-local')
 const developmentConfig = apiProxyConfig.origins.development
 const productionConfig = apiProxyConfig.origins.production
 const publicSiteUrl = new URL(developmentConfig.site)
 publicSiteUrl.port = String(port)
 const publicSiteOrigin = publicSiteUrl.toString().replace(/\/$/, '')
-const proxyPublicSiteOrigin = productionConfig.site
-const upstreamOrigin = productionConfig.backend
+const apiConfig = useLocalWorker ? developmentConfig : productionConfig
+const proxyPublicSiteOrigin = apiConfig.site
+const upstreamOrigin = apiConfig.backend
+// 与 vite.config.js 一致：图片始终取自正式 Worker
+const staticUpstreamOrigin = productionConfig.backend
 const localizedSsgRoutes = new Set(renderConfig.ssgRoutes)
 const allowedApiPrefixes = Object.values(apiProxyConfig.routes)
 const allowedStaticPrefixes = Object.values(apiProxyConfig.staticRoutes)
@@ -140,8 +145,10 @@ function buildBarePathRedirect(pathname, req, requestUrl) {
   return `/${toUrlLang(resolveRequestLang(req, requestUrl))}${cleanPath}`
 }
 
-function redirect(res, location) {
-  res.writeHead(302, { Location: location })
+function redirect(res, location, status = 302) {
+  // 永久跳转的目标取决于访客语言，与线上一致禁止缓存
+  const cacheHeaders = status === 301 ? { 'Cache-Control': 'no-store' } : {}
+  res.writeHead(status, { Location: location, ...cacheHeaders })
   res.end()
 }
 
@@ -335,7 +342,7 @@ async function proxyStaticRequest(req, res) {
     return
   }
 
-  const targetUrl = new URL(requestUrl.pathname + requestUrl.search, upstreamOrigin)
+  const targetUrl = new URL(requestUrl.pathname + requestUrl.search, staticUpstreamOrigin)
   const response = await fetch(targetUrl, {
     method: req.method,
     headers: buildProxyHeaders(req, targetUrl),
@@ -421,9 +428,17 @@ async function loadRuntime() {
   await cp(path.join(root, 'dist', 'server'), runtimeDir, { recursive: true })
 
   const renderModuleUrl = pathToFileURL(path.join(runtimeDir, 'entry-server.js')).href
-  const { render } = await import(renderModuleUrl)
+  const { render, createWorkerApiFetch } = await import(renderModuleUrl)
   return {
     render,
+    // SSR 取数与线上走同一套代码，只是把 Service Binding 换成直接请求 Worker 地址
+    apiFetch: createWorkerApiFetch({
+      fetch: (url, init) => fetch(url, init),
+      upstreamOrigin,
+      siteOrigin: proxyPublicSiteOrigin,
+      sourceToken: sourceGuardToken,
+      isAllowedPath: isAllowedApiPath,
+    }),
     template,
     runtimeDir,
     loadedAt: new Date(),
@@ -579,7 +594,7 @@ const server = http.createServer(async (req, res) => {
 
     const barePathRedirect = buildBarePathRedirect(requestUrl.pathname, req, requestUrl)
     if (barePathRedirect) {
-      redirect(res, `${barePathRedirect}${requestUrl.search}`)
+      redirect(res, `${barePathRedirect}${requestUrl.search}`, 301)
       return
     }
 
@@ -616,6 +631,7 @@ const server = http.createServer(async (req, res) => {
 
     const rendered = await runtime.render(url, {
       headers: req.headers,
+      apiFetch: runtime.apiFetch,
     })
     const html = injectHtml(runtime.template, rendered)
 

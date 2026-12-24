@@ -83,6 +83,7 @@ VITE_TURNSTILE_SITE_KEY=your-turnstile-site-key
 变量说明：
 
 - `MILET_SOURCE_GUARD_TOKEN`：请求后端时附加的来源保护 token。Cloudflare Pages Function 缺少该变量时会返回 500。
+- `API_WORKER`：不是环境变量，而是 Cloudflare Pages 的 Service Binding，指向 `api-worker-production`。SSR 取数通过它直接调用 Worker；没有配置时退回请求公开端域名的 `/api/*`。本地不需要配置。
 - `VITE_TURNSTILE_SITE_KEY`：前端 Turnstile 站点 key，用于留言/反馈等需要人机验证的交互。
 
 ## 常用脚本
@@ -116,6 +117,12 @@ npm run verify:ssr:local:watch
 ```
 
 启动长运行本地 SSR 验证服务，源码变更后重新构建并切换到最新 bundle。
+
+两个验证脚本默认直接请求正式 Worker，使用正式数据。需要调试本地 Worker 时，先在 Worker 工程运行 `npm run dev`，再加上 `--local-worker`：
+
+```sh
+npm run verify:ssr:local:watch -- --local-worker
+```
 
 ```sh
 npm run type-check

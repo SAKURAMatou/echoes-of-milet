@@ -3,6 +3,7 @@ import type { PilgrimageSeoSpot } from './seo'
 import type { AppState } from '@/composables/useAppState'
 import { liveEventDetailCacheKey, livePreviewCacheKey } from '@/composables/liveArchive'
 import { stripLangPrefix } from '@/composables/useLangRoute'
+import { apiRoutes } from '@/config/api'
 import { renderSeoTags, type RenderSeoOptions, type SeoKey } from './seo'
 
 function collectPilgrimageSeoSpots(state: AppState): PilgrimageSeoSpot[] {
@@ -84,6 +85,31 @@ export function pageSeoOptions(path: string, state: AppState): RenderSeoOptions 
     galleryTitle: description?.title,
     galleryDescription: description?.description,
   }
+}
+
+/** 接口明确表示内容不存在：404 是没有这条记录，400 / 411 是路径参数格式不对 */
+const MISSING_CONTENT_ERROR = /status code (?:400|404|411)$/
+
+/** 详情页对应的内容不存在，页面应返回 404；取数的其他失败见 pageDataUnavailable */
+export function pageContentMissing(path: string, state: AppState) {
+  const pathname = stripLangPrefix(path.split('?')[0] || '/').replace(/\/$/, '')
+  const matched = pathname.match(/^\/milet\/(galleryDetail|live|articles|anniversary)\/([^/]+)$/)
+  if (!matched) return false
+
+  const [, page, rawId] = matched
+  const id = decodeURIComponent(rawId)
+  const lang = path.startsWith('/ja/') ? 'ja' : 'zh'
+  let error: string | undefined
+  if (page === 'galleryDetail') {
+    if (state.miletGalleryPageData?.key === id) error = state.miletGalleryPageData.payload.error
+  } else if (page === 'articles') {
+    if (state.miletArticleError?.key === `${lang}:${id}`) error = state.miletArticleError.payload
+  } else if (page === 'live') {
+    error = state.ssrLoadErrors[liveEventDetailCacheKey(id, lang)]
+  } else {
+    error = state.ssrLoadErrors[`${apiRoutes.miletAnniversary}/${id}`]
+  }
+  return MISSING_CONTENT_ERROR.test(error || '')
 }
 
 export function pageDataUnavailable(path: string, state: AppState) {

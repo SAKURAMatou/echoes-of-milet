@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import apiProxyConfig from '../api-proxy.config.json' with { type: 'json' }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const server = await createServer({
@@ -23,6 +25,7 @@ try {
     '/src/composables/miletGalleryPage.ts',
   )
   const canonical = (html) => html.match(/rel="canonical" href="([^"]+)"/)?.[1]
+  const xDefault = (html) => html.match(/hreflang="x-default" href="([^"]+)"/)?.[1]
   const title = (html) => html.match(/<title[^>]*>(.*?)<\/title>/)?.[1]
   for (const lang of ['zh', 'ja']) {
     for (const [key, route] of [
@@ -35,7 +38,14 @@ try {
       const html = renderSeoTags(key, lang, { path: `/${lang}/milet/${route}?tracking=1` })
       assert.ok(canonical(html).endsWith(`/${lang}/milet/${route}`))
       assert.equal((html.match(/data-milet-seo rel="alternate"/g) || []).length, 3)
+      assert.equal(xDefault(html), canonical(html).replace(`/${lang}/milet/`, '/zh/milet/'))
     }
+  }
+  // 首页以外，不带语言的跳转地址不能作为 hreflang 目标
+  assert.equal(new URL(xDefault(renderSeoTags('home', 'zh', { path: '/zh' }))).pathname, '/')
+  const sitemap = await readFile(path.join(root, 'public', 'sitemap.xml'), 'utf-8')
+  for (const [, href] of sitemap.matchAll(/(?:<loc>|href=")(https:[^"<]+)/g)) {
+    assert.match(new URL(href).pathname, /^\/$|^\/(?:zh|ja)(?:\/|$)/, href)
   }
   const archive = renderSeoTags('anniversary', 'zh', { path: '/zh/milet/anniversary' })
   const year = renderSeoTags('anniversary', 'zh', { path: '/zh/milet/anniversary/2026' })
@@ -94,8 +104,92 @@ try {
   assert.equal(pageDataUnavailable('/zh/milet/news', state), true)
   assert.equal(Boolean(pageDataUnavailable('/ja/milet/news', state)), false)
 
+  const { default: axios, setSsrApiFetch } = await server.ssrLoadModule('/src/AxiosUtil.ts')
+  const { render } = await server.ssrLoadModule('/src/server/render.ts')
+
+  // SSR 取数直接请求 Worker：地址、来源 token、白名单和错误都要与经过 /api 代理时一致。
+  const { createWorkerApiFetch } = await server.ssrLoadModule('/src/server/worker-api.ts')
+  const workerCalls = []
+  let workerReply = () => Response.json({ success: true, items: [], hasMore: false })
+  const apiFetch = createWorkerApiFetch({
+    fetch: async (url, init) => {
+      workerCalls.push({ url, init })
+      return workerReply(init)
+    },
+    upstreamOrigin: 'https://worker.invalid',
+    siteOrigin: 'https://site.invalid',
+    sourceToken: 'fixture-token',
+    isAllowedPath: (pathname) =>
+      Object.values(apiProxyConfig.routes).some((prefix) => pathname.startsWith(prefix)),
+  })
+  const silenced = console.error
+  console.error = () => {}
+  try {
+    const viaWorker = await render('/zh/milet/news', { apiFetch })
+    assert.equal(viaWorker.status, 200)
+    assert.ok(workerCalls.length > 0)
+    assert.ok(workerCalls.every(({ url }) => url.startsWith('https://worker.invalid/api/milet/')))
+    assert.ok(!JSON.stringify(viaWorker).includes('fixture-token'))
+
+    workerCalls.length = 0
+    await axios.get('/api/milet/news', { params: { page: 2 }, headers: { 'X-Milet-Lang': 'ja' } })
+    const { url, init } = workerCalls[0]
+    assert.equal(url, 'https://worker.invalid/api/milet/news?page=2')
+    assert.equal(init.method, 'GET')
+    assert.equal(init.headers.get('X-Milet-Source-Token'), 'fixture-token')
+    assert.equal(init.headers.get('X-Milet-Lang'), 'ja')
+    assert.equal(init.headers.get('Origin'), 'https://site.invalid')
+
+    await axios.post('/api/milet/homedata')
+    assert.equal(workerCalls[1].init.method, 'POST')
+
+    // 页面参数拼出的 `..` 不能越过白名单访问其他接口
+    workerCalls.length = 0
+    for (const escape of ['../../../admin/users', '%2e%2e/%2e%2e/%2e%2e/admin/users']) {
+      await assert.rejects(axios.get(`/api/milet/news/${escape}`), /status code 403/)
+    }
+    assert.equal(workerCalls.length, 0)
+
+    workerReply = () => new Response('missing', { status: 404 })
+    const missing = await axios.get('/api/milet/news').catch((error) => error)
+    assert.equal(missing.message, 'Request failed with status code 404')
+    assert.equal(missing.response.status, 404)
+    assert.ok(!JSON.stringify(missing).includes('fixture-token'))
+
+    workerReply = ({ signal }) =>
+      new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+    await assert.rejects(axios.get('/api/milet/news', { timeout: 20 }), /timeout of 20ms exceeded/)
+
+    // 接口明确表示内容不存在时页面返回 404；被拦截或服务器出错不能当成“不存在”
+    const details = [
+      ['galleryDetail/gallery_201', [400, 404, 411]],
+      ['live/no-such-live', [404]],
+      ['articles/no-such-article', [400, 404]],
+      ['anniversary/1999', [404]],
+    ]
+    for (const lang of ['zh', 'ja']) {
+      for (const [route, missingStatuses] of details) {
+        for (const status of missingStatuses) {
+          workerReply = () => new Response('missing', { status })
+          const page = await render(`/${lang}/milet/${route}`, { apiFetch })
+          assert.equal(page.status, 404, `${lang} ${route} ${status}`)
+        }
+        for (const status of [403, 500]) {
+          workerReply = () => new Response('failed', { status })
+          const page = await render(`/${lang}/milet/${route}`, { apiFetch })
+          assert.notEqual(page.status, 404, `${lang} ${route} ${status}`)
+        }
+      }
+    }
+    // 列表页的接口返回 404 属于故障，不代表页面不存在
+    workerReply = () => new Response('missing', { status: 404 })
+    assert.equal((await render('/zh/milet/news', { apiFetch })).status, 503)
+  } finally {
+    console.error = silenced
+    setSsrApiFetch(undefined)
+  }
+
   // Exercise the actual Vue SSR path with deterministic API fixtures, never the network.
-  const axios = (await server.ssrLoadModule('/src/AxiosUtil.ts')).default
   let fail = false
   axios.get = async (url) => {
     if (fail) throw new Error('fixture unavailable')
@@ -178,7 +272,6 @@ try {
       }
     throw new Error(`Unexpected fixture URL: ${url}`)
   }
-  const { render } = await server.ssrLoadModule('/src/server/render.ts')
   for (const [route, text] of [
     ['news', 'SSR news fixture'],
     ['articles', 'SSR article fixture'],

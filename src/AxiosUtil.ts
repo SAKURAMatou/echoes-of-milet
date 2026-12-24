@@ -1,8 +1,13 @@
-import axios from 'axios'
+import axios, { AxiosError, CanceledError } from 'axios'
 
 import { getSiteOrigin } from '@/config/api'
 
-import type { AxiosInstance, AxiosRequestConfig } from 'axios'
+import type {
+  AxiosInstance,
+  AxiosRequestConfig,
+  AxiosResponse,
+  InternalAxiosRequestConfig,
+} from 'axios'
 
 interface CustomAxiosInstance extends AxiosInstance {
   get<T = any>(url: string, config?: AxiosRequestConfig): Promise<T>
@@ -119,7 +124,79 @@ const axiosInstance = axios.create({
   headers: resolveSsrHeaders(),
 }) as CustomAxiosInstance
 
+/** SSR 时请求 Worker 的方式；path 是站内接口路径（含查询串） */
+export type SsrApiFetch = (path: string, init: RequestInit) => Promise<Response>
+
+let ssrApiFetch: SsrApiFetch | undefined
+
+/**
+ * 由 render() 在每次渲染前设置。没有设置时（SSG 预渲染、线上还没配置 Service Binding）
+ * 仍按 baseURL 请求公开端域名。
+ * 同一运行环境里的所有渲染共用这个值，传入的方法不能带有单个访客的信息。
+ */
+export function setSsrApiFetch(apiFetch?: SsrApiFetch) {
+  ssrApiFetch = apiFetch
+}
+
+function createSsrApiAdapter(apiFetch: SsrApiFetch) {
+  return async (config: InternalAxiosRequestConfig): Promise<AxiosResponse> => {
+    const url = new URL(axiosInstance.getUri(config))
+    const controller = new AbortController()
+    const abort = () => controller.abort()
+    let timedOut = false
+    const timer = config.timeout
+      ? setTimeout(() => {
+          timedOut = true
+          abort()
+        }, config.timeout)
+      : undefined
+    if (config.signal?.aborted) abort()
+    config.signal?.addEventListener?.('abort', abort)
+
+    try {
+      const response = await apiFetch(`${url.pathname}${url.search}`, {
+        method: (config.method || 'get').toUpperCase(),
+        headers: config.headers.toJSON() as Record<string, string>,
+        body: config.data ?? undefined,
+        signal: controller.signal,
+      })
+      const result: AxiosResponse = {
+        data: await response.text(),
+        status: response.status,
+        statusText: response.statusText,
+        headers: Object.fromEntries(response.headers.entries()),
+        config,
+      }
+      if (!config.validateStatus || config.validateStatus(result.status)) return result
+
+      throw new AxiosError(
+        `Request failed with status code ${result.status}`,
+        result.status >= 500 ? AxiosError.ERR_BAD_RESPONSE : AxiosError.ERR_BAD_REQUEST,
+        config,
+        undefined,
+        result,
+      )
+    } catch (error) {
+      if (axios.isAxiosError(error)) throw error
+      if (timedOut) {
+        throw new AxiosError(
+          `timeout of ${config.timeout}ms exceeded`,
+          AxiosError.ECONNABORTED,
+          config,
+        )
+      }
+      if (config.signal?.aborted) throw new CanceledError()
+      throw AxiosError.from(error as Error, AxiosError.ERR_NETWORK, config)
+    } finally {
+      clearTimeout(timer)
+      config.signal?.removeEventListener?.('abort', abort)
+    }
+  }
+}
+
 axiosInstance.interceptors.request.use((config) => {
+  if (import.meta.env.SSR && ssrApiFetch) config.adapter = createSsrApiAdapter(ssrApiFetch)
+
   const method = (config.method || '').toLowerCase()
   const shouldDedupReadRequest = !import.meta.env.SSR && (method === 'get' || method === 'head')
   if (!shouldDedupReadRequest) return config

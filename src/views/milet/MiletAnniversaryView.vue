@@ -403,6 +403,7 @@ async function loadAnniversaryData(force = false) {
   anniversaryRequestController = controller
   anniversaryRequestEndpoint = endpoint
   anniversaryDataStatus.value = 'loading'
+  delete appState.ssrLoadErrors[endpoint]
   try {
     const response = await axiosInstance.get(endpoint, { signal: controller.signal })
     if (
@@ -428,6 +429,11 @@ async function loadAnniversaryData(force = false) {
   } catch (error) {
     if (!controller.signal.aborted && generation === anniversaryRequestGeneration) {
       anniversaryDataStatus.value = 'error'
+      // 服务端据此区分“没有这一年的记录”（404）和临时失败
+      if (import.meta.env.SSR) {
+        appState.ssrLoadErrors[endpoint] =
+          error instanceof Error ? error.message : 'Anniversary load failed.'
+      }
       console.error('anniversary data fetch error', error)
     }
   } finally {

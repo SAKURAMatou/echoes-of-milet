@@ -519,10 +519,13 @@ function createLocalizedUrl(pathname: string, lang: SupportedLang) {
 function renderAlternateLinks(pathname: string, article?: PublicArticleDetail | null) {
   // A fallback is not a translation. Do not advertise an unverified language pair.
   if (article && (!article.i18nEnabled || article.fallbackLang)) return ''
+  // 不带语言的地址只负责跳转，不能写进 hreflang，否则 Google 会选它作为规范网址。
+  // 首页例外：`/` 是站点入口，按访客语言跳转，适合作为 x-default。
+  const defaultUrl = pathname === '/' ? siteUrl : createLocalizedUrl(pathname, 'zh')
   return [
     `<link rel="alternate" hreflang="zh-CN" href="${createLocalizedUrl(pathname, 'zh')}">`,
     `<link rel="alternate" hreflang="ja-JP" href="${createLocalizedUrl(pathname, 'jp')}">`,
-    `<link rel="alternate" hreflang="x-default" href="${siteUrl}${pathname === '/' ? '' : pathname}">`,
+    `<link rel="alternate" hreflang="x-default" href="${defaultUrl}">`,
   ].join('\n')
 }
 
