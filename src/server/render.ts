@@ -1,6 +1,7 @@
 import { renderToString } from 'vue/server-renderer'
 
 import { createApp } from '@/app'
+import { setSsrApiFetch, type SsrApiFetch } from '@/AxiosUtil'
 import { cjkFontStylesheetUrl, renderCjkFontLinkTags } from '@/assets/theme/fonts'
 import {
   resolvePreferredUrlLang,
@@ -10,7 +11,7 @@ import {
 import { getSiteOrigin } from '@/config/api'
 import { buildShortLinkTarget } from '@/config/shortLinks'
 import { renderSeoTags, toHtmlLang } from '@/server/seo'
-import { pageDataUnavailable, pageSeoOptions } from '@/server/page-seo'
+import { pageContentMissing, pageDataUnavailable, pageSeoOptions } from '@/server/page-seo'
 
 /**
  * 「组件源码 → 路由分包 CSS」映射：客户端构建时由 vite.config.js 的 route-styles-manifest
@@ -47,6 +48,8 @@ function renderRouteStyleTags(modules: Set<string> | undefined): string {
 
 interface RenderRequest {
   headers?: Record<string, string | string[] | undefined>
+  /** 渲染时直接请求 Worker 的方法，见 worker-api.ts；不传则请求公开端域名 */
+  apiFetch?: SsrApiFetch
 }
 
 export interface RenderResult {
@@ -61,6 +64,7 @@ export interface RenderResult {
 }
 
 export async function render(url: string, request: RenderRequest = {}): Promise<RenderResult> {
+  setSsrApiFetch(request.apiFetch)
   const siteOrigin = getSiteOrigin()
   const requestUrl = new URL(url, siteOrigin)
   const shortLinkTarget = buildShortLinkTarget(
@@ -100,7 +104,7 @@ export async function render(url: string, request: RenderRequest = {}): Promise<
     htmlLang: toHtmlLang(state.lang),
     renderMode,
     status:
-      currentRoute.matched.length === 0
+      currentRoute.matched.length === 0 || pageContentMissing(currentRoute.path, state)
         ? 404
         : pageDataUnavailable(currentRoute.path, state)
           ? 503

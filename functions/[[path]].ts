@@ -1,6 +1,7 @@
 import apiProxyConfig from '../api-proxy.config.json'
 import renderConfig from '../render.config.json'
 import { buildShortLinkTarget } from '../src/config/shortLinks'
+import { createWorkerApiFetch } from '../src/server/worker-api'
 
 interface FetcherLike {
   fetch(request: Request): Promise<Response>
@@ -8,6 +9,8 @@ interface FetcherLike {
 
 interface PagesFunctionEnv {
   ASSETS: FetcherLike
+  /** 指向 api-worker-production 的 Service Binding；没有配置时 SSR 取数退回公网请求 */
+  API_WORKER?: FetcherLike
   MILET_SOURCE_GUARD_TOKEN: string
 }
 
@@ -245,6 +248,23 @@ async function proxyApiRequest(request: Request, env: PagesFunctionEnv) {
   })
 }
 
+/**
+ * SSR 取数直接调用 Worker，不再从公网重新请求本站的 /api/*。
+ * 绕公网时，搜索引擎触发的请求会在途中得到 403，页面因此被渲染成错误页。
+ */
+function createSsrApiFetch(env: PagesFunctionEnv) {
+  const apiWorker = env.API_WORKER
+  if (!apiWorker) return undefined
+
+  return createWorkerApiFetch({
+    fetch: (url, init) => apiWorker.fetch(new Request(url, init)),
+    upstreamOrigin,
+    siteOrigin: pagesRuntimeConfig.site,
+    sourceToken: env.MILET_SOURCE_GUARD_TOKEN,
+    isAllowedPath: isAllowedApiPath,
+  })
+}
+
 async function proxyStaticRequest(request: Request, env: PagesFunctionEnv) {
   const url = new URL(request.url)
   if (!['GET', 'HEAD'].includes(request.method) || !isAllowedStaticPath(url.pathname)) {
@@ -373,6 +393,16 @@ function createRedirectResponse(target: string, status: number) {
   })
 }
 
+/**
+ * 不带语言的旧地址用 301，让搜索引擎把带语言的地址当作正式地址。
+ * 目标取决于访客语言，所以禁止缓存，避免浏览器在切换语言后仍跳到旧目标。
+ */
+function createLangPrefixRedirect(target: string) {
+  const response = createRedirectResponse(target, 301)
+  response.headers.set('cache-control', 'no-store')
+  return response
+}
+
 export const onRequest = async (context: FunctionContext) => {
   const { request, env } = context
 
@@ -412,7 +442,7 @@ export const onRequest = async (context: FunctionContext) => {
 
     const barePathRedirect = buildBarePathRedirect(pathname, request)
     if (barePathRedirect) {
-      return createRedirectResponse(barePathRedirect, 302)
+      return createLangPrefixRedirect(barePathRedirect)
     }
 
     if (pathname.startsWith('/api/')) {
@@ -433,6 +463,7 @@ export const onRequest = async (context: FunctionContext) => {
     const { render } = await import('../dist/server/entry-server.js')
     const rendered = await render(`${pathname}${url.search}`, {
       headers: Object.fromEntries(request.headers.entries()),
+      apiFetch: createSsrApiFetch(env),
     })
     const status = rendered.status || 200
     const headers = buildHtmlResponseHeaders(pathname)

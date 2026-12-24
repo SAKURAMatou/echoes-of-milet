@@ -828,7 +828,7 @@ export const onRequest = async (context: FunctionContext) => {
   if (shortLinkRedirect) return createRedirectResponse(shortLinkRedirect, 302)
 
   const barePathRedirect = buildBarePathRedirect(pathname, request)
-  if (barePathRedirect) return createRedirectResponse(barePathRedirect, 302)
+  if (barePathRedirect) return createLangPrefixRedirect(barePathRedirect) // 301 + no-store
 
   if (pathname.startsWith('/api/')) return proxyApiRequest(request, env)
   if (pathname.startsWith('/other/')) return proxyOtherRequest(request, env)
@@ -841,6 +841,7 @@ export const onRequest = async (context: FunctionContext) => {
   const { render } = await import('../dist/server/entry-server.js')
   const rendered = await render(`${pathname}${url.search}`, {
     headers: Object.fromEntries(request.headers.entries()),
+    apiFetch: createSsrApiFetch(env),
   })
   const template = await getTemplate(request, env)
   return new Response(injectHtml(template, rendered), {
@@ -857,6 +858,24 @@ export const onRequest = async (context: FunctionContext) => {
 - SSR 模板必须包含 `<!--app-html-->`、`<!--app-head-->`、`<!--app-state-->` 等占位。
 - `rendered.styleTags` 是本次渲染用到的页面组件样式（`<link rel="stylesheet">`），`injectHtml` 把它插在 `</head>` 前。没有它，关闭 JS 或 JS 较慢时页面会先以无样式出现（见《public-ui-rebuild-two.md》第 13.1 节）。
 - preview host 可以返回错误堆栈，生产域名只返回 `Internal Server Error`。
+- 相册、Live、文章、周年年份的详情页在接口返回 404（或参数格式错误的 400 / 411）时，页面状态码也是 404，页面仍显示原来的错误提示。判断在 `src/server/page-seo.ts` 的 `pageContentMissing`。
+- hreflang 的 `x-default` 指向 `/zh/...`，只有首页指向 `/`。不带语言的地址只做 301 跳转，不写进页面标签和 `sitemap.xml`，否则 Google 会选它作为规范网址。
+
+#### SSR 取数通道
+
+浏览器的 `/api/*` 请求由 BFF 转发。SSR 时数据由 Page Function 自己请求，不经过浏览器，也不再从公网重新请求本站：
+
+| 场景 | SSR 取数方式 |
+| --- | --- |
+| 线上 Pages Function | Service Binding `API_WORKER`，指向 `api-worker-production` |
+| `npm run verify:ssr:local(:watch)` | 直接请求正式 Worker 地址；加 `-- --local-worker` 改为 `http://localhost:8787` |
+| SSG 预渲染，或线上没有配置 `API_WORKER` | 请求公开端域名的 `/api/*` |
+
+原来 SSR 会请求 `https://miles-dml.org/api/*`。2026-12 用 Search Console 实时测试时，搜索引擎触发的这类请求得到 403，相册和作品页因此返回 503，Live 页则返回了内容是错误提示的 200。
+
+- 调用方通过 `render(url, { apiFetch })` 传入请求方式，由 `src/server/worker-api.ts` 的 `createWorkerApiFetch` 生成。它负责路径白名单和来源 token，因为这条通道不经过 BFF 代理。
+- `apiFetch` 由同一运行环境里的所有渲染共用，不要在里面放单个访客的信息。
+- Service Binding 在 Cloudflare Pages 项目设置里添加，变量名必须是 `API_WORKER`；Production 和 Preview 分别配置，添加后要重新部署才生效。
 
 ### 12.2 BFF 白名单代理与来源校验
 
