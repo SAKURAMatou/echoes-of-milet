@@ -3,7 +3,7 @@
     :id="sectionId"
     ref="root"
     class="lazy-home-section"
-    data-allow-mismatch="children"
+    :data-allow-mismatch="eager ? undefined : 'children'"
   >
     <slot v-if="shouldRender" />
     <div

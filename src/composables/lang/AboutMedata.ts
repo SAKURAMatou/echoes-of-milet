@@ -79,6 +79,8 @@ export interface AboutCopy {
   credits: AboutCredit[]
   reply: {
     desc: string
+    /** 表单只能写文字，后面接邮箱地址 */
+    mail: string
     postcard: string
     postcardSub: string
     to: AboutField & { name: string; site: string }
@@ -199,6 +201,7 @@ export const ABOUT_COPY: Record<AboutLang, AboutCopy> = {
     ],
     reply: {
       desc: '如果你想反馈问题、交流内容、纠正资料，或者只是想打个招呼，都可以写在这张回函上。',
+      mail: '回函只能写文字，想附上截图或照片时，请直接发邮件到 ',
       postcard: 'POST CARD',
       postcardSub: 'REPLY CARD · 回函',
       to: { en: 'TO', label: '收件人', name: 'miles DML', site: 'Echoes of milet' },
@@ -327,6 +330,7 @@ export const ABOUT_COPY: Record<AboutLang, AboutCopy> = {
     ],
     reply: {
       desc: '内容の誤り、ページ改善の提案、感想、ちょっとした挨拶まで、気軽にこのはがきに書いてください。',
+      mail: 'はがきで送れるのは文字だけです。画像を添えたいときは、メールでどうぞ：',
       postcard: 'POST CARD',
       postcardSub: 'REPLY CARD · 返信はがき',
       to: { en: 'TO', label: '宛先', name: 'miles DML', site: 'Echoes of milet' },

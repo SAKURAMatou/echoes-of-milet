@@ -202,9 +202,13 @@ SSR 阶段会请求首页数据并注入 initial state，客户端 hydrate 后�
 - `GET /api/milet/anniversary`
 - `GET /api/milet/anniversary/:year`
 
-### 4.11 Interactive / Song Guess
+### 4.11 Interactive / Echo Room
 
-互动模块当前落地了猜歌小游戏：
+互动模块目前有壁纸制作和猜歌两个功能。
+
+壁纸制作（`/:lang/milet/interactive/wallpaper`）：用自己的照片或站内相册拼接手机、电脑壁纸，图片处理都在浏览器里完成。用户可以上传不含照片和文字的“设计”，由管理端选出后公开展示。详见《wallpaper-studio.md》。
+
+猜歌小游戏：
 
 - 入口：`/:lang/milet/interactive/song-guess`
 - 游戏页：`/:lang/milet/interactive/song-guess/play/:challengeId`
@@ -778,6 +782,7 @@ API 白名单来自 `api-proxy.config.json`，生产环境 upstream 为 `https:/
 - 周年庆祝模块。
 - 新闻公开展示和 topic 分类。
 - 猜歌互动模块。
+- 壁纸制作：格子拼接、自由图层、抠图、设计参考。
 - 圣地巡礼地图、路线、marker 个性化、批量导入和缓存。
 - 文章管理数据结构、编辑器、发布 HTML 和公开 API 预留。
 - 公开端字体与颜色 token 统一（`tokens.css`），中日文字体混合方案，为皮肤切换打基础。

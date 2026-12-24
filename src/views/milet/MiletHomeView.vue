@@ -88,25 +88,28 @@ import type { Track, Work } from '@/composables/releaseType'
 import { useAppState } from '@/composables/useAppState'
 import { usePageAnchorScroll } from '@/composables/usePageAnchorScroll'
 import { apiRoutes } from '@/config/api'
+import { defineSsrAsyncComponent } from '@/utils/defineSsrAsyncComponent'
 
 const appState = useAppState()
 const route = useRoute()
 const router = useRouter()
 const { scrollToPageAnchor } = usePageAnchorScroll()
-const MiletHomeCta = defineAsyncComponent(() => import('@/components/milet/home/MiletHomeCta.vue'))
-const MiletHomeEchoRoom = defineAsyncComponent(
+const MiletHomeCta = defineSsrAsyncComponent(
+  () => import('@/components/milet/home/MiletHomeCta.vue'),
+)
+const MiletHomeEchoRoom = defineSsrAsyncComponent(
   () => import('@/components/milet/home/MiletHomeEchoRoom.vue'),
 )
-const MiletHomeEntryGrid = defineAsyncComponent(
+const MiletHomeEntryGrid = defineSsrAsyncComponent(
   () => import('@/components/milet/home/MiletHomeEntryGrid.vue'),
 )
-const MiletHomeGallery = defineAsyncComponent(
+const MiletHomeGallery = defineSsrAsyncComponent(
   () => import('@/components/milet/home/MiletHomeGallery.vue'),
 )
-const MiletHomeOfficialLinks = defineAsyncComponent(
+const MiletHomeOfficialLinks = defineSsrAsyncComponent(
   () => import('@/components/milet/home/MiletHomeOfficialLinks.vue'),
 )
-const MiletHomeTimelinePreview = defineAsyncComponent(
+const MiletHomeTimelinePreview = defineSsrAsyncComponent(
   () => import('@/components/milet/home/MiletHomeTimelinePreview.vue'),
 )
 const TrackModal = defineAsyncComponent(() => import('@/components/milet/music/TrackModal.vue'))

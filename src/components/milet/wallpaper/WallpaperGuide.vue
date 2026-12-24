@@ -25,6 +25,10 @@
           <p v-if="section.intro" class="mt-2 text-[0.9rem] leading-[1.8] text-echo-muted">
             {{ section.intro }}
           </p>
+          <WallpaperFeedback
+            v-if="section.id === 'feedback'"
+            class="mt-2 text-[0.9rem] leading-[1.8]"
+          />
           <ol v-if="section.steps" class="mt-3 grid gap-3">
             <li v-for="(step, index) in section.steps" :key="step" class="flex gap-3">
               <span
@@ -58,6 +62,7 @@ import { ref } from 'vue'
 import { useWallpaperText } from '@/composables/lang/wallpaper'
 import { useWallpaperGuide } from '@/composables/lang/wallpaperGuide'
 import WallpaperDialog from './WallpaperDialog.vue'
+import WallpaperFeedback from './WallpaperFeedback.vue'
 
 defineEmits<{ close: [] }>()
 const text = useWallpaperText()

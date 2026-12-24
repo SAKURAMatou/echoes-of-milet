@@ -6,6 +6,7 @@ import { drawLayer, renderLayerImage, type LayerImage } from './layerImage'
 import { stickerBox } from './stickers'
 import { renderTexture } from './textures'
 import { renderTiles } from './tiles'
+import { drawWatermark, loadWatermarkFonts } from './watermark'
 import type {
   WallpaperLayout,
   WallpaperPhoto,
@@ -100,6 +101,8 @@ export interface ComposeInput {
   texture: HTMLCanvasElement | null
   /** 一张照片都没有时画出浅色底，只用于预览 */
   placeholder?: boolean
+  /** 画上角落里的站点标记；编辑时不画，锁屏 / 桌面预览和成品里才有 */
+  watermark?: boolean
   layersOf: (photo: WallpaperPhoto, drawnEdge: number) => PhotoLayers
   imageOf: (sticker: WallpaperSticker, drawnEdge: number) => LayerImage
 }
@@ -217,18 +220,21 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
       context.restore()
     }
   }
+
+  if (input.watermark) drawWatermark(context, width, height)
 }
 
 export type WallpaperFormat = 'image/png' | 'image/jpeg'
 
 export async function exportWallpaper(
   renderer: PhotoEffectRenderer,
-  input: Omit<ComposeInput, 'layersOf' | 'imageOf' | 'backdrop' | 'texture'> & {
+  input: Omit<ComposeInput, 'layersOf' | 'imageOf' | 'backdrop' | 'texture' | 'watermark'> & {
     tiles: WallpaperTile[]
     textureImage: WallpaperTile | null
   },
   type: WallpaperFormat,
 ): Promise<Blob> {
+  await loadWatermarkFonts()
   const canvas = createCanvas(input.width, input.height)
   const temporary: PhotoLayers[] = []
   let current: { source: HTMLCanvasElement; image: LayerImage } | null = null
@@ -251,6 +257,7 @@ export async function exportWallpaper(
   try {
     composeWallpaper(canvas, {
       ...input,
+      watermark: true,
       backdrop,
       texture,
       layersOf: (photo, drawnEdge) => {

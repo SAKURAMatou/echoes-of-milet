@@ -4,6 +4,12 @@ import { useRoute } from 'vue-router'
 const zh = {
   title: '壁纸制作',
   lead: '选几张照片，提取人物、换掉背景，拼成自己的手机或电脑壁纸。本地照片只在你的设备上处理，不会上传。',
+  feedback: {
+    lead: '遇到问题或有建议，欢迎到 ',
+    form: 'About Me 的反馈栏',
+    end: '告诉我们。',
+    newTab: '在新标签页打开',
+  },
   phone: '手机',
   pc: '电脑',
   thisDevice: '本机',
@@ -378,6 +384,12 @@ export type WallpaperText = typeof zh
 const ja: WallpaperText = {
   title: '壁紙メーカー',
   lead: '写真を選んで人物を切り抜き、背景を変えて、スマホや PC の壁紙を作れます。端末の写真はお使いの端末内だけで処理され、アップロードされません。',
+  feedback: {
+    lead: '不具合やご意見は、',
+    form: 'About Me のフィードバック',
+    end: 'からお寄せください。',
+    newTab: '新しいタブで開きます',
+  },
   phone: 'スマホ',
   pc: 'PC',
   thisDevice: '本機',

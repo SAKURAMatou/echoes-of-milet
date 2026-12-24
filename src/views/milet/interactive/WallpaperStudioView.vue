@@ -28,6 +28,9 @@
         <p v-if="!unsupported" class="mt-1 text-[0.8rem] font-bold text-echo-teal-deep lg:hidden">
           {{ text.mode.phoneHint }}
         </p>
+        <WallpaperFeedback
+          class="mt-1.5 text-[0.8rem] leading-relaxed text-echo-muted xl:mt-0.5 xl:text-[0.78rem]"
+        />
       </div>
       <div
         v-if="!unsupported"
@@ -1013,6 +1016,7 @@ import WallpaperPhotoStrip from '@/components/milet/wallpaper/WallpaperPhotoStri
 import WallpaperBackdropPanel from '@/components/milet/wallpaper/WallpaperBackdropPanel.vue'
 import WallpaperDesigns, { type DesignTab } from '@/components/milet/wallpaper/WallpaperDesigns.vue'
 import WallpaperDialog from '@/components/milet/wallpaper/WallpaperDialog.vue'
+import WallpaperFeedback from '@/components/milet/wallpaper/WallpaperFeedback.vue'
 import WallpaperGuide from '@/components/milet/wallpaper/WallpaperGuide.vue'
 import WallpaperIcon from '@/components/milet/wallpaper/WallpaperIcon.vue'
 import WallpaperLayerPanel from '@/components/milet/wallpaper/WallpaperLayerPanel.vue'
@@ -1527,6 +1531,7 @@ function draw() {
       photos: photos.value,
       settings,
       placeholder: !editable.value,
+      watermark: screenPreview.value && editable.value,
       imageOf: (sticker, drawnEdge) => stickerCache.get(effects, sticker, drawnEdge),
       layersOf: (photo) => {
         // 拖动和换版式不会改变单张照片的效果，命中缓存就不用重算
