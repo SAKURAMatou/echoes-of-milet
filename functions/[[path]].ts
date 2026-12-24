@@ -1,6 +1,8 @@
 import apiProxyConfig from '../api-proxy.config.json'
 import renderConfig from '../render.config.json'
+import { resolvePreferredUrlLang } from '../src/composables/useLangRoute'
 import { buildShortLinkTarget } from '../src/config/shortLinks'
+import { injectHtml } from '../src/server/runtime'
 import { createWorkerApiFetch } from '../src/server/worker-api'
 
 interface FetcherLike {
@@ -64,45 +66,11 @@ function isSsgRoute(url = '/') {
   return ssgRoutes.has(normalizeUrl(url))
 }
 
-function normalizeLang(value?: string | null) {
-  if (!value) {
-    return null
-  }
-
-  const lowerValue = value.toLowerCase()
-
-  if (lowerValue === 'zh' || lowerValue.startsWith('zh-')) {
-    return 'zh'
-  }
-
-  if (
-    lowerValue === 'ja' ||
-    lowerValue === 'jp' ||
-    lowerValue.startsWith('ja-') ||
-    lowerValue.includes('jp')
-  ) {
-    return 'ja'
-  }
-
-  return null
-}
-
-function parseCookieLang(cookieHeader?: string | null) {
-  if (!cookieHeader) {
-    return null
-  }
-
-  const matched = cookieHeader.match(/(?:^|;\s*)lang=([^;]+)/i)
-  return normalizeLang(matched?.[1] ? decodeURIComponent(matched[1]) : null)
-}
-
 function resolvePreferredLang(request: Request) {
-  const cookieLang = parseCookieLang(request.headers.get('cookie'))
-  if (cookieLang) {
-    return cookieLang
-  }
-
-  return normalizeLang(request.headers.get('accept-language')) ?? 'zh'
+  return resolvePreferredUrlLang({
+    cookie: request.headers.get('cookie') ?? undefined,
+    'accept-language': request.headers.get('accept-language') ?? undefined,
+  })
 }
 
 function convertLegacyPath(pathname: string, lang: 'zh' | 'ja') {
@@ -118,7 +86,7 @@ function convertLegacyPath(pathname: string, lang: 'zh' | 'ja') {
  */
 function buildBarePathRedirect(pathname: string, request: Request) {
   const cleanPath = normalizeUrl(pathname)
-  if (cleanPath === '/' || cleanPath.startsWith('/zh') || cleanPath.startsWith('/ja')) {
+  if (cleanPath === '/' || /^\/(?:zh|ja)(?:\/|$)/.test(cleanPath)) {
     return null
   }
 
@@ -138,27 +106,6 @@ function buildBarePathRedirect(pathname: string, request: Request) {
 
 function buildShortLinkRedirect(pathname: string, request: Request) {
   return buildShortLinkTarget(pathname, resolvePreferredLang(request))
-}
-
-function injectHtml(
-  template: string,
-  payload: {
-    htmlLang: string
-    headTags: string
-    styleTags?: string
-    appHtml: string
-    initialState: unknown
-  },
-) {
-  return template
-    .replace('__HTML_LANG__', payload.htmlLang)
-    .replace('<!--app-head-->', payload.headTags)
-    .replace('</head>', `${payload.styleTags || ''}</head>`)
-    .replace('<!--app-html-->', payload.appHtml)
-    .replace(
-      '<!--app-state-->',
-      `<script>window.__INITIAL_STATE__=${JSON.stringify(payload.initialState).replace(/</g, '\\u003c')}</script>`,
-    )
 }
 
 function getRequestOrigin(request: Request) {
@@ -403,6 +350,54 @@ function createLangPrefixRedirect(target: string) {
   return response
 }
 
+/** 缺失的文件由 404.html 应答；禁止缓存，避免发版瞬间的 404 在新文件上线后仍留在浏览器里 */
+async function fetchAsset(request: Request, env: PagesFunctionEnv) {
+  const response = await env.ASSETS.fetch(request)
+  if (response.status !== 404) return response
+
+  const missing = new Response(response.body, response)
+  missing.headers.set('cache-control', 'no-store')
+  return missing
+}
+
+function logRenderError(request: Request, error: unknown) {
+  const errorText = error instanceof Error ? error.stack || error.message : String(error)
+  console.error('pages function render failed', {
+    url: request.url,
+    error: errorText,
+  })
+  return errorText
+}
+
+function createErrorResponse(request: Request, errorText: string) {
+  const isPreviewHost = new URL(request.url).hostname.endsWith('.pages.dev')
+
+  return new Response(isPreviewHost ? errorText : 'Internal Server Error', {
+    status: 500,
+    headers: {
+      'content-type': 'text/plain; charset=utf-8',
+    },
+  })
+}
+
+/**
+ * 服务端渲染失败时返回没有正文的模板，由浏览器完成渲染，访客仍能看到页面。
+ * 状态码保持 500，搜索引擎不会收录这次的空页面。标题带 data-milet-seo，客户端会换成正式标题。
+ */
+async function createClientRenderResponse(request: Request, env: PagesFunctionEnv, pathname: string) {
+  const template = await getTemplate(request, env)
+  const html = injectHtml(template, {
+    htmlLang: /^\/ja(?:\/|$)/.test(pathname) ? 'ja-JP' : 'zh-CN',
+    headTags: '<title data-milet-seo>Echoes of milet</title>',
+    appHtml: '',
+    initialState: {},
+  })
+  const headers = buildHtmlResponseHeaders(pathname)
+  headers.set('cache-control', 'no-store')
+
+  return new Response(request.method === 'HEAD' ? null : html, { status: 500, headers })
+}
+
 export const onRequest = async (context: FunctionContext) => {
   const { request, env } = context
 
@@ -428,21 +423,21 @@ export const onRequest = async (context: FunctionContext) => {
     }
 
     if (isAssetRequest(pathname)) {
-      return env.ASSETS.fetch(request)
+      return fetchAsset(request, env)
     }
 
     if (pathname === '/') {
-      return createRedirectResponse(`/${resolvePreferredLang(request)}`, 302)
+      return createRedirectResponse(`/${resolvePreferredLang(request)}${url.search}`, 302)
     }
 
     const shortLinkRedirect = buildShortLinkRedirect(pathname, request)
     if (shortLinkRedirect) {
-      return createRedirectResponse(shortLinkRedirect, 302)
+      return createRedirectResponse(`${shortLinkRedirect}${url.search}`, 302)
     }
 
     const barePathRedirect = buildBarePathRedirect(pathname, request)
     if (barePathRedirect) {
-      return createLangPrefixRedirect(barePathRedirect)
+      return createLangPrefixRedirect(`${barePathRedirect}${url.search}`)
     }
 
     if (pathname.startsWith('/api/')) {
@@ -453,6 +448,17 @@ export const onRequest = async (context: FunctionContext) => {
       return proxyOtherRequest(request, env)
     }
 
+    // 以下都是页面，只接受读取请求
+    if (!['GET', 'HEAD'].includes(request.method)) {
+      return new Response('Method Not Allowed', {
+        status: 405,
+        headers: {
+          allow: 'GET, HEAD',
+          'content-type': 'text/plain; charset=utf-8',
+        },
+      })
+    }
+
     if (isSsgRoute(pathname)) {
       const staticAssetResponse = await fetchSsgAsset(request, env, pathname)
       if (staticAssetResponse?.ok) {
@@ -460,36 +466,30 @@ export const onRequest = async (context: FunctionContext) => {
       }
     }
 
-    const { render } = await import('../dist/server/entry-server.js')
-    const rendered = await render(`${pathname}${url.search}`, {
-      headers: Object.fromEntries(request.headers.entries()),
-      apiFetch: createSsrApiFetch(env),
-    })
-    const status = rendered.status || 200
-    const headers = buildHtmlResponseHeaders(pathname)
+    try {
+      const { render } = await import('../dist/server/entry-server.js')
+      const rendered = await render(`${pathname}${url.search}`, {
+        headers: Object.fromEntries(request.headers.entries()),
+        apiFetch: createSsrApiFetch(env),
+      })
+      const status = rendered.status || 200
+      const headers = buildHtmlResponseHeaders(pathname)
 
-    if (request.method === 'HEAD') {
-      return new Response(null, { status, headers })
+      if (request.method === 'HEAD') {
+        return new Response(null, { status, headers })
+      }
+
+      const template = await getTemplate(request, env)
+      const html = injectHtml(template, rendered)
+
+      return new Response(html, { status, headers })
+    } catch (error) {
+      const errorText = logRenderError(request, error)
+      // 预览域名直接显示错误堆栈，方便排查
+      if (url.hostname.endsWith('.pages.dev')) return createErrorResponse(request, errorText)
+      return await createClientRenderResponse(request, env, pathname)
     }
-
-    const template = await getTemplate(request, env)
-    const html = injectHtml(template, rendered)
-
-    return new Response(html, { status, headers })
   } catch (error) {
-    const errorText = error instanceof Error ? error.stack || error.message : String(error)
-    console.error('pages function render failed', {
-      url: request.url,
-      error: errorText,
-    })
-
-    const isPreviewHost = new URL(request.url).hostname.endsWith('.pages.dev')
-
-    return new Response(isPreviewHost ? errorText : 'Internal Server Error', {
-      status: 500,
-      headers: {
-        'content-type': 'text/plain; charset=utf-8',
-      },
-    })
+    return createErrorResponse(request, logRenderError(request, error))
   }
 }

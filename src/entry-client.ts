@@ -2,6 +2,7 @@ import { createApp } from './app'
 import { ensureCjkFontStylesheet } from './assets/theme/fonts'
 import { acquireBrowserScrollHistoryLease } from './composables/page-scroll'
 import type { ClientPetHostHandle } from './components/pet/mountPetHost'
+import { reloadOnMissingChunk } from './router/reloadOnMissingChunk'
 
 declare global {
   interface Window {
@@ -56,6 +57,7 @@ async function bootstrap() {
       hydrate: shouldHydrate,
       browserHistoryManager: historyLease.manager,
     })
+    reloadOnMissingChunk(application.router)
     await application.router.isReady()
     application.app.mount(appRoot || '#app')
     void bootstrapPetHost()

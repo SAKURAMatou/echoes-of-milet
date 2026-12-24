@@ -104,7 +104,9 @@ export async function render(url: string, request: RenderRequest = {}): Promise<
     htmlLang: toHtmlLang(state.lang),
     renderMode,
     status:
-      currentRoute.matched.length === 0 || pageContentMissing(currentRoute.path, state)
+      currentRoute.matched.length === 0 ||
+      currentRoute.name === 'notFound' ||
+      pageContentMissing(currentRoute.path, state)
         ? 404
         : pageDataUnavailable(currentRoute.path, state)
           ? 503

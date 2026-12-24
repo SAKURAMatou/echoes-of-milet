@@ -46,25 +46,50 @@ function headerValue(value?: string | string[] | null) {
   return Array.isArray(value) ? value.join(',') : value
 }
 
-function parseCookieLang(cookieHeader?: string | string[] | null) {
+export function parseCookieLang(cookieHeader?: string | string[] | null) {
   const source = headerValue(cookieHeader)
   if (!source) {
     return null
   }
 
   const matched = source.match(/(?:^|;\s*)lang=([^;]+)/i)
-  return normalizeUrlLang(matched?.[1] ? decodeURIComponent(matched[1]) : null)
-}
-
-export function resolvePreferredUrlLang(headers?: Record<string, string | string[] | undefined>) {
-  const headerCookieLang = parseCookieLang(headers?.cookie)
-  if (headerCookieLang) {
-    return headerCookieLang
+  if (!matched?.[1]) {
+    return null
   }
 
-  const headerAcceptLang = normalizeUrlLang(headerValue(headers?.['accept-language']))
-  if (headerAcceptLang) {
-    return headerAcceptLang
+  try {
+    return normalizeUrlLang(decodeURIComponent(matched[1]))
+  } catch {
+    // 损坏的 cookie 当作没有设置，不能让整页报错
+    return null
+  }
+}
+
+/**
+ * 从 Accept-Language 里取访客最想要的受支持语言。
+ * 例如 `ja,en-US;q=0.9` 是日文；`en-US,en;q=0.9,ja;q=0.8` 不支持英文，也取日文。
+ */
+export function parseAcceptLanguage(value?: string | string[] | null): UrlLang | null {
+  const preferred = (headerValue(value) || '')
+    .split(',')
+    .map((item) => {
+      const [tag, ...params] = item.split(';').map((part) => part.trim())
+      const quality = params.find((param) => /^q=/i.test(param))
+      return { lang: normalizeUrlLang(tag), quality: quality ? Number(quality.slice(2)) : 1 }
+    })
+    .filter((item) => item.lang && item.quality > 0)
+    // sort 是稳定排序，权重相同时保持原来的先后顺序
+    .sort((a, b) => b.quality - a.quality)
+
+  return preferred[0]?.lang ?? null
+}
+
+/** 传入请求头时只按请求头判断；浏览器里不传，改用 cookie 和浏览器语言 */
+export function resolvePreferredUrlLang(
+  headers?: Record<string, string | string[] | undefined>,
+): UrlLang {
+  if (headers) {
+    return parseCookieLang(headers.cookie) ?? parseAcceptLanguage(headers['accept-language']) ?? 'zh'
   }
 
   if (typeof document !== 'undefined') {

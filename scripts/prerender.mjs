@@ -11,19 +11,7 @@ const serverEntryUrl = pathToFileURL(path.join(root, 'dist', 'server', 'entry-se
 const routes = renderConfig.ssgRoutes
 const localizedLangs = ['zh', 'ja']
 let template = await readFile(path.join(clientDist, 'index.html'), 'utf-8')
-const { render } = await import(serverEntryUrl)
-
-function injectHtml(html, payload) {
-  return html
-    .replace('__HTML_LANG__', payload.htmlLang)
-    .replace('<!--app-head-->', payload.headTags)
-    .replace('</head>', `${payload.styleTags || ''}</head>`)
-    .replace('<!--app-html-->', payload.appHtml)
-    .replace(
-      '<!--app-state-->',
-      `<script>window.__INITIAL_STATE__=${JSON.stringify(payload.initialState).replace(/</g, '\\u003c')}</script>`,
-    )
-}
+const { render, injectHtml } = await import(serverEntryUrl)
 
 await mkdir(clientDist, { recursive: true })
 await writeFile(path.join(clientDist, 'ssr-template.html'), template)

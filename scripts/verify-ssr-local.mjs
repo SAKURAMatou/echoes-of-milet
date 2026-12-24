@@ -78,59 +78,17 @@ function isSsgRoute(url = '/') {
   return localizedSsgRoutes.has(normalizeUrl(url))
 }
 
-function normalizeLang(value) {
-  if (!value) {
-    return null
-  }
-
-  const lowerValue = String(value).toLowerCase()
-
-  if (lowerValue === 'zh' || lowerValue.startsWith('zh-')) {
-    return 'zh'
-  }
-
-  if (
-    lowerValue === 'jp' ||
-    lowerValue === 'ja' ||
-    lowerValue.startsWith('ja-') ||
-    lowerValue.includes('jp')
-  ) {
-    return 'jp'
-  }
-
-  return null
-}
-
-function parseCookieLang(cookieHeader) {
-  if (!cookieHeader) {
-    return null
-  }
-
-  const matched = String(cookieHeader).match(/(?:^|;\s*)lang=([^;]+)/i)
-  return normalizeLang(matched?.[1] ? decodeURIComponent(matched[1]) : null)
-}
-
+/** 本地验证可用 ?lang=ja 指定语言，其余与线上使用同一套判断 */
 function resolveRequestLang(req, requestUrl) {
-  const queryLang = normalizeLang(requestUrl.searchParams.get('lang'))
-  if (queryLang) {
-    return queryLang
-  }
-
-  const cookieLang = parseCookieLang(req.headers.cookie)
-  if (cookieLang) {
-    return cookieLang
-  }
-
-  return normalizeLang(req.headers['accept-language']) ?? 'zh'
-}
-
-function toUrlLang(lang) {
-  return lang === 'jp' ? 'ja' : 'zh'
+  const queryLang = requestUrl.searchParams.get('lang')
+  return runtime.resolvePreferredUrlLang(
+    queryLang ? { cookie: `lang=${encodeURIComponent(queryLang)}` } : req.headers,
+  )
 }
 
 function buildBarePathRedirect(pathname, req, requestUrl) {
   const cleanPath = normalizeUrl(pathname)
-  if (cleanPath === '/' || cleanPath.startsWith('/zh') || cleanPath.startsWith('/ja')) {
+  if (cleanPath === '/' || /^\/(?:zh|ja)(?:\/|$)/.test(cleanPath)) {
     return null
   }
 
@@ -142,7 +100,7 @@ function buildBarePathRedirect(pathname, req, requestUrl) {
     return null
   }
 
-  return `/${toUrlLang(resolveRequestLang(req, requestUrl))}${cleanPath}`
+  return `/${resolveRequestLang(req, requestUrl)}${cleanPath}`
 }
 
 function redirect(res, location, status = 302) {
@@ -150,18 +108,6 @@ function redirect(res, location, status = 302) {
   const cacheHeaders = status === 301 ? { 'Cache-Control': 'no-store' } : {}
   res.writeHead(status, { Location: location, ...cacheHeaders })
   res.end()
-}
-
-function injectHtml(template, payload) {
-  return template
-    .replace('__HTML_LANG__', payload.htmlLang)
-    .replace('<!--app-head-->', payload.headTags)
-    .replace('</head>', `${payload.styleTags || ''}</head>`)
-    .replace('<!--app-html-->', payload.appHtml)
-    .replace(
-      '<!--app-state-->',
-      `<script>window.__INITIAL_STATE__=${JSON.stringify(payload.initialState).replace(/</g, '\\u003c')}</script>`,
-    )
 }
 
 function buildProxyResponseHeaders(response) {
@@ -359,11 +305,11 @@ async function proxyStaticRequest(req, res) {
   res.end()
 }
 
-async function serveFile(filePath, res) {
+async function serveFile(filePath, res, status = 200) {
   try {
     const content = await readFile(filePath)
     const ext = path.extname(filePath).toLowerCase()
-    res.writeHead(200, {
+    res.writeHead(status, {
       'Content-Type': mimeTypes[ext] || 'application/octet-stream',
     })
     res.end(content)
@@ -428,9 +374,13 @@ async function loadRuntime() {
   await cp(path.join(root, 'dist', 'server'), runtimeDir, { recursive: true })
 
   const renderModuleUrl = pathToFileURL(path.join(runtimeDir, 'entry-server.js')).href
-  const { render, createWorkerApiFetch } = await import(renderModuleUrl)
+  const { render, injectHtml, resolvePreferredUrlLang, createWorkerApiFetch } = await import(
+    renderModuleUrl
+  )
   return {
     render,
+    injectHtml,
+    resolvePreferredUrlLang,
     // SSR 取数与线上走同一套代码，只是把 Service Binding 换成直接请求 Worker 地址
     apiFetch: createWorkerApiFetch({
       fetch: (url, init) => fetch(url, init),
@@ -588,7 +538,7 @@ const server = http.createServer(async (req, res) => {
     const requestUrl = new URL(url, publicSiteOrigin)
 
     if (normalizeUrl(url) === '/') {
-      redirect(res, `/${toUrlLang(resolveRequestLang(req, requestUrl))}`)
+      redirect(res, `/${resolveRequestLang(req, requestUrl)}${requestUrl.search}`)
       return
     }
 
@@ -629,11 +579,17 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // 与线上一致：缺失的文件返回 404.html，不当成页面渲染
+    if (isAssetRequest(url)) {
+      await serveFile(path.join(root, 'dist', 'client', '404.html'), res, 404)
+      return
+    }
+
     const rendered = await runtime.render(url, {
       headers: req.headers,
       apiFetch: runtime.apiFetch,
     })
-    const html = injectHtml(runtime.template, rendered)
+    const html = runtime.injectHtml(runtime.template, rendered)
 
     res.writeHead(rendered.status || 200, {
       'Content-Type': 'text/html; charset=utf-8',

@@ -822,21 +822,25 @@ export const onRequest = async (context: FunctionContext) => {
   const pathname = normalizeUrl(url.pathname)
 
   if (isAssetRequest(pathname)) {
-    return env.ASSETS.fetch(createStaticAssetRequest(request, pathname))
+    return fetchAsset(request, env) // 缺失的文件返回 404.html + no-store
   }
 
   if (pathname === '/') {
-    return createRedirectResponse(`/${resolvePreferredLang(request)}`, 302)
+    return createRedirectResponse(`/${resolvePreferredLang(request)}${url.search}`, 302)
   }
 
   const shortLinkRedirect = buildShortLinkRedirect(pathname, request)
-  if (shortLinkRedirect) return createRedirectResponse(shortLinkRedirect, 302)
+  if (shortLinkRedirect) return createRedirectResponse(`${shortLinkRedirect}${url.search}`, 302)
 
   const barePathRedirect = buildBarePathRedirect(pathname, request)
-  if (barePathRedirect) return createLangPrefixRedirect(barePathRedirect) // 301 + no-store
+  if (barePathRedirect) return createLangPrefixRedirect(`${barePathRedirect}${url.search}`) // 301 + no-store
 
   if (pathname.startsWith('/api/')) return proxyApiRequest(request, env)
   if (pathname.startsWith('/other/')) return proxyOtherRequest(request, env)
+
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    return new Response('Method Not Allowed', { status: 405, headers: { allow: 'GET, HEAD' } })
+  }
 
   if (isSsgRoute(pathname)) {
     const staticAssetResponse = await env.ASSETS.fetch(createStaticAssetRequest(request, pathname))
@@ -862,7 +866,12 @@ export const onRequest = async (context: FunctionContext) => {
 - `/api/*` 只能代理白名单路径，不能做全量透明代理。
 - SSR 模板必须包含 `<!--app-html-->`、`<!--app-head-->`、`<!--app-state-->` 等占位。
 - `rendered.styleTags` 是本次渲染用到的页面组件样式（`<link rel="stylesheet">`），`injectHtml` 把它插在 `</head>` 前。没有它，关闭 JS 或 JS 较慢时页面会先以无样式出现（见《public-ui-rebuild-two.md》第 13.1 节）。
-- preview host 可以返回错误堆栈，生产域名只返回 `Internal Server Error`。
+- 渲染抛错时，生产域名返回状态码 500 和没有正文的模板，由浏览器完成渲染，访客仍能看到页面；preview host 直接返回错误堆栈。连模板都读不到时才返回 `Internal Server Error`。
+- 渲染结果统一由 `src/server/runtime.ts` 的 `injectHtml` 填进模板，Pages Function、`prerender.mjs` 和 `verify-ssr-local.mjs` 共用。不要改回 `.replace('<!--app-html-->', html)`：内容里的 `$` 会被当成替换符号，打乱整页。
+- 访客语言统一由 `src/composables/useLangRoute.ts` 的 `resolvePreferredUrlLang` 判断：先看 `lang` cookie，再按权重读 `Accept-Language`，都没有时用中文。
+- 语言前缀下没有匹配的地址由 `notFound` 路由显示 `NotFoundView.vue`，状态码 404。短链接路由只匹配 `shortLinks` 里的名称。
+- 缺失的文件（路径带扩展名）由 `public/404.html` 应答。这个文件不能删：没有它时 Cloudflare Pages 会用首页模板应答并返回 200，浏览器和搜索引擎都会把它当成真实文件。
+- 发版后，没刷新的旧标签页切换页面时会找不到旧脚本，`src/router/reloadOnMissingChunk.ts` 会改为完整打开目标页。弹窗等组件加载失败时不刷新，以免丢掉访客正在填写的内容。
 - 相册、Live、文章、周年年份的详情页在接口返回 404（或参数格式错误的 400 / 411）时，页面状态码也是 404，页面仍显示原来的错误提示。判断在 `src/server/page-seo.ts` 的 `pageContentMissing`。
 - 取数的其他失败（403、429、5xx、超时）返回 503：Live 列表和详情、文章列表和详情、相册列表和详情、新闻、作品，以及没有本地记录的周年年份。判断在 `pageDataUnavailable`。搜索引擎会忽略 503 页面的内容并稍后重试，不会把错误提示收录进去。
 - 有本地内容可以显示的页面不算失败，仍返回 200：周年首页、2026 年周年页、`/milet` 首页和巡礼页。

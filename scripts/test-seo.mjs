@@ -201,6 +201,135 @@ try {
     setSsrApiFetch(undefined)
   }
 
+  // 内容里的 `$` 和占位符都要原样写进页面，不能被当成替换符号
+  const { injectHtml } = await server.ssrLoadModule('/src/server/runtime.ts')
+  const htmlTemplate = await readFile(path.join(root, 'index.html'), 'utf-8')
+  const tricky = "$` $' $& $$ $1 <!--app-state--> </head> <!--app-html-->"
+  const injected = injectHtml(htmlTemplate, {
+    htmlLang: 'ja-JP',
+    headTags: `<title>${tricky}</title>`,
+    styleTags: '<link rel="stylesheet" href="/route.css">',
+    appHtml: `<p>${tricky}</p>`,
+    initialState: { text: tricky },
+  })
+  assert.ok(injected.includes('<html lang="ja-JP">'))
+  assert.ok(injected.includes(`<title>${tricky}</title>`))
+  assert.ok(injected.includes(`<div id="app"><p>${tricky}</p></div>`))
+  assert.match(injected, /<link rel="stylesheet" href="\/route\.css"><\/head>\s*<body/)
+  assert.equal((injected.match(/<!doctype/gi) || []).length, 1)
+  const stateJson = injected.match(/__INITIAL_STATE__=(.*?)<\/script>/)[1]
+  assert.deepEqual(JSON.parse(stateJson), { text: tricky })
+
+  // 访客语言：按权重选第一个受支持的语言；cookie 优先，损坏的 cookie 忽略
+  const { resolvePreferredUrlLang } = await server.ssrLoadModule('/src/composables/useLangRoute.ts')
+  for (const [acceptLanguage, expected] of [
+    ['ja', 'ja'],
+    ['ja,en-US;q=0.9,en;q=0.8', 'ja'],
+    ['ja-JP,ja;q=0.9,en;q=0.8', 'ja'],
+    ['en-US,en;q=0.9,ja;q=0.8', 'ja'],
+    ['zh;q=0.5, ja;q=0.9', 'ja'],
+    ['zh-CN,zh;q=0.9,ja;q=0.8', 'zh'],
+    ['zh-TW,zh;q=0.9', 'zh'],
+    ['ja;q=0,zh', 'zh'],
+    ['en-US,en;q=0.9', 'zh'],
+    ['', 'zh'],
+    [undefined, 'zh'],
+  ]) {
+    const actual = resolvePreferredUrlLang({ 'accept-language': acceptLanguage })
+    assert.equal(actual, expected, String(acceptLanguage))
+  }
+  const preferred = (cookie) => resolvePreferredUrlLang({ cookie, 'accept-language': 'ja' })
+  assert.equal(preferred('a=1; lang=zh'), 'zh')
+  assert.equal(preferred('lang=%E0%A4%A'), 'ja')
+
+  // 未知地址返回 404 并显示提示，不能是空白页，也不能冒充首页
+  for (const [route, text] of [
+    ['/zh/no-such-page', '没有找到这个页面'],
+    ['/zh/milet/no-such-page', '没有找到这个页面'],
+    ['/ja/milet/no/such/page', 'ページが見つかりません'],
+  ]) {
+    const page = await render(route)
+    assert.equal(page.status, 404, route)
+    assert.ok(page.appHtml.includes(text), route)
+    assert.match(page.headTags, /noindex/)
+    assert.ok(!page.headTags.includes('hreflang='))
+    assert.ok(title(page.headTags).includes(route.startsWith('/ja') ? 'ページ' : '页面不存在'))
+  }
+  assert.equal((await render('/zh')).status, 200)
+  assert.equal((await render('/zh/sg')).status, 200)
+
+  // Pages Function：跳转、缺失文件、请求方法和渲染失败
+  const { onRequest } = await server.ssrLoadModule('/functions/[[path]].ts')
+  const requestPage = (url, init) =>
+    onRequest({
+      request: new Request(`https://site.invalid${url}`, init),
+      env: {
+        MILET_SOURCE_GUARD_TOKEN: 'fixture-token',
+        ASSETS: {
+          fetch: async (request) =>
+            new URL(request.url).pathname === '/ssr-template.html'
+              ? new Response(htmlTemplate)
+              : new Response('missing file', { status: 404 }),
+        },
+      },
+    })
+  const japanese = { headers: { 'accept-language': 'ja,en-US;q=0.9' } }
+  for (const [url, status, location] of [
+    ['/?utm_source=x', 302, '/ja?utm_source=x'],
+    ['/milet/live?year=2025&keyword=%24', 301, '/ja/milet/live?year=2025&keyword=%24'],
+    ['/sg?from=qr', 302, '/ja/milet/interactive/song-guess?from=qr'],
+    ['/zhfoo', 301, '/ja/zhfoo'],
+  ]) {
+    const response = await requestPage(url, japanese)
+    assert.equal(response.status, status, url)
+    assert.equal(response.headers.get('location'), location)
+  }
+  const missingFile = await requestPage('/assets/old-chunk.js')
+  assert.equal(missingFile.status, 404)
+  assert.equal(missingFile.headers.get('cache-control'), 'no-store')
+  const posted = await requestPage('/zh/milet/live', { method: 'POST', body: 'a=1' })
+  assert.equal(posted.status, 405)
+  assert.equal(posted.headers.get('allow'), 'GET, HEAD')
+
+  console.error = () => {}
+  try {
+    // 无法解码的地址会让渲染抛错：访客拿到可由浏览器渲染的空模板，状态码仍是 500
+    const failedPage = await requestPage('/ja/milet/live/%E0%A4%A')
+    assert.equal(failedPage.status, 500)
+    assert.match(failedPage.headers.get('content-type'), /text\/html/)
+    const failedHtml = await failedPage.text()
+    assert.ok(failedHtml.includes('<html lang="ja-JP">'))
+    assert.ok(failedHtml.includes('<div id="app"></div>'))
+    assert.ok(failedHtml.includes('/src/entry-client.ts'))
+    assert.ok(!failedHtml.includes('fixture-token'))
+  } finally {
+    console.error = silenced
+  }
+
+  // 发版后旧标签页：站内跳转缺少脚本时完整打开目标页，其他情况不刷新
+  const { reloadOnMissingChunk } = await server.ssrLoadModule('/src/router/reloadOnMissingChunk.ts')
+  let onPreloadError
+  let onRouteError
+  const opened = []
+  const browser = {
+    navigator: { onLine: true },
+    location: { assign: (url) => opened.push(url) },
+    addEventListener: (_type, listener) => (onPreloadError = listener),
+  }
+  reloadOnMissingChunk({ onError: (listener) => (onRouteError = listener) }, browser)
+  const chunkError = new Error('missing chunk')
+  onPreloadError({ payload: chunkError })
+  const target = { fullPath: '/zh/milet/live?year=2025' }
+  const current = { matched: [{}] }
+  onRouteError(new Error('other failure'), target, current)
+  onRouteError(chunkError, target, { matched: [] })
+  browser.navigator.onLine = false
+  onRouteError(chunkError, target, current)
+  assert.deepEqual(opened, [])
+  browser.navigator.onLine = true
+  onRouteError(chunkError, target, current)
+  assert.deepEqual(opened, [target.fullPath])
+
   // Exercise the actual Vue SSR path with deterministic API fixtures, never the network.
   let fail = false
   axios.get = async (url) => {

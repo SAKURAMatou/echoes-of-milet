@@ -18,6 +18,7 @@ export type SeoKey =
   | 'article'
   | 'liveArchive'
   | 'liveEvent'
+  | 'notFound'
 
 interface SeoLocaleContent {
   title: string
@@ -89,6 +90,16 @@ function collectionMeta(
 }
 
 const seoMap: Record<SeoKey, SeoMeta> = {
+  notFound: {
+    ...collectionMeta(
+      '/',
+      '页面不存在',
+      'ページが見つかりません',
+      '这个地址没有对应的页面，可能是链接有误，或内容已经移动。',
+      'このアドレスのページはありません。リンクが間違っているか、内容が移動した可能性があります。',
+    ),
+    schemaType: 'WebPage',
+  },
   galleryDetail: {
     ...collectionMeta(
       '/milet/galleryDetail',
@@ -734,7 +745,7 @@ export function renderSeoTags(
     }
   }
   const canonicalPath =
-    !seoKey && options.path
+    (!seoKey || seoKey === 'notFound') && options.path
       ? normalizeCanonicalPath(options.path)
       : resolveCanonicalPath(meta, options)
   const canonicalLang =
@@ -742,6 +753,7 @@ export function renderSeoTags(
   const canonicalUrl = createLocalizedUrl(canonicalPath, canonicalLang)
   const robots =
     !seoKey ||
+    seoKey === 'notFound' ||
     options.noindex ||
     options.path?.includes('/milet/article-preview/') ||
     (seoKey === 'liveEvent' && options.path?.includes('/milet/live-preview/'))
@@ -778,7 +790,9 @@ export function renderSeoTags(
     `<meta name="description" content="${escapedDescription}">`,
     `<meta name="keywords" content="${escapeHtml(localized.keywords.join(', '))}">`,
     `<link rel="canonical" href="${canonicalUrl}">`,
-    renderAlternateLinks(canonicalPath, seoKey === 'article' ? options.article : undefined),
+    seoKey === 'notFound'
+      ? ''
+      : renderAlternateLinks(canonicalPath, seoKey === 'article' ? options.article : undefined),
     `<meta name="robots" content="${robots}">`,
     `<meta property="og:title" content="${escapedTitle}">`,
     `<meta property="og:description" content="${escapedDescription}">`,

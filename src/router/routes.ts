@@ -37,7 +37,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/MiletSiteHome.vue'),
       },
       {
-        path: ':shortLink',
+        // 只匹配已配置的短链接，其他未知地址由最后的 notFound 处理
+        path: `:shortLink(${shortLinks.map((link) => link.slug).join('|')})`,
         redirect: (to) =>
           buildShortLinkTarget(
             `/${to.params.lang}/${to.params.shortLink}`,
@@ -272,6 +273,23 @@ export const routes: RouteRecordRaw[] = [
             path: 'picalbum',
             name: 'picalbum',
             redirect: (to) => ({ name: 'miletPicAlbum', params: { lang: to.params.lang } }),
+          },
+        ],
+      },
+      {
+        path: ':notFoundPath(.*)*',
+        component: () => import('@/views/LayoutApp.vue'),
+        children: [
+          {
+            path: '',
+            name: 'notFound',
+            meta: {
+              renderMode: 'ssr',
+              seoKey: 'notFound',
+              interactionPreset: 'quiet',
+              showEchoProgress: false,
+            },
+            component: () => import('@/views/NotFoundView.vue'),
           },
         ],
       },
