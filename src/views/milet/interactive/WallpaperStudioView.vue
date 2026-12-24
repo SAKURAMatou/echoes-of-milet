@@ -420,7 +420,7 @@
             <div
               id="wallpaper-panel"
               ref="panelRef"
-              class="grid content-start gap-5"
+              class="grid grid-cols-1 content-start gap-5 [&_fieldset]:min-w-0"
               :class="PANEL_SCROLL[expanded ? 'expanded' : 'page']"
               role="tabpanel"
               :aria-labelledby="`wallpaper-tab-${activeTab}`"
@@ -741,6 +741,7 @@
                 :photo-count="photos.length"
                 @add-photo="addPhotoLayer"
                 @add-subject="addSubjectSticker"
+                @add-ghost="addGhost"
                 @add-text="addText(text.sticker.defaultText)"
                 @add-image="addImageSticker"
                 @compose="composeLayers"
@@ -1072,6 +1073,7 @@ import {
 import { downloadDesign, readDesignFile, useDesignStore } from '@/composables/wallpaper/designStore'
 import { sharePromptOff } from '@/composables/wallpaper/designShare'
 import { createDesignSticker } from '@/composables/wallpaper/placeholder'
+import { fileLabel, shortName } from '@/composables/wallpaper/fileLabel'
 import { createHistory } from '@/composables/wallpaper/history'
 import {
   framePhoto,
@@ -1162,9 +1164,9 @@ const FORMATS: { id: WallpaperFormat; label: string }[] = [
 ]
 /** 左右分栏时选项区自己滚动；底部渐隐提示下面还有内容 */
 const PANEL_SCROLL = {
-  page: 'xl:-mx-2 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain xl:px-2 xl:pb-7 xl:pt-1 xl:[mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] xl:[scrollbar-color:rgba(49,127,141,0.36)_transparent] xl:[scrollbar-width:thin]',
+  page: 'xl:-mx-2 xl:min-h-0 xl:flex-1 xl:overflow-x-hidden xl:overflow-y-auto xl:overscroll-contain xl:px-2 xl:pb-7 xl:pt-1 xl:[mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] xl:[scrollbar-color:rgba(49,127,141,0.36)_transparent] xl:[scrollbar-width:thin]',
   expanded:
-    'lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:px-2 lg:pb-7 lg:pt-1 lg:[mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] lg:[scrollbar-color:rgba(49,127,141,0.36)_transparent] lg:[scrollbar-width:thin]',
+    'lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain lg:px-2 lg:pb-7 lg:pt-1 lg:[mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] lg:[scrollbar-color:rgba(49,127,141,0.36)_transparent] lg:[scrollbar-width:thin]',
 }
 const TONES = ['brightness', 'contrast', 'saturation', 'warmth'] as const
 /** 预览按屏幕像素绘制即可，单张照片不需要更大 */
@@ -1297,6 +1299,7 @@ const {
   full: stickersFull,
   addSubject: addSubjectSticker,
   addPhoto: addPhotoLayer,
+  addGhost,
   addImage: addImageSticker,
   addText,
   compose: composeLayers,
@@ -1323,7 +1326,7 @@ const {
   report: (issue) => {
     if (!issue) messages.value = []
     else if ('name' in issue)
-      messages.value = [fillText(text.value.errors[issue.code], { name: issue.name })]
+      messages.value = [fillText(text.value.errors[issue.code], { name: shortName(issue.name) })]
     else if (issue.code === 'mask') messages.value = [text.value.maskError]
     else messages.value = [text.value.sticker.noSubject]
   },
@@ -1376,7 +1379,7 @@ const lowResolution = computed<(number | string)[]>(() => {
     return stickers.value
       .filter(({ kind, visible, slot }) => visible && !slot && kind !== 'text')
       .filter((sticker) => stickerBox(sticker, width, height).scale > UPSCALE_WARNING)
-      .map(({ name }) => name)
+      .map(({ name }) => fileLabel(name))
   }
   return photos.value
     .map((photo, index) => {
@@ -1506,7 +1509,7 @@ async function addTexture(file: File) {
     })
   } catch (error) {
     const code = error instanceof PhotoError ? error.code : 'decode'
-    messages.value.push(fillText(text.value.errors[code], { name: file.name }))
+    messages.value.push(fillText(text.value.errors[code], { name: shortName(file.name) }))
   }
 }
 
@@ -1912,11 +1915,14 @@ async function addPhotos(sources: { name: string; load: () => Promise<WallpaperP
           applyPreset(preset, photos.value, settings)
       } catch (error) {
         const code = error instanceof PhotoError ? error.code : 'decode'
-        messages.value.push(fillText(text.value.errors[code], { name: source.name }))
+        messages.value.push(fillText(text.value.errors[code], { name: shortName(source.name) }))
       }
     }
     // 有了素材，下一步就是把它放到画面上
-    if (mode.value === 'layers' && photos.value.length) activeTab.value = 'layers'
+    if (mode.value === 'layers' && photos.value.length) {
+      activeTab.value = 'layers'
+      recomposeLayers()
+    }
   } finally {
     loadingPhotos.value = false
   }
@@ -2014,7 +2020,7 @@ async function addTiles(sources: { name: string; load: () => Promise<WallpaperTi
         tiles.value = [...tiles.value, tile]
       } catch (error) {
         const code = error instanceof PhotoError ? error.code : 'decode'
-        messages.value.push(fillText(text.value.errors[code], { name: source.name }))
+        messages.value.push(fillText(text.value.errors[code], { name: shortName(source.name) }))
       }
     }
   } finally {
@@ -2042,6 +2048,7 @@ function removeActive() {
     item.photoId = null
     requeueSlot(item.slot)
   }
+  if (mode.value === 'layers') recomposeLayers()
 }
 
 function movePhoto(from: number, to: number) {

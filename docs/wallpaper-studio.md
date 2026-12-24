@@ -31,20 +31,20 @@ Echo Room 里的壁纸制作工具：用户选几张照片，拼成手机或电�
 
 页面 `src/views/milet/interactive/WallpaperStudioView.vue` 负责组织状态和交互，组件在 `src/components/milet/wallpaper/`，不依赖界面的逻辑在 `src/composables/wallpaper/`：
 
-| 文件                                                                | 作用                                                        |
-| ------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `types.ts`                                                          | 所有数据类型和默认值                                        |
-| `layouts.ts`、`cells.ts`、`dividers.ts`                             | 预设版式、切分与合并格子、分割线和格子轮廓的几何计算        |
-| `photoSource.ts`                                                    | 读取照片，缩小成导出用（长边 3072）和预览用（长边 960）两份 |
-| `photoEffects.ts`、`layerImage.ts`                                  | WebGL2 效果：虚化、换背景、调色、图层渐隐与描边             |
-| `textures.ts`、`textureShader.ts`、`tiles.ts`                       | 程序生成的 7 种纹理、自定义纹理图、多图铺底                 |
-| `composeWallpaper.ts`                                               | 合成画面和导出文件，预览与导出共用                          |
-| `watermark.ts`                                                      | 成品角落的站点标记                                          |
-| `subjectMask.ts`、`fineMask.ts`、`maskShapes.ts`                    | 快速抠图、精细抠图、遮罩清理                                |
-| `useWallpaperLayers.ts`、`stickers.ts`、`stickerText.ts`、`snap.ts` | 图层的增删改、文字图层、对齐                                |
-| `presets.ts`、`compositions.ts`                                     | 一键风格（格子拼接）、一键构图（自由图层）                  |
-| `history.ts`、`draft.ts`                                            | 撤销、草稿                                                  |
-| `design.ts`、`designStore.ts`、`designShare.ts`、`placeholder.ts`   | 设计的提取与解析、本地保存、上传与读取、未填图时的占位      |
+| 文件                                                                | 作用                                                                |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `types.ts`                                                          | 所有数据类型和默认值                                                |
+| `layouts.ts`、`cells.ts`、`dividers.ts`                             | 预设版式、切分与合并格子、分割线和格子轮廓的几何计算                |
+| `photoSource.ts`                                                    | 读取照片，缩小成导出用（长边 3072）和预览用（长边 960）两份         |
+| `photoEffects.ts`、`layerImage.ts`                                  | WebGL2 效果：虚化、换背景、调色、图层渐隐与描边                     |
+| `textures.ts`、`textureShader.ts`、`tiles.ts`                       | 程序生成的 7 种纹理、自定义纹理图、多图铺底                         |
+| `composeWallpaper.ts`                                               | 合成画面和导出文件，预览与导出共用                                  |
+| `watermark.ts`                                                      | 成品角落的站点标记                                                  |
+| `subjectMask.ts`、`fineMask.ts`、`maskShapes.ts`                    | 快速抠图、精细抠图、遮罩清理                                        |
+| `useWallpaperLayers.ts`、`stickers.ts`、`stickerText.ts`、`snap.ts` | 图层的增删改、文字图层、对齐                                        |
+| `presets.ts`、`compositions.ts`                                     | 一键风格（格子拼接）、一键构图（自由图层），位置计算在 `arrange.ts` |
+| `history.ts`、`draft.ts`                                            | 撤销、草稿                                                          |
+| `design.ts`、`designStore.ts`、`designShare.ts`、`placeholder.ts`   | 设计的提取与解析、本地保存、上传与读取、未填图时的占位              |
 
 页面标题下方和“使用说明”末尾有反馈入口（`WallpaperFeedback.vue`）：在新标签页打开 About Me 的反馈栏。联系邮箱只写在 About Me，那里可以寄带截图的邮件。
 
@@ -59,6 +59,9 @@ Echo Room 里的壁纸制作工具：用户选几张照片，拼成手机或电�
 维护时注意：
 
 - 尺寸类参数都存成画面短边的百分比，不存像素，这样预览和成品一致。新增参数也要遵守。
+- 一键构图会用上全部照片（最多 12 张），由 `arrange.ts` 按张数算出行数和位置。生成后没改动过时，增减照片或调换顺序会自动重排。
+- 一键构图用到的虚影、淡化、光边、融入定义在 `layerEffects.ts`，选中图层后也能单独套用。它们只是图层属性的组合，不增加设计数据的字段，Worker 不用改。
+- 操作区不能出现横向滚动：里面的网格要写明 `grid-cols-*`，否则长文件名会把整列撑宽。
 - 模糊固定在 512px 上计算，否则预览和成品的虚化程度会不同。
 - 浏览器不支持 WebGL2 时，页面显示不支持的提示。
 
