@@ -801,10 +801,10 @@ About 做成 CD 内页的说明书（Liner Notes），反馈表单做成随 CD �
 
 处理：
 
-- 客户端构建时，`vite.config.js` 里的插件 `route-styles-manifest` 从 `ssr-manifest.json` 中取出每个 `.vue` 文件对应的 CSS，写成 `dist/route-styles.json`（约 6 KB，不在 `dist/client` 下，不会被发布）。
-- `src/server/render.ts` 构建时把这份文件内联进服务端代码。`renderToString` 会收集本次渲染用到的组件，`renderRouteStyleTags` 据此输出 `<link rel="stylesheet">`，放在 `RenderResult.styleTags`。
-- 四处 `injectHtml`（`functions/[[path]].ts`、`src/server/runtime.ts`、`scripts/prerender.mjs`、`scripts/verify-ssr-local.mjs`）把 `styleTags` 插在 `</head>` 前，排在 `index.css` 之后，层叠顺序和客户端一致。
-- 开发模式和 type-check 时没有这份文件，`styleTags` 为空，行为和以前一样。
+- 客户端构建时，`vite.config.js` 里的插件 `route-assets-manifest` 从 `ssr-manifest.json` 中取出每个 `.vue` 文件对应的 CSS，写成 `dist/route-assets.json`（2026-12 起也记录页面脚本，用于预加载；不在 `dist/client` 下，不会被发布）。
+- `src/server/render.ts` 构建时把这份文件内联进服务端代码。`renderToString` 会收集本次渲染用到的组件，`renderRouteAssetTags` 据此输出 `<link rel="stylesheet">`，放在 `RenderResult.assetTags`。
+- `src/server/runtime.ts` 的 `injectHtml`（Pages Function、预渲染和本地验证共用）把 `assetTags` 插在 `</head>` 前，排在 `index.css` 之后，层叠顺序和客户端一致。
+- 开发模式和 type-check 时没有这份文件，`assetTags` 为空，行为和以前一样。
 - 没有直接内联完整的 `ssr-manifest.json`：它约 6 MB，会让服务端代码从 170 KB 涨到 5.5 MB。
 
 ### 13.2 接口失败时的 hydration 不一致
@@ -975,7 +975,7 @@ About 页（`/zh/milet/about`、`/ja/milet/about`）与全站修复检查：
 | data-admin | 新增律动数据工具；文章样式需同步 | 「特殊操作」页新增“首屏律动数据”面板（分支 `feature/hero-visual-clip`），用来生成第 8.4 节的 JSON，只新增文件，不改接口和权限。菜单、背景、公告栏只属于公开端的布局；首页曲目单的一句话说明写在公开端的菜单数据里，不经过管理端。首屏沿用 `homeV2` 的 hero、highlights、timeline 字段，结构未改；只是 `hero.sublead` 不再显示（目前线上 hero 为空，使用默认文案）。`article-magazine.css` 的字体 token 化（c10f6ac）需要同步到管理端的文章预览，作为后续工作 |
 | 周年纪念页（第 10 节） | 只在公开端修改 | 接口、字段和数量要求都没变，data-admin 与 milet-worker-ts 不需要改。建议在管理端把照片的 `caption` 从文件名改成真实的一句话（目前部分 2026 照片是 `2025-08-30-2.jpg` 这样的值，页面会退回显示 `alt`） |
 | 操作按钮与菜单滑入（第 4.6、11 节） | 只在公开端修改 | 新增的 `EchoButton` 和样式都在公开端，没有新增或修改接口、字段、配置；管理端有自己的界面和组件库，不使用这套按钮 |
-| About 页与全站修复（第 12、13 节） | 只在公开端修改 | 反馈表单的字段、接口地址和提交的数据结构都没变，Worker 的反馈接口和管理端的反馈列表不受影响；`ssrLoadErrors` 是公开端客户端的内部状态；页面样式的注入只改了公开端的构建和 Pages Function 输出的 HTML（`functions/[[path]].ts` 多注入一段 `styleTags`），不经过 Worker；字体替换只在公开端，管理端没有使用站酷小薇 |
+| About 页与全站修复（第 12、13 节） | 只在公开端修改 | 反馈表单的字段、接口地址和提交的数据结构都没变，Worker 的反馈接口和管理端的反馈列表不受影响；`ssrLoadErrors` 是公开端客户端的内部状态；页面样式的注入只改了公开端的构建和 Pages Function 输出的 HTML（`functions/[[path]].ts` 多注入一段 `assetTags`），不经过 Worker；字体替换只在公开端，管理端没有使用站酷小薇 |
 | milet-worker-ts | 不需要 | 公告栏和首页 On Air 复用现有的时间线、新闻公开接口，首页页脚复用 /milet 的 homedata 接口，没有新增接口、参数或缓存 key；首屏的片段可视化数据是 Pages 静态文件，不经过 Worker；BFF 白名单 `api-proxy.config.json` 也无需改动 |
 
 ## 17. 后续工作

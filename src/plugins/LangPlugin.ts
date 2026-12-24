@@ -1,6 +1,8 @@
 import { reactive } from 'vue'
 
 import {
+  parseAcceptLanguage,
+  parseCookieLang,
   resolveSupportedLang,
   resolveUrlLangFromPath,
   toSupportedLang,
@@ -51,17 +53,6 @@ function normalizeLang(value?: string | null): SupportedLang | null {
   return null
 }
 
-function parseCookieLang(cookieHeader?: string | string[]) {
-  const source = Array.isArray(cookieHeader) ? cookieHeader.join(';') : cookieHeader
-
-  if (!source) {
-    return null
-  }
-
-  const matched = source.match(/(?:^|;\s*)lang=([^;]+)/i)
-  return normalizeLang(matched?.[1] ? decodeURIComponent(matched[1]) : null)
-}
-
 function resolveInitialLang(options: CreateLangPluginOptions) {
   const routeLang = resolveSupportedLang(resolveUrlLangFromPath(options.currentPath || '/'))
   if (routeLang) {
@@ -81,7 +72,7 @@ function resolveInitialLang(options: CreateLangPluginOptions) {
 
     const cookieLang = parseCookieLang(document.cookie)
     if (cookieLang) {
-      return cookieLang
+      return toSupportedLang(cookieLang)
     }
 
     return normalizeLang(window.navigator.language) ?? 'zh'
@@ -92,17 +83,10 @@ function resolveInitialLang(options: CreateLangPluginOptions) {
     return stateLang
   }
 
-  const cookieLang = parseCookieLang(options.requestHeaders?.cookie)
-  if (cookieLang) {
-    return cookieLang
-  }
-
-  const acceptLanguage = options.requestHeaders?.['accept-language']
-  const acceptLanguageValue = Array.isArray(acceptLanguage)
-    ? acceptLanguage.join(',')
-    : acceptLanguage
-
-  return normalizeLang(acceptLanguageValue) ?? 'zh'
+  return toSupportedLang(
+    parseCookieLang(options.requestHeaders?.cookie) ??
+      parseAcceptLanguage(options.requestHeaders?.['accept-language']),
+  )
 }
 
 export function createLangPlugin(options: CreateLangPluginOptions) {

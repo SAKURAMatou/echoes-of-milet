@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import apiProxyConfig from '../api-proxy.config.json' with { type: 'json' }
+import { collectRouteAssets } from './route-assets.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const server = await createServer({
@@ -43,10 +45,6 @@ try {
   }
   // 首页以外，不带语言的跳转地址不能作为 hreflang 目标
   assert.equal(new URL(xDefault(renderSeoTags('home', 'zh', { path: '/zh' }))).pathname, '/')
-  const sitemap = await readFile(path.join(root, 'public', 'sitemap.xml'), 'utf-8')
-  for (const [, href] of sitemap.matchAll(/(?:<loc>|href=")(https:[^"<]+)/g)) {
-    assert.match(new URL(href).pathname, /^\/$|^\/(?:zh|ja)(?:\/|$)/, href)
-  }
   const archive = renderSeoTags('anniversary', 'zh', { path: '/zh/milet/anniversary' })
   const year = renderSeoTags('anniversary', 'zh', { path: '/zh/milet/anniversary/2026' })
   assert.notEqual(title(archive), title(year))
@@ -177,17 +175,286 @@ try {
         for (const status of [403, 500]) {
           workerReply = () => new Response('failed', { status })
           const page = await render(`/${lang}/milet/${route}`, { apiFetch })
-          assert.notEqual(page.status, 404, `${lang} ${route} ${status}`)
+          assert.equal(page.status, 503, `${lang} ${route} ${status}`)
+        }
+      }
+      for (const status of [403, 404, 500]) {
+        workerReply = () => new Response('failed', { status })
+        // 列表页的接口返回 404 也属于故障，不代表页面不存在
+        for (const route of ['live', 'live?year=2025', 'galleryList', 'news']) {
+          const page = await render(`/${lang}/milet/${route}`, { apiFetch })
+          assert.equal(page.status, 503, `${lang} ${route} ${status}`)
+        }
+        // 周年页有本地记录可以显示，接口失败时仍是正常页面
+        for (const route of ['anniversary', 'anniversary/2026']) {
+          const page = await render(`/${lang}/milet/${route}`, { apiFetch })
+          assert.equal(page.status, 200, `${lang} ${route} ${status}`)
         }
       }
     }
-    // 列表页的接口返回 404 属于故障，不代表页面不存在
-    workerReply = () => new Response('missing', { status: 404 })
-    assert.equal((await render('/zh/milet/news', { apiFetch })).status, 503)
+    // 预览链接本来就不收录，失效时维持 200，只显示提示
+    assert.equal((await render('/zh/milet/live-preview/1?token=x', { apiFetch })).status, 200)
+
+    // sitemap.xml 按路由表和已发布内容生成
+    const { renderSitemap } = await server.ssrLoadModule('/src/server/sitemap.ts')
+    const updatedAt = '2026-09-30T08:33:32.755Z'
+    const published = {
+      '/api/milet/gallery/1/1': { data: [{ galleryId: 'gallery_2', updatedAt }], maxPage: 1 },
+      '/api/milet/gallery/0/1': { data: [{ galleryId: 'gallery_38' }], maxPage: 2 },
+      '/api/milet/gallery/0/2': { data: [{ galleryId: 'gallery_38' }, { galleryId: 'gallery_9' }] },
+      '/api/milet/live/events?page=1': { items: [{ slug: 'live-1', updatedAt }], totalPages: 2 },
+      '/api/milet/live/events?page=2': { items: [{ slug: 'live-2' }], totalPages: 2 },
+      '/api/articles/zh': {
+        items: [
+          { slug: 'both', lang: 'zh', updatedAt },
+          { slug: 'zh-only', lang: 'zh', updatedAt },
+          { slug: 'ja-only', lang: 'ja', updatedAt },
+        ],
+      },
+      '/api/articles/ja': {
+        items: [
+          { slug: 'both', lang: 'ja', updatedAt },
+          { slug: 'zh-only', lang: 'zh', updatedAt },
+          { slug: 'ja-only', lang: 'ja', updatedAt },
+        ],
+      },
+      '/api/milet/anniversary': { data: { recordYears: [2026] } },
+    }
+    const contentFetch = (overrides = {}) => async (requestPath) => {
+      const { pathname, searchParams } = new URL(requestPath, 'https://worker.invalid')
+      const page = searchParams.get('page')
+      const reply = { ...published, ...overrides }[page ? `${pathname}?page=${page}` : pathname]
+      return reply ? Response.json(reply) : new Response('failed', { status: 500 })
+    }
+    const sitemap = await renderSitemap(contentFetch())
+    const entries = new Map(
+      [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(([, entry]) => [
+        new URL(entry.match(/<loc>(.*?)<\/loc>/)[1]).pathname,
+        entry,
+      ]),
+    )
+    const fixed = ['', '/milet', ...['about', 'anniversary', 'articles', 'galleryList', 'live']
+      .concat('news', 'pilgrimage', 'release')
+      .map((name) => `/milet/${name}`)]
+    const detailPages = ['anniversary/2026', 'live/live-1', 'live/live-2', 'articles/both']
+      .concat(['gallery_2', 'gallery_38', 'gallery_9'].map((id) => `galleryDetail/${id}`))
+      .map((name) => `/milet/${name}`)
+    assert.deepEqual(
+      [...entries.keys()].sort(),
+      [
+        ...[...fixed, ...detailPages].flatMap((name) => [`/zh${name}`, `/ja${name}`]),
+        '/zh/milet/articles/zh-only',
+        '/ja/milet/articles/ja-only',
+      ].sort(),
+    )
+    assert.equal(sitemap.match(/<url>/g).length, entries.size)
+    assert.ok(entries.get('/ja/milet/live/live-1').includes(`<lastmod>${updatedAt}</lastmod>`))
+    assert.ok(!entries.get('/ja/milet/live/live-2').includes('<lastmod>'))
+    assert.ok(!entries.get('/zh/milet/articles/zh-only').includes('hreflang'))
+    // 地址和语言版本必须与页面自己声明的一致，否则搜索引擎会收到矛盾的信号
+    const alternates = (html) =>
+      [...html.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)].map(([, lang, href]) => [lang, href])
+    const warn = console.warn
+    console.warn = () => {} // 巡礼页取不到数据时会改用内置内容并提示，这里只核对标签
+    for (const pathname of fixed.flatMap((name) => [`/zh${name}`, `/ja${name}`])) {
+      const { headTags } = await render(pathname, { apiFetch: contentFetch() })
+      assert.equal(canonical(headTags), entries.get(pathname).match(/<loc>(.*?)<\/loc>/)[1])
+      assert.deepEqual(alternates(headTags), alternates(entries.get(pathname)), pathname)
+      assert.ok(headTags.includes('content="index,follow'), pathname)
+    }
+    console.warn = warn
+    // 任何一类内容取不到都不能输出残缺的列表
+    for (const source of Object.keys(published)) {
+      await assert.rejects(renderSitemap(contentFetch({ [source]: undefined })), source)
+    }
+    const emptyAlbums = { '/api/milet/gallery/0/1': { data: [], maxPage: 1 } }
+    await assert.rejects(renderSitemap(contentFetch(emptyAlbums)), /source is empty/)
   } finally {
     console.error = silenced
     setSsrApiFetch(undefined)
   }
+
+  // 内容里的 `$` 和占位符都要原样写进页面，不能被当成替换符号
+  const { injectHtml } = await server.ssrLoadModule('/src/server/runtime.ts')
+  const htmlTemplate = await readFile(path.join(root, 'index.html'), 'utf-8')
+  const tricky = "$` $' $& $$ $1 <!--app-state--> </head> <!--app-html-->"
+  const injected = injectHtml(htmlTemplate, {
+    htmlLang: 'ja-JP',
+    headTags: `<title>${tricky}</title>`,
+    assetTags: '<link rel="stylesheet" href="/route.css">',
+    appHtml: `<p>${tricky}</p>`,
+    initialState: { text: tricky },
+  })
+  assert.ok(injected.includes('<html lang="ja-JP">'))
+  assert.ok(injected.includes(`<title>${tricky}</title>`))
+  assert.ok(injected.includes(`<div id="app"><p>${tricky}</p></div>`))
+  assert.match(injected, /<link rel="stylesheet" href="\/route\.css"><\/head>\s*<body/)
+  assert.equal((injected.match(/<!doctype/gi) || []).length, 1)
+  const stateJson = injected.match(/__INITIAL_STATE__=(.*?)<\/script>/)[1]
+  assert.deepEqual(JSON.parse(stateJson), { text: tricky })
+
+  // 提前加载的文件：组件所在分包连同静态依赖的脚本，不含入口已加载的分包
+  const chunk = (imports = [], isEntry = false) => ({ type: 'chunk', isEntry, imports })
+  assert.deepEqual(
+    collectRouteAssets(
+      {
+        'src/views/PageView.vue': ['/assets/PageView.js', '/assets/PageView.css', '/assets/a.woff2'],
+        'src/views/PageView.vue?vue&type=style': ['/assets/PageView.css'],
+        'src/components/AsyncBlock.vue': ['/assets/AsyncBlock.js', '/assets/AsyncBlock.css'],
+        'src/components/Inline.vue': ['/assets/PageView.js'],
+        'src/util.ts': ['/assets/shared.js'],
+      },
+      {
+        'assets/index.js': chunk(['assets/vendor.js'], true),
+        'assets/vendor.js': chunk(),
+        'assets/PageView.js': chunk(['assets/index.js', 'assets/shared.js']),
+        // 分包之间可能互相引用，不能死循环
+        'assets/shared.js': chunk(['assets/vendor.js', 'assets/PageView.js']),
+        'assets/AsyncBlock.js': chunk(['assets/vendor.js']),
+        'assets/PageView.css': { type: 'asset' },
+      },
+    ),
+    {
+      'src/views/PageView.vue': ['/assets/PageView.css', '/assets/PageView.js', '/assets/shared.js'],
+      'src/components/AsyncBlock.vue': ['/assets/AsyncBlock.css', '/assets/AsyncBlock.js'],
+      'src/components/Inline.vue': ['/assets/PageView.js', '/assets/shared.js'],
+    },
+  )
+  // 已经构建过时，再用真实产物检查：标签指向的文件都存在，没渲染的弹窗不提前下载
+  const clientDist = path.join(root, 'dist', 'client')
+  if (existsSync(path.join(root, 'dist', 'route-assets.json'))) {
+    // 只检查标签，不关心数据；让取数失败，页面用内置内容渲染
+    console.error = () => {}
+    for (const [route, view] of [
+      ['/zh', 'MiletSiteHome'],
+      ['/zh/milet', 'MiletHomeView'],
+      ['/zh/milet', 'MiletHomeGallery'],
+      ['/zh/milet/no-such-page', 'NotFoundView'],
+    ]) {
+      const { assetTags } = await render(route, { apiFetch })
+      const preloads = [...assetTags.matchAll(/rel="modulepreload" crossorigin href="([^"]+)"/g)]
+      const names = preloads.map(([, href]) => href)
+      assert.ok(names.some((name) => name.includes(`/${view}-`)), `${route} preloads ${view}`)
+      assert.ok(!names.some((name) => /\/(TrackModal|index)-/.test(name)), route)
+      assert.equal(new Set(names).size, names.length, route)
+      for (const [, href] of assetTags.matchAll(/href="([^"]+)"/g)) {
+        assert.ok(existsSync(path.join(clientDist, href)), href)
+      }
+    }
+    console.error = silenced
+    setSsrApiFetch(undefined)
+    assert.ok(!existsSync(path.join(clientDist, '.vite', 'ssr-manifest.json')))
+  }
+
+  // 访客语言：按权重选第一个受支持的语言；cookie 优先，损坏的 cookie 忽略
+  const { resolvePreferredUrlLang } = await server.ssrLoadModule('/src/composables/useLangRoute.ts')
+  for (const [acceptLanguage, expected] of [
+    ['ja', 'ja'],
+    ['ja,en-US;q=0.9,en;q=0.8', 'ja'],
+    ['ja-JP,ja;q=0.9,en;q=0.8', 'ja'],
+    ['en-US,en;q=0.9,ja;q=0.8', 'ja'],
+    ['zh;q=0.5, ja;q=0.9', 'ja'],
+    ['zh-CN,zh;q=0.9,ja;q=0.8', 'zh'],
+    ['zh-TW,zh;q=0.9', 'zh'],
+    ['ja;q=0,zh', 'zh'],
+    ['en-US,en;q=0.9', 'zh'],
+    ['', 'zh'],
+    [undefined, 'zh'],
+  ]) {
+    const actual = resolvePreferredUrlLang({ 'accept-language': acceptLanguage })
+    assert.equal(actual, expected, String(acceptLanguage))
+  }
+  const preferred = (cookie) => resolvePreferredUrlLang({ cookie, 'accept-language': 'ja' })
+  assert.equal(preferred('a=1; lang=zh'), 'zh')
+  assert.equal(preferred('lang=%E0%A4%A'), 'ja')
+
+  // 未知地址返回 404 并显示提示，不能是空白页，也不能冒充首页
+  for (const [route, text] of [
+    ['/zh/no-such-page', '没有找到这个页面'],
+    ['/zh/milet/no-such-page', '没有找到这个页面'],
+    ['/ja/milet/no/such/page', 'ページが見つかりません'],
+  ]) {
+    const page = await render(route)
+    assert.equal(page.status, 404, route)
+    assert.ok(page.appHtml.includes(text), route)
+    assert.match(page.headTags, /noindex/)
+    assert.ok(!page.headTags.includes('hreflang='))
+    assert.ok(title(page.headTags).includes(route.startsWith('/ja') ? 'ページ' : '页面不存在'))
+  }
+  assert.equal((await render('/zh')).status, 200)
+  assert.equal((await render('/zh/sg')).status, 200)
+
+  // Pages Function：跳转、缺失文件、请求方法和渲染失败
+  const { onRequest } = await server.ssrLoadModule('/functions/[[path]].ts')
+  const requestPage = (url, init) =>
+    onRequest({
+      request: new Request(`https://site.invalid${url}`, init),
+      env: {
+        MILET_SOURCE_GUARD_TOKEN: 'fixture-token',
+        ASSETS: {
+          fetch: async (request) =>
+            new URL(request.url).pathname === '/ssr-template.html'
+              ? new Response(htmlTemplate)
+              : new Response('missing file', { status: 404 }),
+        },
+      },
+    })
+  const japanese = { headers: { 'accept-language': 'ja,en-US;q=0.9' } }
+  for (const [url, status, location] of [
+    ['/?utm_source=x', 302, '/ja?utm_source=x'],
+    ['/milet/live?year=2025&keyword=%24', 301, '/ja/milet/live?year=2025&keyword=%24'],
+    ['/sg?from=qr', 302, '/ja/milet/interactive/song-guess?from=qr'],
+    ['/zhfoo', 301, '/ja/zhfoo'],
+  ]) {
+    const response = await requestPage(url, japanese)
+    assert.equal(response.status, status, url)
+    assert.equal(response.headers.get('location'), location)
+  }
+  const missingFile = await requestPage('/assets/old-chunk.js')
+  assert.equal(missingFile.status, 404)
+  assert.equal(missingFile.headers.get('cache-control'), 'no-store')
+  const posted = await requestPage('/zh/milet/live', { method: 'POST', body: 'a=1' })
+  assert.equal(posted.status, 405)
+  assert.equal(posted.headers.get('allow'), 'GET, HEAD')
+
+  console.error = () => {}
+  try {
+    // 无法解码的地址会让渲染抛错：访客拿到可由浏览器渲染的空模板，状态码仍是 500
+    const failedPage = await requestPage('/ja/milet/live/%E0%A4%A')
+    assert.equal(failedPage.status, 500)
+    assert.match(failedPage.headers.get('content-type'), /text\/html/)
+    const failedHtml = await failedPage.text()
+    assert.ok(failedHtml.includes('<html lang="ja-JP">'))
+    assert.ok(failedHtml.includes('<div id="app"></div>'))
+    assert.ok(failedHtml.includes('/src/entry-client.ts'))
+    assert.ok(!failedHtml.includes('fixture-token'))
+  } finally {
+    console.error = silenced
+  }
+
+  // 发版后旧标签页：站内跳转缺少脚本时完整打开目标页，其他情况不刷新
+  const { reloadOnMissingChunk } = await server.ssrLoadModule('/src/router/reloadOnMissingChunk.ts')
+  let onPreloadError
+  let onRouteError
+  const opened = []
+  const browser = {
+    navigator: { onLine: true },
+    location: { assign: (url) => opened.push(url) },
+    addEventListener: (_type, listener) => (onPreloadError = listener),
+  }
+  reloadOnMissingChunk({ onError: (listener) => (onRouteError = listener) }, browser)
+  const chunkError = new Error('missing chunk')
+  onPreloadError({ payload: chunkError })
+  const target = { fullPath: '/zh/milet/live?year=2025' }
+  const current = { matched: [{}] }
+  onRouteError(new Error('other failure'), target, current)
+  onRouteError(chunkError, target, { matched: [] })
+  browser.navigator.onLine = false
+  onRouteError(chunkError, target, current)
+  assert.deepEqual(opened, [])
+  browser.navigator.onLine = true
+  onRouteError(chunkError, target, current)
+  assert.deepEqual(opened, [target.fullPath])
 
   // Exercise the actual Vue SSR path with deterministic API fixtures, never the network.
   let fail = false

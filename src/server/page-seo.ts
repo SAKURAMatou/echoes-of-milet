@@ -112,6 +112,10 @@ export function pageContentMissing(path: string, state: AppState) {
   return MISSING_CONTENT_ERROR.test(error || '')
 }
 
+/**
+ * 页面取数失败、只能显示错误提示时应返回 503，避免搜索引擎把错误页当成正常内容收录。
+ * 内容不存在（404）要先用 pageContentMissing 判断；有本地内容可显示的页面不算失败。
+ */
 export function pageDataUnavailable(path: string, state: AppState) {
   const pathname = stripLangPrefix(path.split('?')[0] || '/').replace(/\/$/, '')
   const lang = path.startsWith('/ja/') ? 'jp' : 'zh'
@@ -121,6 +125,11 @@ export function pageDataUnavailable(path: string, state: AppState) {
   }
   if (pathname === '/milet/release') {
     return [1, 2, 3].some((type) => Boolean(state.miletReleasePageData[`${lang}:${type}`]?.error))
+  }
+  if (/^\/milet\/articles\/[^/]+$/.test(pathname)) return Boolean(state.miletArticleError)
+  // ssrLoadErrors 每次请求都是新的，有记录就说明当前页面取数失败
+  if (/^\/milet\/(?:live|galleryList|(?:live|anniversary)\/[^/]+)$/.test(pathname)) {
+    return Object.keys(state.ssrLoadErrors).length > 0
   }
   const galleryId = pathname.match(/^\/milet\/galleryDetail\/([^/]+)$/)?.[1]
   return Boolean(

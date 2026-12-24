@@ -30,7 +30,7 @@ Echoes of milet 是一个围绕 milet 内容整理、作品记录和粉丝互动
 ```text
 .
 |-- functions/              # Cloudflare Pages Functions 入口
-|-- public/                 # 静态资源、站点验证、robots、sitemap
+|-- public/                 # 静态资源、站点验证、robots
 |-- scripts/                # SSG 预渲染与本地 SSR 验证脚本
 |-- src/
 |   |-- assets/             # 全局样式与本地资源

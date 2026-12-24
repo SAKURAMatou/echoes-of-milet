@@ -429,8 +429,8 @@ async function loadAnniversaryData(force = false) {
   } catch (error) {
     if (!controller.signal.aborted && generation === anniversaryRequestGeneration) {
       anniversaryDataStatus.value = 'error'
-      // 服务端据此区分“没有这一年的记录”（404）和临时失败
-      if (import.meta.env.SSR) {
+      // 服务端据此返回 404（没有这一年的记录）或 503（临时失败）；有本地记录可显示时不算失败
+      if (import.meta.env.SSR && !routeFallbackPayload.value) {
         appState.ssrLoadErrors[endpoint] =
           error instanceof Error ? error.message : 'Anniversary load failed.'
       }
