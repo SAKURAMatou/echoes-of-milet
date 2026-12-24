@@ -361,13 +361,42 @@ async function resolveLocalizedSsgFile(urlPath, lang) {
   return null
 }
 
+const templatePath = path.join(root, 'dist', 'client', 'ssr-template.html')
 let runtime = await loadRuntime()
+let runtimeReload = null
 let isRebuilding = false
 let pendingRebuild = false
 const activeWatchers = []
 
+/** 模板在客户端和服务端代码都构建完之后才生成，用它的修改时间代表这次构建；构建中途文件不存在 */
+async function readBuildTime() {
+  return (await stat(templatePath).catch(() => null))?.mtimeMs
+}
+
+/**
+ * 服务运行期间可能在别处重新执行过构建。旧脚本已被删除，继续用内存里的旧模板会让页面
+ * 白屏或点不动，所以每次渲染前检查一次，有新的构建就换用。
+ */
+async function refreshRuntime() {
+  const buildTime = await readBuildTime()
+  if (isRebuilding || !buildTime || buildTime === runtime.buildTime) return
+
+  runtimeReload ??= loadRuntime()
+    .then((nextRuntime) => {
+      const previousRuntime = runtime
+      runtime = nextRuntime
+      cleanupRuntime(previousRuntime)
+      console.log('[ssr-verify] dist was rebuilt; switched to the new build')
+    })
+    .finally(() => {
+      runtimeReload = null
+    })
+  await runtimeReload
+}
+
 async function loadRuntime() {
-  const template = await readFile(path.join(root, 'dist', 'client', 'ssr-template.html'), 'utf-8')
+  const buildTime = await readBuildTime()
+  const template = await readFile(templatePath, 'utf-8')
   const runtimeId = `${Date.now()}-${Math.random().toString(36).slice(2)}`
   const runtimeDir = path.join(runtimeRoot, runtimeId)
   await mkdir(runtimeRoot, { recursive: true })
@@ -390,6 +419,7 @@ async function loadRuntime() {
       isAllowedPath: isAllowedApiPath,
     }),
     template,
+    buildTime,
     runtimeDir,
     loadedAt: new Date(),
   }
@@ -570,6 +600,8 @@ const server = http.createServer(async (req, res) => {
         }
       }
     }
+
+    await refreshRuntime()
 
     if (requestUrl.pathname === '/sitemap.xml') {
       const sitemap = await runtime.renderSitemap(runtime.apiFetch).catch(() => null)
