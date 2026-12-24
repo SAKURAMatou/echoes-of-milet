@@ -119,6 +119,10 @@ export function pageContentMissing(path: string, state: AppState) {
 export function pageDataUnavailable(path: string, state: AppState) {
   const pathname = stripLangPrefix(path.split('?')[0] || '/').replace(/\/$/, '')
   const lang = path.startsWith('/ja/') ? 'jp' : 'zh'
+  // 预览链接不收录，失效时维持 200，只显示提示
+  if (pathname.startsWith('/milet/live-preview/')) return false
+  // ssrLoadErrors 每次请求都是新的，有记录就说明当前页面取数失败；新页面照此记录即可，不用在这里登记
+  if (Object.keys(state.ssrLoadErrors).length > 0) return true
   if (pathname === '/milet/articles') return Boolean(state.miletArticleListData?.payload.error)
   if (pathname === '/milet/news') {
     return state.miletNewsPageData?.key === lang && Boolean(state.miletNewsPageData.payload.error)
@@ -127,10 +131,6 @@ export function pageDataUnavailable(path: string, state: AppState) {
     return [1, 2, 3].some((type) => Boolean(state.miletReleasePageData[`${lang}:${type}`]?.error))
   }
   if (/^\/milet\/articles\/[^/]+$/.test(pathname)) return Boolean(state.miletArticleError)
-  // ssrLoadErrors 每次请求都是新的，有记录就说明当前页面取数失败
-  if (/^\/milet\/(?:live|galleryList|timeline|(?:live|anniversary)\/[^/]+)$/.test(pathname)) {
-    return Object.keys(state.ssrLoadErrors).length > 0
-  }
   const galleryId = pathname.match(/^\/milet\/galleryDetail\/([^/]+)$/)?.[1]
   return Boolean(
     galleryId &&

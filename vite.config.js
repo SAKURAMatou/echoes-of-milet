@@ -8,7 +8,6 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 import tailwindcss from '@tailwindcss/vite'
 import apiProxyConfig from './api-proxy.config.json' with { type: 'json' }
 import { collectRouteAssets } from './scripts/route-assets.mjs'
-import { json } from 'node:stream/consumers'
 
 const hopByHopResponseHeaders = new Set([
   'connection',

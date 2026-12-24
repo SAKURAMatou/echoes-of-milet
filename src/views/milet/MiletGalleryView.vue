@@ -422,20 +422,21 @@ const loadAlbums = async (istop, page, signal) => {
     })
     if (signal?.aborted) return totalPages.value
 
-    if (response.code === 200) {
-      const albums = Array.isArray(response.data) ? response.data : []
-
-      if (istop === 1) {
-        //置顶相册 缂傚倸鍊搁崰姘跺闯閿濆违濠电姴娲﹂崕搴ｇ磼鐎ｎ亞浠㈤柡鍌楀亾
-        topAlbumList.value = albums
-      } else {
-        //普通相册，追加到列表 闂備礁鎼幏瀣闯閿濆鐒垫い鎺嶇劍閻ㄦ垶绻涢弶鎴█鐎规洘锚閻ｆ繄鈧綆鍓涢ˇ顕€鏌℃径鍡樻珗婵☆偄瀚幈銊╂倷閸濆嫮顦梺鍝勵槸閻忔繈鎮樺▎鎾村仩?
-        normalAlbumList.value.push(...albums)
-      }
-
-      totalPages.value = response.maxPage || 1
-      return response.maxPage || 1
+    const albums = response.code === 200 ? response.data : null
+    // 接口查询失败时也可能返回 200 和空列表；普通相册第一页不可能是空的
+    if (!Array.isArray(albums) || (istop === 0 && page === 1 && !albums.length)) {
+      throw new Error('Gallery list is invalid.')
     }
+
+    if (istop === 1) {
+      // 置顶相册
+      topAlbumList.value = albums
+    } else {
+      // 普通相册，追加到列表
+      normalAlbumList.value.push(...albums)
+      totalPages.value = response.maxPage || 1
+    }
+    return response.maxPage || 1
   } catch (error) {
     if (signal?.aborted) return totalPages.value
     console.error('获取相册数据失败:', error)
@@ -478,15 +479,17 @@ const initLoad = async () => {
   delete appState.ssrLoadErrors[GALLERY_LIST_CACHE_KEY]
 
   try {
-    // 加载置顶相册
-    await loadAlbums(1, 1)
-    // 加载普通相册第一页
-    const maxPage = await loadAlbums(0, 1)
-    totalPages.value = maxPage
+    // 置顶相册和普通相册第一页同时加载，任何一个失败都算失败
+    const [, maxPage] = await Promise.all([loadAlbums(1, 1), loadAlbums(0, 1)])
     isLastPage.value = currentPage.value >= maxPage
     if (loadError.value) {
-      // 失败时不缓存空列表，否则客户端会把它当成“暂无相册”且不再重试
-      if (import.meta.env.SSR) appState.ssrLoadErrors[GALLERY_LIST_CACHE_KEY] = loadError.value
+      // 失败时不缓存列表，否则客户端会把缺少的部分当成“暂无相册”且不再重试
+      if (import.meta.env.SSR) {
+        // 客户端水合时只能还原错误提示，服务端也不输出加载成功的那一半
+        topAlbumList.value = []
+        normalAlbumList.value = []
+        appState.ssrLoadErrors[GALLERY_LIST_CACHE_KEY] = loadError.value
+      }
     } else {
       appState.miletGalleryListData = {
         key: GALLERY_LIST_CACHE_KEY,

@@ -41,7 +41,7 @@ Echoes of milet 是一个围绕 milet 内容整理、作品记录和粉丝互动
 |   |-- server/             # SSR 渲染、SEO、运行时配置
 |   `-- views/              # 页面视图
 |-- api-proxy.config.json   # API 代理和前后端 origin 配置
-|-- render.config.json      # SSG/SSR 路由渲染模式配置
+|-- render.config.json      # 构建时预渲染（SSG）的页面名单
 `-- vite.config.js
 ```
 
@@ -138,7 +138,7 @@ npm run format
 
 ## 渲染策略
 
-渲染模式集中配置在 [render.config.json](./render.config.json)。
+每个页面的渲染模式写在 [src/router/routes.ts](./src/router/routes.ts) 的 `meta.renderMode`。改成 SSG 的页面还要加进 [render.config.json](./render.config.json) 的 `ssgRoutes`，`npm run test:seo` 会检查两边是否一致。
 
 SSG 路由会在 `scripts/prerender.mjs` 中按语言生成静态 HTML。SSR 请求由 `functions/[[path]].ts` 在 Cloudflare Pages Functions 中加载 `dist/server/entry-server.js` 完成渲染。
 

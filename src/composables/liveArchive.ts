@@ -383,11 +383,12 @@ export function useLiveArchiveList(initialQuery: LiveEventListQuery) {
   }
 }
 
+/** 日期没有时区信息，会按 UTC 零点解析；也用 UTC 取回，否则美洲访客会看到前一天 */
 export function formatLiveDate(value?: string) {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`
+  return `${date.getUTCFullYear()}.${String(date.getUTCMonth() + 1).padStart(2, '0')}.${String(date.getUTCDate()).padStart(2, '0')}`
 }
 
 export function formatLiveDateRange(event: Pick<LiveEventListItem, 'dateStart' | 'dateEnd'>) {

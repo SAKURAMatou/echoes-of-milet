@@ -885,7 +885,7 @@ export const onRequest = async (context: FunctionContext) => {
 - 缺失的文件（路径带扩展名）由 `public/404.html` 应答。这个文件不能删：没有它时 Cloudflare Pages 会用首页模板应答并返回 200，浏览器和搜索引擎都会把它当成真实文件。
 - 发版后，没刷新的旧标签页切换页面时会找不到旧脚本，`src/router/reloadOnMissingChunk.ts` 会改为完整打开目标页。弹窗等组件加载失败时不刷新，以免丢掉访客正在填写的内容。
 - 相册、Live、文章、周年年份的详情页在接口返回 404（或参数格式错误的 400 / 411）时，页面状态码也是 404，页面仍显示原来的错误提示。判断在 `src/server/page-seo.ts` 的 `pageContentMissing`。
-- 取数的其他失败（403、429、5xx、超时）返回 503：Live 列表和详情、文章列表和详情、相册列表和详情、新闻、时间线、作品，以及没有本地记录的周年年份。判断在 `pageDataUnavailable`。搜索引擎会忽略 503 页面的内容并稍后重试，不会把错误提示收录进去。
+- 取数的其他失败（403、429、5xx、超时）返回 503：Live 列表和详情、文章列表和详情、相册列表和详情、新闻、时间线、作品，以及没有本地记录的周年年份。判断在 `pageDataUnavailable`。搜索引擎会忽略 503 页面的内容并稍后重试，不会把错误提示收录进去。相册接口查询失败时也可能返回 200 和空列表，所以普通相册第一页为空也按失败处理。
 - 有本地内容可以显示的页面不算失败，仍返回 200：周年首页、2026 年周年页、`/milet` 首页和巡礼页。
 - hreflang 的 `x-default` 指向 `/zh/...`，只有首页指向 `/`。不带语言的地址只做 301 跳转，不写进页面标签和 `sitemap.xml`，否则 Google 会选它作为规范网址。
 - `sitemap.xml` 由 `src/server/sitemap.ts` 在请求时生成，后台发布内容后不用重新部署，`public/` 里不再放静态文件：
@@ -1260,8 +1260,8 @@ d1backup/my-db-2026-05-25T03-00-00-000Z.sql
 
 1. Worker 新增公开 API handler 和 route。
 2. 如果 API 要从浏览器访问，加入 `api-proxy.config.json` 白名单。
-3. 如果页面需要 SEO，给公开端 route 设置 `seoKey` 和合适的 `renderMode`；有详情页时，在 `src/server/sitemap.ts` 补上对应的列表。
-4. 如果页面需要 SSR 初始数据，在 `entry-server.ts` 或对应 composable 中补 SSR 数据加载。
+3. 如果页面需要 SEO，给公开端 route 设置 `seoKey` 和合适的 `renderMode`（SSG 页面还要加进 `render.config.json` 的 `ssgRoutes`）；有详情页时，在 `src/server/sitemap.ts` 补上对应的列表。
+4. 如果页面需要 SSR 初始数据，在页面或对应 composable 中用 `onServerPrefetch` 加载并写入 `AppState`；服务端取数失败时记到 `ssrLoadErrors`，页面会返回 503。
 5. 若数据高频读取，设计 KV key 和管理端缓存清理入口。
 6. 如果新增表，写 migration 并同步更新数据库文档。
 7. 如果管理端要维护数据，新增路由、API、权限模块和帮助文档。
