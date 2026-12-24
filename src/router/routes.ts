@@ -164,7 +164,7 @@ export const routes: RouteRecordRaw[] = [
             path: 'timeline',
             name: 'miletTimeLine',
             meta: {
-              renderMode: 'csr',
+              renderMode: 'ssr',
               seoKey: 'timeline',
               scrollPolicy: 'restore',
               interactionPreset: 'archive',

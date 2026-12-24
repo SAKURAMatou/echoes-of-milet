@@ -7,6 +7,7 @@
     "/milet/anniversary": "ssr",
     "/milet/galleryList": "ssr",
     "/milet/live": "ssr",
+    "/milet/timeline": "ssr",
     "/milet/news": "ssr",
     "/milet/articles": "ssr",
     "/milet/release": "ssr",

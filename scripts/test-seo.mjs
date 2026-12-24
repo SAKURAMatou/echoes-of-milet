@@ -181,7 +181,7 @@ try {
       for (const status of [403, 404, 500]) {
         workerReply = () => new Response('failed', { status })
         // 列表页的接口返回 404 也属于故障，不代表页面不存在
-        for (const route of ['live', 'live?year=2025', 'galleryList', 'news']) {
+        for (const route of ['live', 'live?year=2025', 'galleryList', 'news', 'timeline']) {
           const page = await render(`/${lang}/milet/${route}`, { apiFetch })
           assert.equal(page.status, 503, `${lang} ${route} ${status}`)
         }
@@ -234,7 +234,7 @@ try {
       ]),
     )
     const fixed = ['', '/milet', ...['about', 'anniversary', 'articles', 'galleryList', 'live']
-      .concat('news', 'pilgrimage', 'release')
+      .concat('news', 'pilgrimage', 'release', 'timeline')
       .map((name) => `/milet/${name}`)]
     const detailPages = ['anniversary/2026', 'live/live-1', 'live/live-2', 'articles/both']
       .concat(['gallery_2', 'gallery_38', 'gallery_9'].map((id) => `galleryDetail/${id}`))
@@ -509,6 +509,17 @@ try {
         ],
         hasMore: false,
       }
+    if (url.includes('/timelinedata/')) {
+      const event = (id, lang) => ({
+        timeline_id: id,
+        event_date: '2026-09-09',
+        timeline_title: `SSR timeline fixture ${lang} ${id}`,
+        timeline_body: '- fixture',
+        link_url: '',
+      })
+      const data = { zh: [event(1, 'zh'), event(2, 'zh')], jp: [event(1, 'jp')], maxPageSize: 2 }
+      return { code: 200, data: { data, hasMore: true } }
+    }
     if (url.includes('/piclist/'))
       return {
         code: 200,
@@ -573,6 +584,27 @@ try {
     assert.ok(detail.appHtml.includes('SSR detail ' + lang))
     assert.equal(detail.initialState.miletArticleData.requestedLang, lang)
   }
+  // 时间线：服务端输出的记录直接可见，两种语言都带上；年份按日本时间，不受服务器和访客时区影响
+  const realNow = Date.now
+  Date.now = () => Date.parse('2026-12-31T15:30:00Z')
+  try {
+    for (const [lang, key, count] of [
+      ['zh', 'zh', 2],
+      ['ja', 'jp', 1],
+    ]) {
+      const { status, appHtml, initialState } = await render(`/${lang}/milet/timeline`)
+      assert.equal(status, 200)
+      assert.equal(appHtml.split(`SSR timeline fixture ${key}`).length - 1, count)
+      const records = [...appHtml.matchAll(/<li [^>]*data-page-scroll-anchor="timeline-[^>]*>/g)]
+      assert.equal(records.length, count)
+      assert.ok(records.every(([tag]) => tag.includes('opacity-100') && !tag.includes('opacity-0')))
+      assert.match(appHtml, /2019 — 2027/)
+      const { zh, jp, hasMore } = initialState.miletTimelineData
+      assert.deepEqual([zh.length, jp.length, hasMore], [2, 1, true])
+    }
+  } finally {
+    Date.now = realNow
+  }
   fail = true
   const failedDetail = await render('/zh/milet/articles/public-fixture')
   assert.equal(failedDetail.initialState.miletArticleError.key, 'zh:public-fixture')
@@ -586,7 +618,7 @@ try {
   const originalError = console.error
   console.error = () => {}
   try {
-    for (const route of ['news', 'release', 'galleryDetail/gallery_38']) {
+    for (const route of ['news', 'release', 'timeline', 'galleryDetail/gallery_38']) {
       const result = await render(`/zh/milet/${route}`)
       assert.equal(
         result.status,

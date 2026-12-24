@@ -233,6 +233,7 @@ import {
   computed,
   nextTick,
   getCurrentInstance,
+  onServerPrefetch,
   watch,
 } from 'vue'
 import axiosInstance from '@/AxiosUtil'
@@ -241,8 +242,8 @@ import FormattedPlainText from '@/components/FormattedPlainText.vue'
 import ExtraInformationList from '@/components/milet/extra-information/ExtraInformationList.vue'
 import EchoAsyncState from '@/components/interaction/EchoAsyncState.vue'
 import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
-import type { RelatedArticleGroup } from '@/composables/articleType'
-import type { ExtraInformationGroup } from '@/composables/extraInformation'
+import type { PublicTimelineItem } from '@/composables/publicPageData'
+import { useAppState } from '@/composables/useAppState'
 import {
   useBusinessAnchorScrollRestoration,
   usePageScroll,
@@ -253,32 +254,32 @@ import { useSiteInteraction } from '@/composables/site-interaction'
 const instance = getCurrentInstance()
 const global = instance?.appContext.config.globalProperties
 
-type TimeLineResItem = {
-  event_date: string
-  timeline_title: string
-  timeline_body: string
-  link_url: string
-  timeline_id?: number | string
-  extraInfo?: ExtraInformationGroup
-  articles?: RelatedArticleGroup
-}
+// 第一页由服务端取好：浏览器接手时直接使用，之后再进入本页也不用重新请求
+const TIMELINE_CACHE_KEY = 'milet-timeline:v1'
+const appState = useAppState()
+const cachedTimeline = appState.miletTimelineData
+const ssrLoadError = appState.ssrLoadErrors[TIMELINE_CACHE_KEY] ?? ''
 
-const displayedData = ref({ zh: [] as TimeLineResItem[], jp: [] as TimeLineResItem[] })
+const displayedData = ref<Record<SupportedLang, PublicTimelineItem[]>>({
+  zh: cachedTimeline?.zh ?? [],
+  jp: cachedTimeline?.jp ?? [],
+})
 const wrapEl = ref<HTMLElement | null>(null)
 const loadMoreEl = ref<HTMLElement | null>(null)
-const currentYear = new Date().getFullYear()
+// 按日本时间取年份，跨年前后服务端和访客浏览器也会得到同一个结果
+const currentYear = new Date(Date.now() + 9 * 60 * 60 * 1000).getUTCFullYear()
 const timelineHeroYears = computed(() => {
   const markerYears = [2019, 2021, 2023, currentYear]
   return Array.from(new Set(markerYears)).sort((a, b) => a - b)
 })
 const currentLang = computed<SupportedLang>(() => (global?.$lang?.lang === 'jp' ? 'jp' : 'zh'))
+const items = computed(() => displayedData.value[currentLang.value])
 
-const currentPage = ref(1)
-const loadedPage = ref(0)
-const hasMoreData = ref(true)
-const isLoading = ref(false)
-const hasLoadedOnce = ref(false)
-const timelineError = ref('')
+const loadedPage = ref(cachedTimeline ? 1 : 0)
+const hasMoreData = ref(cachedTimeline?.hasMore ?? true)
+const isLoading = ref(!cachedTimeline && !ssrLoadError)
+const hasLoadedOnce = ref(Boolean(cachedTimeline))
+const timelineError = ref(ssrLoadError)
 
 const itemEls = reactive(new Map<number, HTMLElement>())
 function setItemRef(el: any, idx: number) {
@@ -365,13 +366,30 @@ const axisPosClass = 'left-6 -translate-x-1/2 md:left-1/2'
 const ornamentPosClass = 'left-6 md:left-1/2'
 const dotPosClass = 'left-6 md:left-1/2'
 
-function timelineAnchorId(item: TimeLineResItem, index: number) {
+function timelineAnchorId(item: PublicTimelineItem, index: number) {
   return `timeline-${item.timeline_id ?? `${item.event_date}-${index}`}`
 }
 
-function timelineItemKey(item: TimeLineResItem, index: number) {
+function timelineItemKey(item: PublicTimelineItem, index: number) {
   return timelineAnchorId(item, index)
 }
+
+/** 服务端输出的记录直接可见，不必等脚本运行后才显示 */
+function revealAllItems() {
+  items.value.forEach((item, index) => visibleSet.add(timelineItemKey(item, index)))
+}
+
+/** 浏览器接手后，还在屏幕下方的记录恢复为滚动到时再淡入 */
+function resetRevealBelowViewport() {
+  for (const [index, element] of Array.from(itemEls.entries())) {
+    const item = items.value[index]
+    if (item && element.getBoundingClientRect().top >= window.innerHeight) {
+      visibleSet.delete(timelineItemKey(item, index))
+    }
+  }
+}
+
+if (cachedTimeline) revealAllItems()
 
 function observeRenderedItems() {
   if (!io) return
@@ -422,16 +440,17 @@ function cardClass(i: number) {
   return `${base} ${quiet} ${active}`
 }
 
+onServerPrefetch(async () => {
+  await loadFirstPage()
+  revealAllItems()
+})
+
 onMounted(async () => {
   const releasePending = markScrollContentPending('timeline-initial-data')
-  isLoading.value = true
   try {
-    const { hasMore } = await getData(1)
-    hasLoadedOnce.value = true
-    hasMoreData.value = hasMore
-    currentPage.value = 2
+    if (cachedTimeline) resetRevealBelowViewport()
+    else await loadFirstPage()
   } finally {
-    isLoading.value = false
     await nextTick()
     pageScroll.invalidateMetrics()
     releasePending()
@@ -475,12 +494,15 @@ const getData = async (page: number = 1, signal?: AbortSignal) => {
     if (signal?.aborted) return { data: { zh: [], jp: [] }, hasMore: false }
     const { data, hasMore } = response.data
 
-    for (const k of Object.keys(data)) {
-      if (Array.isArray(data[k])) {
-        displayedData.value[k] = [...displayedData.value[k], ...data[k]]
+    // 恢复滚动位置和滚动加载可能同时请求同一页，只追加一次
+    if (page > loadedPage.value) {
+      for (const lang of ['zh', 'jp'] as const) {
+        if (Array.isArray(data[lang])) {
+          displayedData.value[lang] = [...displayedData.value[lang], ...data[lang]]
+        }
       }
+      loadedPage.value = page
     }
-    loadedPage.value = Math.max(loadedPage.value, page)
     interaction.announce(
       currentLang.value === 'jp'
         ? `${items.value.length} 件のタイムラインを表示しています`
@@ -496,24 +518,32 @@ const getData = async (page: number = 1, signal?: AbortSignal) => {
   }
 }
 
-async function retryInitial() {
-  if (isLoading.value) return
+async function loadFirstPage() {
   isLoading.value = true
-  timelineError.value = ''
+  delete appState.ssrLoadErrors[TIMELINE_CACHE_KEY]
   displayedData.value = { zh: [], jp: [] }
-  currentPage.value = 1
   loadedPage.value = 0
   try {
     const { hasMore } = await getData(1)
     hasMoreData.value = hasMore
-    currentPage.value = 2
     hasLoadedOnce.value = true
-    await nextTick()
-    pageScroll.invalidateMetrics()
-    observeRenderedItems()
+    if (!timelineError.value) {
+      appState.miletTimelineData = { ...displayedData.value, hasMore }
+    } else if (import.meta.env.SSR) {
+      // 服务端据此返回 503，浏览器接手时先还原同样的错误提示，再重新请求
+      appState.ssrLoadErrors[TIMELINE_CACHE_KEY] = timelineError.value
+    }
   } finally {
     isLoading.value = false
   }
+}
+
+async function retryInitial() {
+  if (isLoading.value) return
+  await loadFirstPage()
+  await nextTick()
+  pageScroll.invalidateMetrics()
+  observeRenderedItems()
 }
 
 useBusinessAnchorScrollRestoration({
@@ -528,7 +558,6 @@ useBusinessAnchorScrollRestoration({
     for (let page = loadedPage.value + 1; page <= targetPage && !signal.aborted; page += 1) {
       const { hasMore } = await getData(page, signal)
       hasMoreData.value = hasMore
-      currentPage.value = page + 1
       if (!hasMore) break
     }
     await nextTick()
@@ -542,14 +571,8 @@ const loadMoreData = async () => {
   isLoading.value = true
   try {
     const previousCount = items.value.length
-    const { hasMore } = await getData(currentPage.value)
-
-    if (hasMore) {
-      currentPage.value += 1
-      hasMoreData.value = hasMore
-    } else {
-      hasMoreData.value = false
-    }
+    const { hasMore } = await getData(loadedPage.value + 1)
+    hasMoreData.value = hasMore
 
     await nextTick()
     pageScroll.invalidateMetrics()
@@ -567,10 +590,6 @@ const loadMoreData = async () => {
     isLoading.value = false
   }
 }
-
-const items = computed<TimeLineResItem[]>(() => {
-  return displayedData.value[currentLang.value]
-})
 
 watch(items, async () => {
   await nextTick()
