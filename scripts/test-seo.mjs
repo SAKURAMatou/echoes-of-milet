@@ -177,13 +177,25 @@ try {
         for (const status of [403, 500]) {
           workerReply = () => new Response('failed', { status })
           const page = await render(`/${lang}/milet/${route}`, { apiFetch })
-          assert.notEqual(page.status, 404, `${lang} ${route} ${status}`)
+          assert.equal(page.status, 503, `${lang} ${route} ${status}`)
+        }
+      }
+      for (const status of [403, 404, 500]) {
+        workerReply = () => new Response('failed', { status })
+        // 列表页的接口返回 404 也属于故障，不代表页面不存在
+        for (const route of ['live', 'live?year=2025', 'galleryList', 'news']) {
+          const page = await render(`/${lang}/milet/${route}`, { apiFetch })
+          assert.equal(page.status, 503, `${lang} ${route} ${status}`)
+        }
+        // 周年页有本地记录可以显示，接口失败时仍是正常页面
+        for (const route of ['anniversary', 'anniversary/2026']) {
+          const page = await render(`/${lang}/milet/${route}`, { apiFetch })
+          assert.equal(page.status, 200, `${lang} ${route} ${status}`)
         }
       }
     }
-    // 列表页的接口返回 404 属于故障，不代表页面不存在
-    workerReply = () => new Response('missing', { status: 404 })
-    assert.equal((await render('/zh/milet/news', { apiFetch })).status, 503)
+    // 预览链接本来就不收录，失效时维持 200，只显示提示
+    assert.equal((await render('/zh/milet/live-preview/1?token=x', { apiFetch })).status, 200)
   } finally {
     console.error = silenced
     setSsrApiFetch(undefined)

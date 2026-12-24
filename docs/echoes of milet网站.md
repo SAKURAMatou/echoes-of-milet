@@ -864,6 +864,8 @@ export const onRequest = async (context: FunctionContext) => {
 - `rendered.styleTags` 是本次渲染用到的页面组件样式（`<link rel="stylesheet">`），`injectHtml` 把它插在 `</head>` 前。没有它，关闭 JS 或 JS 较慢时页面会先以无样式出现（见《public-ui-rebuild-two.md》第 13.1 节）。
 - preview host 可以返回错误堆栈，生产域名只返回 `Internal Server Error`。
 - 相册、Live、文章、周年年份的详情页在接口返回 404（或参数格式错误的 400 / 411）时，页面状态码也是 404，页面仍显示原来的错误提示。判断在 `src/server/page-seo.ts` 的 `pageContentMissing`。
+- 取数的其他失败（403、429、5xx、超时）返回 503：Live 列表和详情、文章列表和详情、相册列表和详情、新闻、作品，以及没有本地记录的周年年份。判断在 `pageDataUnavailable`。搜索引擎会忽略 503 页面的内容并稍后重试，不会把错误提示收录进去。
+- 有本地内容可以显示的页面不算失败，仍返回 200：周年首页、2026 年周年页、`/milet` 首页和巡礼页。
 - hreflang 的 `x-default` 指向 `/zh/...`，只有首页指向 `/`。不带语言的地址只做 301 跳转，不写进页面标签和 `sitemap.xml`，否则 Google 会选它作为规范网址。
 
 #### SSR 取数通道
