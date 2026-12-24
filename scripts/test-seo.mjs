@@ -45,10 +45,6 @@ try {
   }
   // 首页以外，不带语言的跳转地址不能作为 hreflang 目标
   assert.equal(new URL(xDefault(renderSeoTags('home', 'zh', { path: '/zh' }))).pathname, '/')
-  const sitemap = await readFile(path.join(root, 'public', 'sitemap.xml'), 'utf-8')
-  for (const [, href] of sitemap.matchAll(/(?:<loc>|href=")(https:[^"<]+)/g)) {
-    assert.match(new URL(href).pathname, /^\/$|^\/(?:zh|ja)(?:\/|$)/, href)
-  }
   const archive = renderSeoTags('anniversary', 'zh', { path: '/zh/milet/anniversary' })
   const year = renderSeoTags('anniversary', 'zh', { path: '/zh/milet/anniversary/2026' })
   assert.notEqual(title(archive), title(year))
@@ -198,6 +194,81 @@ try {
     }
     // 预览链接本来就不收录，失效时维持 200，只显示提示
     assert.equal((await render('/zh/milet/live-preview/1?token=x', { apiFetch })).status, 200)
+
+    // sitemap.xml 按路由表和已发布内容生成
+    const { renderSitemap } = await server.ssrLoadModule('/src/server/sitemap.ts')
+    const updatedAt = '2026-09-30T08:33:32.755Z'
+    const published = {
+      '/api/milet/gallery/1/1': { data: [{ galleryId: 'gallery_2', updatedAt }], maxPage: 1 },
+      '/api/milet/gallery/0/1': { data: [{ galleryId: 'gallery_38' }], maxPage: 2 },
+      '/api/milet/gallery/0/2': { data: [{ galleryId: 'gallery_38' }, { galleryId: 'gallery_9' }] },
+      '/api/milet/live/events?page=1': { items: [{ slug: 'live-1', updatedAt }], totalPages: 2 },
+      '/api/milet/live/events?page=2': { items: [{ slug: 'live-2' }], totalPages: 2 },
+      '/api/articles/zh': {
+        items: [
+          { slug: 'both', lang: 'zh', updatedAt },
+          { slug: 'zh-only', lang: 'zh', updatedAt },
+          { slug: 'ja-only', lang: 'ja', updatedAt },
+        ],
+      },
+      '/api/articles/ja': {
+        items: [
+          { slug: 'both', lang: 'ja', updatedAt },
+          { slug: 'zh-only', lang: 'zh', updatedAt },
+          { slug: 'ja-only', lang: 'ja', updatedAt },
+        ],
+      },
+      '/api/milet/anniversary': { data: { recordYears: [2026] } },
+    }
+    const contentFetch = (overrides = {}) => async (requestPath) => {
+      const { pathname, searchParams } = new URL(requestPath, 'https://worker.invalid')
+      const page = searchParams.get('page')
+      const reply = { ...published, ...overrides }[page ? `${pathname}?page=${page}` : pathname]
+      return reply ? Response.json(reply) : new Response('failed', { status: 500 })
+    }
+    const sitemap = await renderSitemap(contentFetch())
+    const entries = new Map(
+      [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(([, entry]) => [
+        new URL(entry.match(/<loc>(.*?)<\/loc>/)[1]).pathname,
+        entry,
+      ]),
+    )
+    const fixed = ['', '/milet', ...['about', 'anniversary', 'articles', 'galleryList', 'live']
+      .concat('news', 'pilgrimage', 'release')
+      .map((name) => `/milet/${name}`)]
+    const detailPages = ['anniversary/2026', 'live/live-1', 'live/live-2', 'articles/both']
+      .concat(['gallery_2', 'gallery_38', 'gallery_9'].map((id) => `galleryDetail/${id}`))
+      .map((name) => `/milet/${name}`)
+    assert.deepEqual(
+      [...entries.keys()].sort(),
+      [
+        ...[...fixed, ...detailPages].flatMap((name) => [`/zh${name}`, `/ja${name}`]),
+        '/zh/milet/articles/zh-only',
+        '/ja/milet/articles/ja-only',
+      ].sort(),
+    )
+    assert.equal(sitemap.match(/<url>/g).length, entries.size)
+    assert.ok(entries.get('/ja/milet/live/live-1').includes(`<lastmod>${updatedAt}</lastmod>`))
+    assert.ok(!entries.get('/ja/milet/live/live-2').includes('<lastmod>'))
+    assert.ok(!entries.get('/zh/milet/articles/zh-only').includes('hreflang'))
+    // 地址和语言版本必须与页面自己声明的一致，否则搜索引擎会收到矛盾的信号
+    const alternates = (html) =>
+      [...html.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)].map(([, lang, href]) => [lang, href])
+    const warn = console.warn
+    console.warn = () => {} // 巡礼页取不到数据时会改用内置内容并提示，这里只核对标签
+    for (const pathname of fixed.flatMap((name) => [`/zh${name}`, `/ja${name}`])) {
+      const { headTags } = await render(pathname, { apiFetch: contentFetch() })
+      assert.equal(canonical(headTags), entries.get(pathname).match(/<loc>(.*?)<\/loc>/)[1])
+      assert.deepEqual(alternates(headTags), alternates(entries.get(pathname)), pathname)
+      assert.ok(headTags.includes('content="index,follow'), pathname)
+    }
+    console.warn = warn
+    // 任何一类内容取不到都不能输出残缺的列表
+    for (const source of Object.keys(published)) {
+      await assert.rejects(renderSitemap(contentFetch({ [source]: undefined })), source)
+    }
+    const emptyAlbums = { '/api/milet/gallery/0/1': { data: [], maxPage: 1 } }
+    await assert.rejects(renderSitemap(contentFetch(emptyAlbums)), /source is empty/)
   } finally {
     console.error = silenced
     setSsrApiFetch(undefined)

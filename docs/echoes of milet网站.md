@@ -280,7 +280,7 @@ SSR 阶段会请求首页数据并注入 initial state，客户端 hydrate 后�
 公开端维护：
 
 - `robots.txt`
-- `sitemap.xml`
+- `sitemap.xml`（由 Page Function 在请求时生成，见第 12.1 节）
 - favicon
 - Open Graph 图片
 - 百度验证文件
@@ -821,6 +821,8 @@ export const onRequest = async (context: FunctionContext) => {
   const url = new URL(request.url)
   const pathname = normalizeUrl(url.pathname)
 
+  if (pathname === '/sitemap.xml') return createSitemapResponse(request, env) // 按已发布内容生成
+
   if (isAssetRequest(pathname)) {
     return fetchAsset(request, env) // 缺失的文件返回 404.html + no-store
   }
@@ -878,6 +880,11 @@ export const onRequest = async (context: FunctionContext) => {
 - 取数的其他失败（403、429、5xx、超时）返回 503：Live 列表和详情、文章列表和详情、相册列表和详情、新闻、作品，以及没有本地记录的周年年份。判断在 `pageDataUnavailable`。搜索引擎会忽略 503 页面的内容并稍后重试，不会把错误提示收录进去。
 - 有本地内容可以显示的页面不算失败，仍返回 200：周年首页、2026 年周年页、`/milet` 首页和巡礼页。
 - hreflang 的 `x-default` 指向 `/zh/...`，只有首页指向 `/`。不带语言的地址只做 301 跳转，不写进页面标签和 `sitemap.xml`，否则 Google 会选它作为规范网址。
+- `sitemap.xml` 由 `src/server/sitemap.ts` 在请求时生成，后台发布内容后不用重新部署，`public/` 里不再放静态文件：
+  - 固定页面取自路由表里有 `seoKey`、没有路径参数、且不是 CSR 的路由，新增页面不用另外登记。
+  - 详情页取自相册、Live、文章和周年的列表接口。新增一类有详情页的内容时，要在这里补上对应的列表。
+  - 文章只收录真正有内容的语言。没有译文时另一种语言的地址会显示默认语言，规范网址也指向默认语言，所以不收录。
+  - 任何一类内容取不到就返回 503，不输出残缺的列表。
 
 #### SSR 取数通道
 
@@ -1245,7 +1252,7 @@ d1backup/my-db-2026-05-25T03-00-00-000Z.sql
 
 1. Worker 新增公开 API handler 和 route。
 2. 如果 API 要从浏览器访问，加入 `api-proxy.config.json` 白名单。
-3. 如果页面需要 SEO，给公开端 route 设置 `seoKey` 和合适的 `renderMode`。
+3. 如果页面需要 SEO，给公开端 route 设置 `seoKey` 和合适的 `renderMode`；有详情页时，在 `src/server/sitemap.ts` 补上对应的列表。
 4. 如果页面需要 SSR 初始数据，在 `entry-server.ts` 或对应 composable 中补 SSR 数据加载。
 5. 若数据高频读取，设计 KV key 和管理端缓存清理入口。
 6. 如果新增表，写 migration 并同步更新数据库文档。

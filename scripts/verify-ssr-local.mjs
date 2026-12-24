@@ -374,11 +374,11 @@ async function loadRuntime() {
   await cp(path.join(root, 'dist', 'server'), runtimeDir, { recursive: true })
 
   const renderModuleUrl = pathToFileURL(path.join(runtimeDir, 'entry-server.js')).href
-  const { render, injectHtml, resolvePreferredUrlLang, createWorkerApiFetch } = await import(
-    renderModuleUrl
-  )
+  const { render, renderSitemap, injectHtml, resolvePreferredUrlLang, createWorkerApiFetch } =
+    await import(renderModuleUrl)
   return {
     render,
+    renderSitemap,
     injectHtml,
     resolvePreferredUrlLang,
     // SSR 取数与线上走同一套代码，只是把 Service Binding 换成直接请求 Worker 地址
@@ -569,6 +569,15 @@ const server = http.createServer(async (req, res) => {
           return
         }
       }
+    }
+
+    if (requestUrl.pathname === '/sitemap.xml') {
+      const sitemap = await runtime.renderSitemap(runtime.apiFetch).catch(() => null)
+      res.writeHead(sitemap ? 200 : 503, {
+        'Content-Type': `${sitemap ? 'application/xml' : 'text/plain'}; charset=utf-8`,
+      })
+      res.end(sitemap || 'Service Unavailable')
+      return
     }
 
     const staticFile = await resolveStaticFile(url)

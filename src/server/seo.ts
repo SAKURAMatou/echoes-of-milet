@@ -523,21 +523,30 @@ function resolveCanonicalPath(meta: SeoMeta, options: RenderSeoOptions) {
     : meta.canonicalPath
 }
 
-function createLocalizedUrl(pathname: string, lang: SupportedLang) {
+export function createLocalizedUrl(pathname: string, lang: SupportedLang) {
   return `${siteUrl}/${toUrlLang(lang)}${pathname === '/' ? '' : pathname}`
+}
+
+/** 同一页面各语言版本的地址，页面标签和 sitemap.xml 共用 */
+export function localizedAlternates(pathname: string) {
+  return [
+    { hreflang: 'zh-CN', href: createLocalizedUrl(pathname, 'zh') },
+    { hreflang: 'ja-JP', href: createLocalizedUrl(pathname, 'jp') },
+    // 不带语言的地址只负责跳转，不能写进 hreflang，否则 Google 会选它作为规范网址。
+    // 首页例外：`/` 是站点入口，按访客语言跳转，适合作为 x-default。
+    {
+      hreflang: 'x-default',
+      href: pathname === '/' ? siteUrl : createLocalizedUrl(pathname, 'zh'),
+    },
+  ]
 }
 
 function renderAlternateLinks(pathname: string, article?: PublicArticleDetail | null) {
   // A fallback is not a translation. Do not advertise an unverified language pair.
   if (article && (!article.i18nEnabled || article.fallbackLang)) return ''
-  // 不带语言的地址只负责跳转，不能写进 hreflang，否则 Google 会选它作为规范网址。
-  // 首页例外：`/` 是站点入口，按访客语言跳转，适合作为 x-default。
-  const defaultUrl = pathname === '/' ? siteUrl : createLocalizedUrl(pathname, 'zh')
-  return [
-    `<link rel="alternate" hreflang="zh-CN" href="${createLocalizedUrl(pathname, 'zh')}">`,
-    `<link rel="alternate" hreflang="ja-JP" href="${createLocalizedUrl(pathname, 'jp')}">`,
-    `<link rel="alternate" hreflang="x-default" href="${defaultUrl}">`,
-  ].join('\n')
+  return localizedAlternates(pathname)
+    .map(({ hreflang, href }) => `<link rel="alternate" hreflang="${hreflang}" href="${href}">`)
+    .join('\n')
 }
 
 function renderStructuredData(

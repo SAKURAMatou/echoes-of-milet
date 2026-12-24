@@ -267,6 +267,32 @@ async function proxyOtherRequest(request: Request, env: PagesFunctionEnv) {
   })
 }
 
+/**
+ * sitemap.xml 在请求时按已发布内容生成，后台发布后不用重新部署。
+ * 取数失败时返回 503，搜索引擎会稍后重试，不会拿到不完整的列表。
+ */
+async function createSitemapResponse(request: Request, env: PagesFunctionEnv) {
+  try {
+    const { renderSitemap } = await import('../dist/server/entry-server.js')
+    const xml = await renderSitemap(createSsrApiFetch(env))
+    return new Response(request.method === 'HEAD' ? null : xml, {
+      headers: {
+        'content-type': 'application/xml; charset=utf-8',
+        'cache-control': 'public, max-age=3600',
+      },
+    })
+  } catch (error) {
+    logRenderError(request, error)
+    return new Response('Service Unavailable', {
+      status: 503,
+      headers: {
+        'content-type': 'text/plain; charset=utf-8',
+        'cache-control': 'no-store',
+      },
+    })
+  }
+}
+
 async function getTemplate(request: Request, env: PagesFunctionEnv) {
   let templateUrl = new URL('/ssr-template.html', request.url)
   let response: Response | null = null
@@ -420,6 +446,10 @@ export const onRequest = async (context: FunctionContext) => {
           'content-type': 'text/plain; charset=utf-8',
         },
       })
+    }
+
+    if (pathname === '/sitemap.xml' && ['GET', 'HEAD'].includes(request.method)) {
+      return createSitemapResponse(request, env)
     }
 
     if (isAssetRequest(pathname)) {
