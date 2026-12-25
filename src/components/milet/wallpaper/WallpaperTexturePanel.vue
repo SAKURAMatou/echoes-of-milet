@@ -51,8 +51,8 @@
         >
           {{ text.texture.replace }}
         </button>
-        <button v-else type="button" :class="chip()" @click="settings.textureSeed += 1">
-          {{ text.texture.shuffle }}
+        <button v-else type="button" :class="chip()" @click="shuffle">
+          {{ settings.texture === 'film' ? text.texture.shuffleFilm : text.texture.shuffle }}
         </button>
       </div>
       <p v-if="settings.textureScope === 'backdrop'" class="text-[0.8rem] text-echo-muted">
@@ -88,6 +88,7 @@
 import { computed, onMounted, ref, shallowRef } from 'vue'
 
 import { useWallpaperText } from '@/composables/lang/wallpaper'
+import { nextFilmSeed } from '@/composables/wallpaper/filmLook'
 import { textureLook, TEXTURES } from '@/composables/wallpaper/textures'
 import type {
   WallpaperSettings,
@@ -120,11 +121,20 @@ function choose(item: (typeof ITEMS)[number]) {
     fileInputRef.value?.click()
     return
   }
-  if (item === settings.value.texture) return
+  if (item === settings.value.texture) {
+    // 再点一次已选的纹理就换一种；自己上传的图由“换一张图”处理
+    if (item !== 'none' && item !== 'image') shuffle()
+    return
+  }
   settings.value.texture = item
+  if (item === 'film') shuffle()
   if (item !== 'none' && item !== 'image') {
     Object.assign(settings.value, textureLook(item, props.grid))
   }
+}
+
+function shuffle() {
+  settings.value.textureSeed = nextFilmSeed(settings.value.textureSeed)
 }
 
 function onFile(event: Event) {

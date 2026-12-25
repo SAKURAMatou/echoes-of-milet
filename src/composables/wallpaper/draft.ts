@@ -35,6 +35,8 @@ export interface DraftContent {
   device: WallpaperDevice
   sizeId: string
   preset: string | null
+  /** 旧草稿没有 */
+  filmSeed?: number
   pending: PendingDesign | null
 }
 
