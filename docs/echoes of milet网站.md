@@ -877,7 +877,7 @@ export const onRequest = async (context: FunctionContext) => {
 - SSR 模板必须包含 `<!--app-html-->`、`<!--app-head-->`、`<!--app-state-->` 等占位。
 - `rendered.assetTags` 是本次渲染用到的页面组件样式（`<link rel="stylesheet">`）和页面脚本的预加载标签（`<link rel="modulepreload">`），`injectHtml` 把它插在 `</head>` 前。没有它，关闭 JS 或 JS 较慢时页面会先以无样式出现（见《public-ui-rebuild-two.md》第 13.1 节）。
 - 渲染抛错时，生产域名返回状态码 500 和没有正文的模板，由浏览器完成渲染，访客仍能看到页面；preview host 直接返回错误堆栈。连模板都读不到时才返回 `Internal Server Error`。
-- 渲染结果统一由 `src/server/runtime.ts` 的 `injectHtml` 填进模板，Pages Function、`prerender.mjs` 和 `verify-ssr-local.mjs` 共用。不要改回 `.replace('<!--app-html-->', html)`：内容里的 `$` 会被当成替换符号，打乱整页。
+- 渲染结果统一由 `src/server/runtime.ts` 的 `injectHtml` 填进模板，Pages Function 和 `prerender.mjs` 共用。不要改回 `.replace('<!--app-html-->', html)`：内容里的 `$` 会被当成替换符号，打乱整页。
 - 访客语言统一由 `src/composables/useLangRoute.ts` 的 `resolvePreferredUrlLang` 判断：先看 `lang` cookie，再按权重读 `Accept-Language`，都没有时用中文。
 - 语言前缀下没有匹配的地址由 `notFound` 路由显示 `NotFoundView.vue`，状态码 404。短链接路由只匹配 `shortLinks` 里的名称。
 - 页面脚本原本要等入口脚本执行后才开始下载，预加载能少等一个网络来回。只收服务端实际渲染出来的组件和它们静态依赖的分包（见 `scripts/route-assets.mjs`）；曲目弹窗这类打开时才渲染的异步组件不收。CSR 页面没有服务端渲染，不输出这些标签。
@@ -901,7 +901,7 @@ export const onRequest = async (context: FunctionContext) => {
 | 场景 | SSR 取数方式 |
 | --- | --- |
 | 线上 Pages Function | Service Binding `API_WORKER`，指向 `api-worker-production` |
-| `npm run verify:ssr:local(:watch)` | 直接请求正式 Worker 地址；加 `-- --local-worker` 改为 `http://localhost:8787` |
+| `npm run verify:ssr:local(:watch)` | 运行同一份 Page Function，`API_WORKER` 换成直接请求正式 Worker 地址；加 `-- --local-worker` 改为 `http://localhost:8787` |
 | SSG 预渲染，或线上没有配置 `API_WORKER` | 请求公开端域名的 `/api/*` |
 
 原来 SSR 会请求 `https://miles-dml.org/api/*`。2026-12 用 Search Console 实时测试时，搜索引擎触发的这类请求得到 403，相册和作品页因此返回 503，Live 页则返回了内容是错误提示的 200。

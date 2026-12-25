@@ -110,7 +110,7 @@ npm run build:ssr
 npm run verify:ssr:local
 ```
 
-构建 SSR/SSG 产物后启动本地预览服务，用于部署前验证。
+构建 SSR/SSG 产物后启动本地预览服务，用于部署前验证。它直接运行线上的 Page Function（`functions/[[path]].ts`），所以跳转、代理和错误处理都与线上一致。缓存规则、Service Binding 和 Workers 运行环境由 Cloudflare 提供，仍要在部署后确认。
 
 ```sh
 npm run verify:ssr:local:watch

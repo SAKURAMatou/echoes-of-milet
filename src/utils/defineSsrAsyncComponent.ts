@@ -5,7 +5,7 @@ import { defineAsyncComponent, type Component } from 'vue'
  *
  * 线上的 Pages Function 由 wrangler（esbuild）打成单个文件，动态 import 得到的是普通对象，
  * 没有 __esModule 或 Module 标记。Vue 认不出它是模块，不会取 default，组件会渲染成空注释。
- * Node 下拿到的是真正的模块，所以预渲染和 verify:ssr:local 都看不出这个问题。
+ * 预渲染直接在 Node 里运行，拿到的是真正的模块，看不出这个问题；verify:ssr:local 会同样打包，可以看出来。
  */
 export function defineSsrAsyncComponent<T extends Component>(
   loader: () => Promise<{ default: T }>,
