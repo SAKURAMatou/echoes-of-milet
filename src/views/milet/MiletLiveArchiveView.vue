@@ -209,14 +209,14 @@
         >
           <div class="relative aspect-[16/9] overflow-hidden bg-[#edf7fb]">
             <img
-              v-if="resolveLiveImageUrl(item.mainVisual)"
-              :src="resolveLiveImageUrl(item.mainVisual)"
-              :alt="item.mainVisualAlt || item.title"
+              :src="resolveLiveImageUrl(item.mainVisual) || pendingMainVisualUrl(routeLang)"
+              :alt="
+                resolveLiveImageUrl(item.mainVisual)
+                  ? item.mainVisualAlt || item.title
+                  : pendingMainVisualAlt(routeLang)
+              "
               class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.035]"
             />
-            <div v-else class="grid h-full place-items-center font-serif text-3xl text-echo-teal">
-              Live Archive
-            </div>
             <div
               class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-[linear-gradient(0deg,rgba(3,19,34,0.4),transparent)]"
             ></div>
@@ -295,6 +295,8 @@ import {
   liveTypeOptions,
   normalizeLiveEventListType,
   normalizeLiveLang,
+  pendingMainVisualAlt,
+  pendingMainVisualUrl,
   resolveLiveImageUrl,
   type LiveEventListResponse,
 } from '@/composables/liveArchive'

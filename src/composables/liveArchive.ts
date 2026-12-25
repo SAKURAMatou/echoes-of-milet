@@ -407,6 +407,15 @@ export function formatLiveType(type?: string) {
   return (type || 'LIVE').replace(/_/g, ' ').toUpperCase()
 }
 
+/** 主视觉图常常晚于日程公布，没有图时显示「尚未公开」的占位图（正方形，文字在中央，适合各种裁切） */
+export function pendingMainVisualUrl(lang: 'zh' | 'ja') {
+  return `/images/live/main-visual-pending-${lang}.webp`
+}
+
+export function pendingMainVisualAlt(lang: 'zh' | 'ja') {
+  return lang === 'ja' ? 'メインビジュアルは後日公開' : '主视觉尚未公开'
+}
+
 export function resolveLiveImageUrl(image?: LiveImage | string | null) {
   if (!image) return ''
   if (typeof image === 'string') {

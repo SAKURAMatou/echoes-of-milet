@@ -23,6 +23,7 @@
     "install:submission-webkit": "node scripts/verify-submission-webp-webkit.mjs --install",
     "test:submission-webkit": "node scripts/verify-submission-webp-webkit.mjs",
     "test:wallpaper": "node --test --import ./tests/pet/node-test-hooks.mjs \"tests/wallpaper/*.test.ts\"",
+    "test:bulletin": "node --test --import ./tests/pet/node-test-hooks.mjs \"tests/bulletin/*.test.ts\"",
     "test:pet": "node --test --import ./tests/pet/node-test-hooks.mjs \"tests/pet/*.test.ts\"",
     "format": "prettier --write src/"
   },

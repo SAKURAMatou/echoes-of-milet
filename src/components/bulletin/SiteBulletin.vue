@@ -1,5 +1,5 @@
 <template>
-  <!-- 公告栏：位置、收起状态和「下一条日程」都依赖浏览器，所以只在挂载后渲染，SSR 不输出 -->
+  <!-- 公告栏：位置、收起状态、已读记录和日程都依赖浏览器，所以只在挂载后渲染，SSR 不输出 -->
   <div v-if="mounted && hasContent" class="site-bulletin" data-menu-inert>
     <!-- 入口按钮：手机 / 平板在页眉；桌面右侧放不下胶囊时放在语言切换左边 -->
     <button
@@ -28,7 +28,7 @@
         <path d="M17 9.5a3.5 3.5 0 0 1 0 5" />
         <path d="M8 15l1 4" />
       </svg>
-      <span v-if="nextIsSoon" class="bulletin-dot bulletin-trigger__dot" aria-hidden="true"></span>
+      <span v-if="hasUnread" class="bulletin-dot bulletin-trigger__dot" aria-hidden="true"></span>
     </button>
 
     <!-- 桌面浮动：收起时是胶囊，展开时是卡片，两者共用拖动后的位置 -->
@@ -117,9 +117,10 @@
         <h2 :id="CARD_TITLE_ID" class="bulletin-title">{{ text.title }}</h2>
         <SiteBulletinBody
           :lang="lang"
-          :next="next"
-          :next-in-this-year="nextInThisYear"
-          :news="news"
+          :today="today"
+          :notices="notices"
+          :upcoming="upcoming"
+          :news="recentNews"
         />
       </aside>
 
@@ -157,14 +158,12 @@
           @click="expand(true)"
         >
           <span class="bulletin-pill__title">{{ text.title }}</span>
+          <span v-if="hasUnread" class="bulletin-dot" aria-hidden="true"></span>
           <template v-if="next">
             <span class="bulletin-pill__sep" aria-hidden="true"></span>
-            <span class="bulletin-pill__next">
-              <span v-if="nextIsSoon" class="bulletin-dot" aria-hidden="true"></span>
-              <time :datetime="next.date">{{ pillDate }}</time>
-            </span>
+            <time class="bulletin-pill__next" :datetime="next.date">{{ pillDate }}</time>
           </template>
-          <span class="sr-only">{{ text.expand }}</span>
+          <span class="sr-only">{{ hasUnread ? text.unread : '' }}{{ text.expand }}</span>
           <svg
             viewBox="0 0 16 16"
             width="14"
@@ -235,9 +234,10 @@
           <div class="bulletin-sheet__body">
             <SiteBulletinBody
               :lang="lang"
-              :next="next"
-              :next-in-this-year="nextInThisYear"
-              :news="news"
+              :today="today"
+              :notices="notices"
+              :upcoming="upcoming"
+              :news="recentNews"
               @navigate="closeSheet(false)"
             />
           </div>
@@ -252,12 +252,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRoute } from 'vue-router'
 
 import SiteBulletinBody from './SiteBulletinBody.vue'
+import { hasUnreadNotice, markNoticesRead } from '@/composables/bulletinContent'
 import { useMiletBulletin } from '@/composables/useMiletBulletin'
 import type { StageAvoidRect } from '@/components/stage/types'
 
 type BulletinMode = 'float' | 'trigger' | 'sheet'
 type FloatPosition = { right: number; top: number }
-type BulletinPrefs = { collapsed?: boolean; pos?: FloatPosition }
+type BulletinPrefs = { collapsed?: boolean; pos?: FloatPosition; read?: number[] }
 
 const emit = defineEmits<{ rect: [rect: StageAvoidRect | null] }>()
 
@@ -282,14 +283,18 @@ const SHEET_CLOSE_DISTANCE = 90
 
 const route = useRoute()
 const lang = computed(() => (String(route.params.lang || 'zh') === 'ja' ? 'ja' : 'zh'))
-const { news, next, nextIsSoon, nextInThisYear, hasContent, load } = useMiletBulletin(lang)
+const { content, today, notices, upcoming, recentNews, load } = useMiletBulletin(lang)
+const next = computed(() => upcoming.value[0] ?? null)
+const hasContent = computed(() =>
+  Boolean(notices.value.length || upcoming.value.length || recentNews.value.length),
+)
 
 const text = computed(() =>
   lang.value === 'ja'
     ? {
         title: 'お知らせ',
         open: 'お知らせを開く',
-        soon: '近日中の予定があります',
+        unread: '新しいお知らせがあります',
         expand: '（開く）',
         collapse: 'お知らせをたたむ',
         close: 'お知らせを閉じる',
@@ -299,7 +304,7 @@ const text = computed(() =>
     : {
         title: '公告栏',
         open: '打开公告栏',
-        soon: '近期有日程',
+        unread: '有新公告',
         expand: '（展开）',
         collapse: '收起公告栏',
         close: '关闭公告栏',
@@ -309,7 +314,7 @@ const text = computed(() =>
 )
 
 const triggerLabel = computed(() =>
-  nextIsSoon.value ? `${text.value.open}（${text.value.soon}）` : text.value.open,
+  hasUnread.value ? `${text.value.open}（${text.value.unread}）` : text.value.open,
 )
 
 const mounted = ref(false)
@@ -328,7 +333,7 @@ const pillOpenRef = ref<HTMLButtonElement | null>(null)
 const sheetRef = ref<HTMLElement | null>(null)
 const sheetCloseRef = ref<HTMLButtonElement | null>(null)
 
-/* ---------- 偏好：收起状态与拖动位置，只存在本机 ---------- */
+/* ---------- 偏好：收起状态、拖动位置与已读公告，只存在本机 ---------- */
 let prefs: BulletinPrefs = {}
 
 function readPrefs(): BulletinPrefs {
@@ -342,6 +347,7 @@ function readPrefs(): BulletinPrefs {
         pos && Number.isFinite(pos.right) && Number.isFinite(pos.top)
           ? { right: Number(pos.right), top: Number(pos.top) }
           : undefined,
+      read: Array.isArray(parsed?.read) ? parsed.read.filter(Number.isInteger) : [],
     }
   } catch {
     return {}
@@ -409,6 +415,26 @@ function onFloatEntered() {
   if (pendingFocus === 'pill') pillOpenRef.value?.focus({ preventScroll: true })
   pendingFocus = null
   emitRect()
+}
+
+/* ---------- 未读公告：公告栏打开着就算看过，收起时用提示点提醒新公告 ---------- */
+const readIds = ref<number[]>([])
+const hasUnread = computed(() => hasUnreadNotice(notices.value, readIds.value))
+
+/** 在 onMounted 读取本机记录之后才开始，避免用空记录覆盖它 */
+function watchRead() {
+  watch(
+    () => (expanded.value || sheetOpen.value) && notices.value,
+    (shown) => {
+      if (!shown) return
+      const read = markNoticesRead(readIds.value, shown, content.value.notices)
+      if (read === readIds.value) return
+      readIds.value = read
+      prefs.read = read
+      writePrefs()
+    },
+    { immediate: true },
+  )
 }
 
 /* ---------- 位置与拖动 ---------- */
@@ -674,6 +700,8 @@ onMounted(() => {
   measure()
   pos.value = clampPosition(pos.value)
   applyDefaultExpanded()
+  readIds.value = prefs.read ?? []
+  watchRead()
   mounted.value = true
 
   window.addEventListener('resize', scheduleMeasure, { passive: true })
@@ -856,9 +884,6 @@ const pillDate = computed(() => (next.value ? next.value.date.slice(5).replace('
 }
 
 .bulletin-pill__next {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
   font-family: var(--font-display);
   font-size: 0.95rem;
   font-weight: 500;
