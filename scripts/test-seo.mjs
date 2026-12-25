@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import apiProxyConfig from '../api-proxy.config.json' with { type: 'json' }
+import renderConfig from '../render.config.json' with { type: 'json' }
 import { collectRouteAssets } from './route-assets.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -102,6 +103,30 @@ try {
   assert.equal(pageDataUnavailable('/zh/milet/news', state), true)
   assert.equal(Boolean(pageDataUnavailable('/ja/milet/news', state)), false)
 
+  // 路由表决定渲染方式，render.config.json 决定构建时预渲染哪些页面，两边的 SSG 页面必须一致
+  const { routes } = await server.ssrLoadModule('/src/router/routes.ts')
+  const listSsgPaths = (records, parent = '') =>
+    records.flatMap(({ path: segment, meta, children = [] }) => {
+      const full = segment.startsWith('/') ? segment : [parent, segment].filter(Boolean).join('/')
+      const own = meta?.renderMode === 'ssg' ? [full.replace('/:lang(zh|ja)', '') || '/'] : []
+      return [...own, ...listSsgPaths(children, full)]
+    })
+  assert.deepEqual(listSsgPaths(routes).sort(), [...renderConfig.ssgRoutes].sort())
+
+  // 演出日期不随访客时区变化；美洲访客曾经看到前一天
+  const { formatLiveDate } = await server.ssrLoadModule('/src/composables/liveArchive.ts')
+  const { TZ } = process.env
+  try {
+    for (const zone of ['America/Los_Angeles', 'Asia/Tokyo']) {
+      process.env.TZ = zone
+      assert.notEqual(new Date(0).getTimezoneOffset(), 0, 'timezone must be applied')
+      assert.equal(formatLiveDate('2026-09-12'), '2026.09.12', zone)
+    }
+  } finally {
+    if (TZ === undefined) delete process.env.TZ
+    else process.env.TZ = TZ
+  }
+
   const { default: axios, setSsrApiFetch } = await server.ssrLoadModule('/src/AxiosUtil.ts')
   const { render } = await server.ssrLoadModule('/src/server/render.ts')
 
@@ -191,6 +216,35 @@ try {
           assert.equal(page.status, 200, `${lang} ${route} ${status}`)
         }
       }
+    }
+    // 相册列表：两个请求同时发出；任何一个失败、或普通相册是空的，都不能当成“暂无相册”
+    const albums = (...ids) => ({ code: 200, maxPage: 1, data: ids.map((galleryId) => ({ galleryId })) })
+    for (const [pinned, normal, status] of [
+      [albums('gallery_2'), albums('gallery_9'), 200],
+      [albums(), albums('gallery_9'), 200],
+      [null, albums('gallery_9'), 503],
+      [albums('gallery_2'), null, 503],
+      [albums('gallery_2'), albums(), 503],
+      [albums('gallery_2'), { code: 500 }, 503],
+    ]) {
+      let pending = 0
+      let maxPending = 0
+      const page = await render('/zh/milet/galleryList', {
+        apiFetch: async (requestPath) => {
+          maxPending = Math.max(maxPending, (pending += 1))
+          await new Promise((resolve) => setTimeout(resolve, 5))
+          pending -= 1
+          const reply = requestPath.includes('/gallery/1/') ? pinned : normal
+          return reply ? Response.json(reply) : new Response('failed', { status: 500 })
+        },
+      })
+      assert.equal(maxPending, 2)
+      assert.equal(page.status, status)
+      // 失败时客户端只能还原错误提示，服务端也不能输出加载成功的那一半
+      assert.equal(Boolean(page.initialState.miletGalleryListData), status === 200)
+      assert.equal(page.appHtml.includes('暂时无法显示相册'), status === 503)
+      assert.equal(page.appHtml.includes('album-card'), status === 200)
+      assert.ok(!page.appHtml.includes('暂无相册数据'))
     }
     // 预览链接本来就不收录，失效时维持 200，只显示提示
     assert.equal((await render('/zh/milet/live-preview/1?token=x', { apiFetch })).status, 200)

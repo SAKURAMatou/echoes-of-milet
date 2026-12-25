@@ -1,11 +1,11 @@
 import type { RouteRecordRaw } from 'vue-router'
-import { getConfiguredRenderMode } from '@/server/render-config'
 import { resolvePreferredUrlLang } from '@/composables/useLangRoute'
 import { buildShortLinkTarget, shortLinks } from '@/config/shortLinks'
 import type { SiteInteractionPreset } from '@/composables/site-interaction'
 
 declare module 'vue-router' {
   interface RouteMeta {
+    /** 改成 ssg 时，还要加进 render.config.json 的 ssgRoutes */
     renderMode?: 'ssg' | 'ssr' | 'csr'
     seoKey?: import('@/server/seo').SeoKey
     widePage?: boolean
@@ -28,7 +28,7 @@ export const routes: RouteRecordRaw[] = [
         path: '',
         name: 'home',
         meta: {
-          renderMode: getConfiguredRenderMode('/'),
+          renderMode: 'ssg',
           seoKey: 'home',
           scrollPolicy: 'restore',
           interactionPreset: 'quiet',
@@ -49,7 +49,7 @@ export const routes: RouteRecordRaw[] = [
         path: 'milet/anniversary',
         name: 'miletAnniversary',
         meta: {
-          renderMode: getConfiguredRenderMode('/milet/anniversary'),
+          renderMode: 'ssr',
           seoKey: 'anniversary',
           scrollPolicy: 'restore',
           interactionPreset: 'immersive',
@@ -61,7 +61,7 @@ export const routes: RouteRecordRaw[] = [
         path: 'milet/anniversary/:year(\\d{4})',
         name: 'miletAnniversaryYear',
         meta: {
-          renderMode: getConfiguredRenderMode('/milet/anniversary'),
+          renderMode: 'ssr',
           seoKey: 'anniversary',
           scrollPolicy: 'restore',
           interactionPreset: 'immersive',
@@ -121,7 +121,7 @@ export const routes: RouteRecordRaw[] = [
             path: '',
             name: 'milet',
             meta: {
-              renderMode: getConfiguredRenderMode('/milet'),
+              renderMode: 'ssr',
               seoKey: 'milet',
               scrollPolicy: 'restore',
               interactionPreset: 'standard',
@@ -133,7 +133,7 @@ export const routes: RouteRecordRaw[] = [
             path: 'live',
             name: 'miletLiveArchive',
             meta: {
-              renderMode: getConfiguredRenderMode('/milet/live'),
+              renderMode: 'ssr',
               seoKey: 'liveArchive',
               widePage: true,
               scrollPolicy: 'restore',
@@ -146,7 +146,7 @@ export const routes: RouteRecordRaw[] = [
             path: 'galleryList',
             name: 'miletPicAlbum',
             meta: {
-              renderMode: getConfiguredRenderMode('/milet/galleryList'),
+              renderMode: 'ssr',
               seoKey: 'gallery',
               scrollPolicy: 'restore',
               interactionPreset: 'archive',
@@ -188,7 +188,7 @@ export const routes: RouteRecordRaw[] = [
             path: 'articles',
             name: 'miletArticles',
             meta: {
-              renderMode: getConfiguredRenderMode('/milet/articles'),
+              renderMode: 'ssr',
               seoKey: 'articles',
               scrollPolicy: 'restore',
               interactionPreset: 'archive',
@@ -248,7 +248,7 @@ export const routes: RouteRecordRaw[] = [
             path: 'pilgrimage',
             name: 'miletPilgrimage',
             meta: {
-              renderMode: getConfiguredRenderMode('/milet/pilgrimage'),
+              renderMode: 'ssr',
               seoKey: 'pilgrimage',
               widePage: true,
               scrollPolicy: 'manual',
@@ -261,7 +261,7 @@ export const routes: RouteRecordRaw[] = [
             path: 'about',
             name: 'aboutMe',
             meta: {
-              renderMode: getConfiguredRenderMode('/milet/about'),
+              renderMode: 'ssg',
               seoKey: 'about',
               scrollPolicy: 'restore',
               interactionPreset: 'quiet',
