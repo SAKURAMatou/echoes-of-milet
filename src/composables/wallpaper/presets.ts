@@ -1,3 +1,4 @@
+import { filmPreset } from './filmLook'
 import {
   createEffect,
   createSettings,
@@ -47,19 +48,8 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     settings: { gap: 1.2, backdrop: '#ffffff', grain: 14 },
     effect: () => ({ background: 'mono', dim: 12, contrast: 8, saturation: 12 }),
   },
-  {
-    id: 'film',
-    settings: { gap: 2.4, margin: 4, radius: 2.5, backdrop: '#fffdf6', grain: 34, unify: 65 },
-    effect: () => ({
-      background: 'blur',
-      blur: 28,
-      dim: 0,
-      brightness: 6,
-      contrast: -10,
-      saturation: -12,
-      warmth: 16,
-    }),
-  },
+  // 参数由编号随机决定，见 filmLook.ts
+  { id: 'film', settings: {}, effect: () => ({}) },
   {
     id: 'frame',
     settings: {
@@ -78,11 +68,13 @@ export function applyPreset(
   id: WallpaperPresetId,
   photos: WallpaperPhoto[],
   settings: WallpaperSettings,
+  filmSeed: number,
 ) {
   const preset = WALLPAPER_PRESETS.find((item) => item.id === id)
   if (!preset) return
-  Object.assign(settings, createSettings(), preset.settings)
+  const film = id === 'film' ? filmPreset(filmSeed) : null
+  Object.assign(settings, createSettings(), preset.settings, film?.settings)
   photos.forEach((photo, index) => {
-    Object.assign(photo.effect, createEffect(), preset.effect(index))
+    Object.assign(photo.effect, createEffect(), preset.effect(index), film?.effect)
   })
 }

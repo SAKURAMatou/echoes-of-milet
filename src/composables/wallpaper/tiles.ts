@@ -47,7 +47,7 @@ export interface PlacedTile {
 }
 
 /** 可重复的随机数：同一个编号，预览和导出排出来完全一样 */
-function createRandom(seed: number) {
+export function createRandom(seed: number) {
   let state = (seed * 2654435761) >>> 0
   return () => {
     state = (state + 0x6d2b79f5) >>> 0

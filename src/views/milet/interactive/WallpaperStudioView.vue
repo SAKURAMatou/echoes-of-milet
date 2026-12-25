@@ -1074,6 +1074,7 @@ import { downloadDesign, readDesignFile, useDesignStore } from '@/composables/wa
 import { sharePromptOff } from '@/composables/wallpaper/designShare'
 import { createDesignSticker } from '@/composables/wallpaper/placeholder'
 import { fileLabel, shortName } from '@/composables/wallpaper/fileLabel'
+import { nextFilmSeed } from '@/composables/wallpaper/filmLook'
 import { createHistory } from '@/composables/wallpaper/history'
 import {
   framePhoto,
@@ -1202,6 +1203,8 @@ const overlayDragging = ref(false)
 const format = ref<WallpaperFormat>('image/jpeg')
 const activeTab = ref<(typeof TABS)[WallpaperMode][number]>('photos')
 const activePreset = ref<WallpaperPresetId | null>('plain')
+/** “柔光胶片”当前是哪一种；之后再加照片时沿用 */
+const filmSeed = ref(1)
 const screenPreview = ref(false)
 const pickerOpen = ref(false)
 const guideOpen = ref(false)
@@ -1581,6 +1584,7 @@ interface StudioSnapshot {
   device: WallpaperDevice
   sizeId: string
   preset: WallpaperPresetId | null
+  filmSeed: number
   pending: PendingDesign | null
 }
 
@@ -1618,6 +1622,7 @@ function takeSnapshot(): StudioSnapshot {
     device: device.value,
     sizeId: sizeId.value,
     preset: activePreset.value,
+    filmSeed: filmSeed.value,
     pending: pending.value,
   }
 }
@@ -1713,6 +1718,7 @@ function travel(direction: 'undo' | 'redo') {
   device.value = snapshot.device
   sizeId.value = snapshot.sizeId
   activePreset.value = snapshot.preset
+  filmSeed.value = snapshot.filmSeed
   pending.value = snapshot.pending
   slotPicked.value = false
   activeIndex.value = Math.max(0, Math.min(activeIndex.value, photos.value.length - 1))
@@ -1839,6 +1845,7 @@ function applyContent(content: DraftContent) {
   layoutIndex.value = content.layoutIndex
   layout.value = content.layout
   activePreset.value = content.preset as WallpaperPresetId | null
+  filmSeed.value = content.filmSeed ?? 1
   pending.value = content.pending
   activeTab.value = content.mode === 'layers' ? 'layers' : 'photos'
 }
@@ -1912,7 +1919,7 @@ async function addPhotos(sources: { name: string; load: () => Promise<WallpaperP
         admitPhoto(photo)
         activeIndex.value = photos.value.length - 1
         if (mode.value === 'grid' && preset && preset !== 'plain')
-          applyPreset(preset, photos.value, settings)
+          applyPreset(preset, photos.value, settings, filmSeed.value)
       } catch (error) {
         const code = error instanceof PhotoError ? error.code : 'decode'
         messages.value.push(fillText(text.value.errors[code], { name: shortName(source.name) }))
@@ -2217,7 +2224,8 @@ function chooseBackground(background: WallpaperBackground) {
 
 function choosePreset(id: WallpaperPresetId) {
   activePreset.value = id
-  applyPreset(id, photos.value, settings)
+  if (id === 'film') filmSeed.value = nextFilmSeed(filmSeed.value)
+  applyPreset(id, photos.value, settings, filmSeed.value)
 }
 
 function applyToneToAll() {
