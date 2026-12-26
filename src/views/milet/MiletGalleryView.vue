@@ -349,13 +349,14 @@ let releaseNoticeLock = null
 
 // 数据相关
 const topAlbumList = ref(cachedGalleryList?.topAlbums || [])
-const normalAlbumList = ref(cachedGalleryList?.normalAlbums || [])
+// 复制一份：翻页会往这个数组里追加，不能直接改到缓存里的列表
+const normalAlbumList = ref([...(cachedGalleryList?.normalAlbums || [])])
 // 服务端取数失败时记录的错误：客户端水合时先还原同一个错误状态，挂载后再重新请求
 const ssrLoadError = appState.ssrLoadErrors[GALLERY_LIST_CACHE_KEY] ?? ''
 const loading = ref(!cachedGalleryList && !ssrLoadError)
 const loadError = ref(ssrLoadError)
 const isLoadingMore = ref(false)
-const currentPage = ref(1)
+const currentPage = ref(cachedGalleryList?.loadedPage || 1)
 const totalPages = ref(cachedGalleryList?.maxPage || 1)
 const isLastPage = ref(
   cachedGalleryList ? currentPage.value >= (cachedGalleryList.maxPage || 1) : false,
@@ -412,6 +413,24 @@ const handleNoticeKeydown = (event) => {
 }
 
 /**
+ * 翻页后更新缓存：列表和已加载页数一起保存，返回时直接接着用，不会重复请求和追加
+ */
+const cacheLoadedPages = (loadedPage) => {
+  const cached = appState.miletGalleryListData
+  // 首次加载失败时没有缓存，此时列表可能缺少置顶相册，不能存
+  if (cached?.key !== GALLERY_LIST_CACHE_KEY) return
+  appState.miletGalleryListData = {
+    key: GALLERY_LIST_CACHE_KEY,
+    payload: {
+      ...cached.payload,
+      normalAlbums: [...normalAlbumList.value],
+      maxPage: totalPages.value,
+      loadedPage,
+    },
+  }
+}
+
+/**
  * 获取相册列表数据
  */
 const loadAlbums = async (istop, page, signal) => {
@@ -435,6 +454,7 @@ const loadAlbums = async (istop, page, signal) => {
       // 普通相册，追加到列表
       normalAlbumList.value.push(...albums)
       totalPages.value = response.maxPage || 1
+      if (page > 1) cacheLoadedPages(page)
     }
     return response.maxPage || 1
   } catch (error) {
@@ -458,6 +478,8 @@ useBusinessAnchorScrollRestoration({
       nextPage += 1
     ) {
       const maxPage = await loadAlbums(0, nextPage, signal)
+      // 中断时这一页没有加载到，不能算进已加载页数
+      if (signal.aborted) return
       currentPage.value = nextPage
       totalPages.value = maxPage
       isLastPage.value = nextPage >= maxPage
@@ -495,8 +517,9 @@ const initLoad = async () => {
         key: GALLERY_LIST_CACHE_KEY,
         payload: {
           topAlbums: topAlbumList.value,
-          normalAlbums: normalAlbumList.value,
+          normalAlbums: [...normalAlbumList.value],
           maxPage,
+          loadedPage: 1,
         },
       }
     }
@@ -592,10 +615,7 @@ const setupIntersectionObserver = () => {
   if (isLastPage.value || !observerTarget.value) return
 
   const observer = new IntersectionObserver((entries) => {
-    if (entries[0].isIntersecting) {
-      console.log('滚动到页面底部，加载下一页')
-      delayLoadMore()
-    }
+    if (entries.some((entry) => entry.isIntersecting)) loadMore()
   })
 
   observer.observe(observerTarget.value)
@@ -605,28 +625,14 @@ const setupIntersectionObserver = () => {
 }
 
 /**
- * 节流函数用于自动翻页
+ * 加载更多数据。上一页没加载完时直接忽略，加载完会重新观察，仍在底部就接着加载；
+ * 这里不能再按时间节流，被丢掉的那次不会重新触发，列表会停在“加载中”
  */
-const throttle = (fn, delay) => {
-  let lastCall = 0
-  return function () {
-    const now = Date.now()
-    if (now - lastCall > delay) {
-      lastCall = now
-      fn.apply(this)
-    }
-  }
-}
-
-/**
- * 加载更多数据
- */
-const delayLoadMore = throttle(() => {
+const loadMore = () => {
   if (isLastPage.value || isLoadingMore.value) return
 
   isLoadingMore.value = true
   currentPage.value += 1
-  console.log('load more data, page:', currentPage.value)
   loadAlbums(0, currentPage.value)
     .then((maxPage) => {
       isLastPage.value = currentPage.value >= maxPage
@@ -638,7 +644,7 @@ const delayLoadMore = throttle(() => {
         setupIntersectionObserver()
       })
     })
-}, 1500)
+}
 
 onServerPrefetch(initLoad)
 

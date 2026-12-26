@@ -1,4 +1,5 @@
 import { createCanvas } from './photoSource'
+import { filmWear } from './filmLook'
 import { TEXTURE_FRAGMENT } from './textureShader'
 import type { ToneStats, WallpaperBackground, WallpaperPhoto, WallpaperSticker } from './types'
 
@@ -397,6 +398,7 @@ export class PhotoEffectRenderer {
     // 换编号就是移到同一片无限纹理的另一处
     gl.uniform2f(uniform('shift'), (seed * 7.31) % 97, (seed * 13.77) % 89)
     gl.uniform1f(uniform('zoom'), zoom)
+    gl.uniform4f(uniform('wear'), ...filmWear(seed))
     gl.uniform1f(uniform('pixel'), 1 / (short * zoom))
     this.draw(null, canvas.width, canvas.height)
     const output = createCanvas(canvas.width, canvas.height)

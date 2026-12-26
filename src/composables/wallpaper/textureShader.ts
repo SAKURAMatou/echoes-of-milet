@@ -12,6 +12,8 @@ uniform vec2 extent;
 uniform vec2 shift;
 uniform float zoom;
 uniform float pixel;
+/* 旧胶片的划痕、灰尘、细毛、颗粒，1 为标准程度 */
+uniform vec4 wear;
 in vec2 uv;
 out vec4 color;
 
@@ -190,16 +192,16 @@ float specks(vec2 p, float frequency, float amount) {
 /* 弯曲的细毛：噪声过零线，只在少数小范围内露出一段 */
 float hairs(vec2 p) {
   float line = noise(p * 7.0 + 140.0);
-  float where = smoothstep(0.36, 0.44, noise(p * 4.1 + 200.0));
-  return vein(line, 0.006, 7.0) * where;
+  float where = smoothstep(0.36, 0.44, noise(p * 4.1 + 200.0) + (wear.z - 1.0) * 0.12);
+  return vein(line, 0.006, 7.0) * where * min(1.0, wear.z * 2.0);
 }
 
 float film(vec2 p) {
-  float value = 0.5 + fbm(p, 1.4, 3) * 0.07 + fbm(p, 330.0, 2) * 0.14;
-  value += scratchLines(p, 13.0, 0.45) * 0.4;
-  value += scratchLines(p + 3.0, 31.0, 0.2) * 0.3;
-  value += specks(p, 17.0, 0.07) * 0.4 + specks(p + 7.0, 48.0, 0.05) * 0.34;
-  value -= specks(p + 15.0, 26.0, 0.03) * 0.34;
+  float value = 0.5 + fbm(p, 1.4, 3) * 0.07 + fbm(p, 330.0, 2) * 0.14 * wear.w;
+  value += scratchLines(p, 13.0, 0.45 * wear.x) * 0.4;
+  value += scratchLines(p + 3.0, 31.0, 0.2 * wear.x) * 0.3;
+  value += specks(p, 17.0, 0.07 * wear.y) * 0.4 + specks(p + 7.0, 48.0, 0.05 * wear.y) * 0.34;
+  value -= specks(p + 15.0, 26.0, 0.03 * wear.y) * 0.34;
   return value + hairs(p) * 0.5;
 }
 
