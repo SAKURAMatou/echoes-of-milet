@@ -2,15 +2,30 @@
   <section ref="rootRef" :class="['milet-album-viewer', embedded ? 'is-embedded' : '']">
     <div
       v-if="showTip"
-      class="mb-6 max-w-3xl rounded-xl border-l-4 border-yellow-400 bg-yellow-50 p-6 text-yellow-800 shadow-md"
-      :class="embedded ? 'mx-auto' : 'mx-4 sm:mx-auto'"
+      class="mx-auto mb-6 flex w-fit items-start gap-2 rounded-lg border border-echo-gold/60 bg-[color-mix(in_srgb,var(--color-echo-gold-soft)_25%,white)] px-3.5 py-2 text-xs leading-5 text-[color-mix(in_srgb,var(--color-echo-track-amber)_60%,var(--color-echo-ink))]"
+      :class="embedded ? 'max-w-full' : 'max-w-[calc(100%-2rem)] sm:max-w-2xl'"
+      role="note"
     >
-      <div class="flex items-center">
-        <svg class="mr-2 h-6 w-6 shrink-0 text-yellow-500" fill="currentColor" viewBox="0 0 20 20">
-          <path d="M9 12h2V8H9v4zm0 4h2v-2H9v2zm1-14a9 9 0 100 18 9 9 0 000-18z" />
-        </svg>
-        <h2 class="flex-1 text-lg font-bold">{{ pageText.tip }}</h2>
-      </div>
+      <svg
+        class="mt-0.5 h-4 w-4 shrink-0 text-echo-track-amber"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5M12 8h.01" />
+      </svg>
+      <span class="min-w-0"
+        >{{ pageText.tip.before
+        }}<a
+          :href="feedbackHref"
+          class="rounded-sm text-echo-ink underline decoration-echo-gold-deep underline-offset-[3px] transition-colors hover:text-echo-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-echo-teal/60"
+          >{{ pageText.tip.link }}</a
+        >{{ pageText.tip.after }}</span
+      >
     </div>
 
     <div class="grid grid-cols-1 gap-6 md:grid-cols-2" :class="embedded ? 'mb-2' : 'mb-4'">
@@ -31,13 +46,13 @@
             :data-width="img.w || img.weight"
             :data-height="img.h || img.height"
             class="image-item group relative block overflow-hidden rounded-lg"
-            :data-caption="img.comment || `Image ${img.originalIndex + 1}`"
+            :data-caption="imageCaption(img, img.originalIndex)"
             :data-download-src="buildStaticAssetDownloadUrl(img.link)"
             @click="openLightbox($event, img.originalIndex)"
           >
             <img
               v-lazy="img.prelink || img.link"
-              :alt="imageAlt(img, img.originalIndex)"
+              :alt="imageCaption(img, img.originalIndex)"
               class="block w-full rounded-lg object-contain shadow-[0_24px_70px_-48px_rgba(15,23,42,0.7)]"
               loading="lazy"
               decoding="async"
@@ -79,6 +94,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onServerPrefetch, onUnmounted, ref, watch } from 'vue'
+import { galleryImageCaption } from '@/utils/galleryImageCaption'
 import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
 import { MILET_PIC_TEXT } from '@/composables/lang/miletPic'
 import { fetchMiletGalleryPage } from '@/composables/miletGalleryPage'
@@ -88,7 +104,7 @@ import '@fancyapps/ui/dist/fancybox/fancybox.css'
 
 type GalleryLang = 'zh' | 'ja' | 'jp'
 
-import type { GalleryImage } from '@/composables/publicPageData'
+import type { GalleryAlbumMetadata, GalleryImage } from '@/composables/publicPageData'
 import { useAppState } from '@/composables/useAppState'
 
 type IndexedGalleryImage = GalleryImage & {
@@ -122,6 +138,7 @@ const rootRef = ref<HTMLElement | null>(null)
 const observerTarget = ref<HTMLElement | null>(null)
 const observer = ref<IntersectionObserver | null>(null)
 const imgList = ref<GalleryImage[]>([...(cachedPage?.images || [])])
+const albumMetadata = ref<GalleryAlbumMetadata | null>(cachedPage?.album || null)
 const currentPage = ref(1)
 const totalPages = ref(cachedPage?.maxPage || 1)
 const isLastPage = ref((cachedPage?.maxPage || 1) <= 1)
@@ -129,10 +146,28 @@ const loading = ref(false)
 const error = ref(cachedPage?.error || '')
 const useSplitColumns = ref(false)
 const pageText = computed(() => MILET_PIC_TEXT[props.lang === 'ja' ? 'jp' : props.lang])
+// 嵌入文章时没有路由可用，所以拼成普通链接
+const feedbackHref = computed(
+  () => `/${props.lang === 'zh' ? 'zh' : 'ja'}/milet/about#about-feedback`,
+)
 const withPetPhotoOptions = usePetFancyboxPhotoLifecycle()
 
-function imageAlt(image: GalleryImage, index: number) {
-  return image.comment?.trim() || `${props.albumTitle || `milet ${props.galleryId}`} · ${props.lang === 'zh' ? '照片' : '写真'} ${index + 1}`
+// 文章里嵌入的相册不传标题，用接口返回的相册名
+const captionSubject = computed(() => {
+  if (props.albumTitle) return props.albumTitle
+  const descriptions = albumMetadata.value?.description || []
+  const localized = descriptions.find(
+    (item) => item.lang === (props.lang === 'zh' ? 'zh-CN' : 'ja-JP'),
+  )
+  return localized?.title || descriptions[0]?.title || 'milet'
+})
+
+function imageCaption(image: GalleryImage, index: number) {
+  return galleryImageCaption(image.comment, {
+    lang: props.lang,
+    subject: captionSubject.value,
+    index,
+  })
 }
 
 function positiveDimension(value: number | undefined) {
@@ -212,6 +247,7 @@ async function loadPage() {
     )
     if (generation !== pageRequestGeneration || requestedGalleryId !== props.galleryId) return
     totalPages.value = pageData.maxPage
+    if (pageData.album) albumMetadata.value = pageData.album
     imgList.value.push(...pageData.images)
     if (currentPage.value === 1 && !props.embedded) {
       appState.miletGalleryPageData = {
@@ -282,8 +318,8 @@ async function openLightbox(event: MouseEvent, startIndex: number) {
     const slides = imgList.value.map((img, index) => ({
       src: img.link,
       thumbSrc: img.prelink || img.link,
-      alt: imageAlt(img, index),
-      caption: img.comment || `Image ${index + 1}`,
+      alt: imageCaption(img, index),
+      caption: imageCaption(img, index),
       width: img.w || img.weight,
       height: img.h || img.height,
       downloadSrc: buildStaticAssetDownloadUrl(img.link),
@@ -342,6 +378,7 @@ function resetAndLoad() {
   observer.value?.disconnect()
   observer.value = null
   imgList.value = []
+  albumMetadata.value = null
   currentPage.value = 1
   totalPages.value = 1
   isLastPage.value = true

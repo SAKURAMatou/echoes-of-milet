@@ -140,7 +140,7 @@
               :key="photo.id"
               :href="buildStaticAssetUrl(photo.fullUrl)"
               :data-fancybox="galleryName"
-              :data-caption="photo.caption"
+              :data-caption="photo.displayCaption"
               :data-width="photo.width"
               :data-height="photo.height"
               :data-thumb-src="buildStaticAssetUrl(photo.thumbUrl || photo.fullUrl)"
@@ -149,7 +149,7 @@
             >
               <img
                 :src="buildStaticAssetUrl(photo.thumbUrl || photo.fullUrl)"
-                :alt="photo.alt"
+                :alt="photo.displayCaption"
                 class="preview-image block w-full rounded-lg object-cover"
                 loading="lazy"
                 decoding="async"
@@ -275,6 +275,7 @@ import type {
   PilgrimageSpotDetail,
 } from '@/composables/miletPilgrimage'
 import { buildStaticAssetUrl, buildStaticAssetDownloadUrl } from '@/config/api'
+import { galleryImageCaption } from '@/utils/galleryImageCaption'
 
 const props = defineProps<{
   pageText: PilgrimagePageText
@@ -297,7 +298,16 @@ const panelVisible = computed(() =>
   Boolean(props.selectedSpotDetail || props.spotDetailLoading || props.spotDetailError),
 )
 const photos = computed(() =>
-  (props.selectedSpotDetail?.photos || []).filter((photo) => photo.fullUrl),
+  (props.selectedSpotDetail?.photos || [])
+    .filter((photo) => photo.fullUrl)
+    .map((photo, index) => ({
+      ...photo,
+      displayCaption: galleryImageCaption(photo.caption, {
+        lang: props.lang,
+        subject: props.selectedSpotDetail?.title || 'milet',
+        index,
+      }),
+    })),
 )
 const coverUrl = computed(() =>
   buildStaticAssetUrl(

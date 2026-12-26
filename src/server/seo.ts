@@ -2,6 +2,7 @@ import { stripLangPrefix, toUrlLang } from '@/composables/useLangRoute'
 import { buildStaticAssetAbsoluteUrl, getSiteOrigin } from '@/config/api'
 import type { PublicArticleDetail } from '@/composables/articleType'
 import { resolveLiveImageUrl, type LiveEventDetailPayload } from '@/composables/liveArchive'
+import { imageCommentText } from '@/utils/galleryImageCaption'
 
 export type SeoKey =
   | 'galleryDetail'
@@ -745,8 +746,11 @@ export function renderSeoTags(
       imageAlt: name,
       description: summarize(
         options.galleryDescription ||
-          options.galleryImages
-            ?.map((image) => image.comment || '')
+          [
+            ...new Set(
+              options.galleryImages?.map((image) => imageCommentText(image.comment, resolvedLang)),
+            ),
+          ]
             .filter(Boolean)
             .join('。'),
         `${name}。${localized.description}`,
