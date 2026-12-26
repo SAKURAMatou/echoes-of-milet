@@ -27,11 +27,17 @@
               <small>{{ next.date.slice(0, 4) }}</small>
               <time :datetime="next.date">{{ monthDay(next.date) }}</time>
             </p>
-            <p class="onair-title">{{ next.title }}</p>
+            <p class="onair-title">
+              <router-link :to="bulletinEventRoute(next, lang)">{{ next.title }}</router-link>
+              <small v-if="next.place">{{ next.place }}</small>
+            </p>
             <ol v-if="later.length" class="onair-then">
               <li v-for="event in later" :key="event.id">
-                <time :datetime="event.date">{{ monthDay(event.date) }}</time>
-                <span>{{ event.title }}</span>
+                <time :datetime="event.date">{{ dateLabel(event.date, today) }}</time>
+                <span>
+                  <router-link :to="bulletinEventRoute(event, lang)">{{ event.title }}</router-link>
+                  <small v-if="event.place">{{ event.place }}</small>
+                </span>
               </li>
             </ol>
           </template>
@@ -74,7 +80,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import SiteHomeSectionHead from './SiteHomeSectionHead.vue'
 import { withLangParam } from '@/composables/useLangRoute'
-import { useMiletBulletin } from '@/composables/useMiletBulletin'
+import { dateLabel } from '@/composables/bulletinContent'
+import { bulletinEventRoute, useMiletBulletin } from '@/composables/useMiletBulletin'
 import type { MiletLang } from '@/components/milet/home/types'
 import { siteHomeCopy } from '@/config/siteHome'
 
@@ -85,9 +92,8 @@ const timelineLink = computed(() => withLangParam({ name: 'miletTimeLine' }, pro
 const newsLink = computed(() => withLangParam({ name: 'miletNews' }, props.lang))
 
 // 与右侧公告栏共用数据和缓存；「今天 / N 天后」依赖访问时的日期，只在浏览器端计算
-const { news, next, upcoming, nextInDays, status, load } = useMiletBulletin(
-  computed(() => props.lang),
-)
+const { today, news, upcoming, status, load } = useMiletBulletin(computed(() => props.lang))
+const next = computed(() => upcoming.value[0] ?? null)
 
 /** 挂载前（含 SSG 输出和水合）一律按未加载渲染，保证服务端与客户端首帧一致 */
 const mounted = ref(false)
@@ -97,10 +103,10 @@ const stateNote = computed(() =>
   mounted.value && status.value === 'error' ? copy.value.onAir.fallback : copy.value.onAir.loading,
 )
 const nextBadge = computed(() => {
-  if (!ready.value || nextInDays.value === null) return ''
-  return nextInDays.value === 0
+  if (!ready.value || !next.value) return ''
+  return next.value.inDays === 0
     ? copy.value.onAir.today
-    : copy.value.onAir.daysLater(nextInDays.value)
+    : copy.value.onAir.daysLater(next.value.inDays)
 })
 
 function monthDay(date: string) {
@@ -217,6 +223,26 @@ onBeforeUnmount(() => {
   color: var(--color-echo-body);
 }
 
+.onair-title small,
+.onair-then small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--color-echo-muted);
+}
+
+.onair-then small {
+  margin-top: 0;
+  font-size: 12px;
+}
+
+.onair-title a:hover,
+.onair-title a:focus-visible,
+.onair-then a:hover,
+.onair-then a:focus-visible {
+  color: var(--color-echo-blue-deep);
+}
+
 .onair-then {
   margin: 20px 0 0;
   padding: 14px 0 0;
@@ -226,8 +252,8 @@ onBeforeUnmount(() => {
 
 .onair-then li {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 12px;
   padding: 5px 0;
   font: 400 13px/1.55 var(--font-sans);
   color: var(--color-echo-muted);

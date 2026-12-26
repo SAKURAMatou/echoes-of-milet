@@ -13,6 +13,7 @@
     "miletHome": "/api/milet/homedata",
     "miletPiclist": "/api/milet/piclist/current",
     "miletTimeline": "/api/milet/timelinedata",
+    "miletBulletin": "/api/milet/bulletin",
     "miletNews": "/api/milet/news",
     "miletNewsTopics": "/api/milet/news/topics",
     "miletRelease": "/api/milet/release/type/",
