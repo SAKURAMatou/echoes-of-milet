@@ -118,6 +118,7 @@ import { fillText, useWallpaperText } from '@/composables/lang/wallpaper'
 import type { GalleryAlbumDescription } from '@/composables/publicPageData'
 import { MAX_DECODE_PIXELS } from '@/composables/wallpaper/photoSource'
 import { apiRoutes, buildStaticAssetUrl, resolveStaticImageStorage } from '@/config/api'
+import { imageCommentText } from '@/utils/galleryImageCaption'
 import WallpaperDialog from './WallpaperDialog.vue'
 
 export interface AlbumImage {
@@ -183,7 +184,12 @@ function toAlbumImage(
   height?: number | null,
 ): AlbumImage {
   const oversized = (width || 0) * (height || 0) > MAX_DECODE_PIXELS
-  return { url: oversized ? thumb : url, thumb, name: comment?.trim() || 'milet' }
+  const lang = route.params.lang === 'ja' ? 'ja' : 'zh'
+  return {
+    url: oversized ? thumb : url,
+    thumb,
+    name: imageCommentText(comment, lang) || 'milet',
+  }
 }
 
 async function fetchAlbums(target: number) {

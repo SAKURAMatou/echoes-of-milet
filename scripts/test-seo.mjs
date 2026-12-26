@@ -578,7 +578,22 @@ try {
       return {
         code: 200,
         maxPage: 2,
-        data: [{ link: '/photo.webp', prelink: '/photo.webp', comment: 'SSR photo fixture' }],
+        data: [
+          'SSR photo fixture',
+          '后台签到牌自拍照;楽屋札セルフィー;出处待确认;出典未確認',
+          'MadeofGlass-福冈-5.jpg',
+          'HBL_Pv4bUAE5ZfE.jpg',
+        ].map((comment) => ({ link: '/photo.webp', prelink: '/photo.webp', comment })),
+        album: {
+          galleryId: url.split('/').pop(),
+          imgCount: 4,
+          description: url.endsWith('/gallery_38')
+            ? [
+                { lang: 'zh-CN', title: '相册标题', description: '相册简介' },
+                { lang: 'ja-JP', title: 'アルバム名', description: 'アルバム紹介' },
+              ]
+            : [{ lang: 'zh-CN', title: '相册标题', description: '相册标题' }],
+        },
       }
     if (url.includes('/release/type/'))
       return {
@@ -638,6 +653,50 @@ try {
     assert.ok(detail.appHtml.includes('SSR detail ' + lang))
     assert.equal(detail.initialState.miletArticleData.requestedLang, lang)
   }
+  // 相册详情：简介直接可见，返回列表是真正的链接；图片说明不露出随机文件名和内部标记
+  for (const [lang, title, description, captions] of [
+    [
+      'zh',
+      '相册标题',
+      '相册简介',
+      ['后台签到牌自拍照', '相册标题 · MadeofGlass-福冈', '相册标题 · 照片 4'],
+    ],
+    [
+      'ja',
+      'アルバム名',
+      'アルバム紹介',
+      ['楽屋札セルフィー', 'アルバム名 · MadeofGlass-福冈', 'アルバム名 · 写真 4'],
+    ],
+  ]) {
+    const { appHtml } = await render(`/${lang}/milet/galleryDetail/gallery_38`)
+    assert.match(appHtml, new RegExp(`<p[^>]*>\\s*${description}\\s*</p>`))
+    assert.match(appHtml, new RegExp(`<h1[^>]*>\\s*${title}\\s*</h1>`))
+    assert.match(appHtml, new RegExp(`<a [^>]*href="/${lang}/milet/galleryList"`))
+    // 图片来源说明是普通文字，不占用标题层级，并能直接去反馈区
+    assert.match(appHtml, new RegExp(`<a [^>]*href="/${lang}/milet/about#about-feedback"`))
+    assert.doesNotMatch(appHtml.slice(appHtml.indexOf('</h1>')), /<h2/)
+    for (const caption of ['SSR photo fixture', ...captions]) {
+      assert.ok(appHtml.includes(`alt="${caption}"`), caption)
+      assert.ok(appHtml.includes(`data-caption="${caption}"`), caption)
+    }
+    assert.doesNotMatch(appHtml, /HBL_Pv4bUAE5ZfE|出处待确认|出典未確認/)
+  }
+  // 简介只是重复标题时不再显示一遍
+  const repeated = await render('/zh/milet/galleryDetail/gallery_58')
+  assert.doesNotMatch(repeated.appHtml, /<p[^>]*>\s*相册标题\s*<\/p>/)
+  // 没有简介时，搜索摘要用图片说明，同样不带文件名，重复的只写一次
+  const summaryFromPhotos = renderSeoTags('galleryDetail', 'zh', {
+    path: '/zh/milet/galleryDetail/gallery_44',
+    galleryTitle: '芙莉莲视听音乐会',
+    galleryImages: ['フリーレンコンサート', 'HOpq7b2bcAE_u7P.jpg', '芙莉莲音乐会-3.jpg', '芙莉莲音乐会-4.jpg'].map(
+      (comment) => ({ link: '/photo.webp', prelink: '/photo.webp', comment }),
+    ),
+  })
+  assert.match(
+    summaryFromPhotos,
+    /name="description" content="フリーレンコンサート。芙莉莲音乐会 芙莉莲视听音乐会。/,
+  )
+
   // 时间线：服务端输出的记录直接可见，两种语言都带上；年份按日本时间，不受服务器和访客时区影响
   const realNow = Date.now
   Date.now = () => Date.parse('2026-12-31T15:30:00Z')

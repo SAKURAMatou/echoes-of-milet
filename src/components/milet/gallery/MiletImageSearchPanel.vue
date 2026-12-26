@@ -303,6 +303,7 @@ import { MILET_GALLERY_TEXT } from '@/composables/lang/miletGallery'
 import { buildStaticAssetPreviewUrl, buildStaticAssetUrl, buildStaticAssetDownloadUrl } from '@/config/api'
 import { usePageScroll } from '@/composables/page-scroll'
 import { usePetFancyboxPhotoLifecycle } from '@/composables/pet'
+import { imageCommentText } from '@/utils/galleryImageCaption'
 import '@fancyapps/ui/dist/fancybox/fancybox.css'
 
 type IndexedSearchImage = MiletImageSearchItem & { originalIndex: number }
@@ -407,7 +408,9 @@ function imagePreviewLink(image: MiletImageSearchItem) {
 }
 
 function imageDescription(image: MiletImageSearchItem, index: number) {
-  return image.comment?.trim() || `${text.value.searchGenericImage} ${index + 1}`
+  return (
+    imageCommentText(image.comment, props.lang) || `${text.value.searchGenericImage} ${index + 1}`
+  )
 }
 
 function imageSecondaryText(image: MiletImageSearchItem) {
