@@ -10,12 +10,8 @@ class FakeMediaQuery {
   removeEventListener(_type: string, callback: () => void) { this.listeners.delete(callback) }
 }
 
-class FakeWindow {
+class FakeEventTarget {
   listeners = new Map<string, Set<(event: any) => void>>()
-  frames = new Map<number, (timestamp: number) => void>()
-  timers = new Map<number, () => void>()
-  nextId = 1
-  media = new FakeMediaQuery()
   addEventListener(type: string, callback: (event: any) => void) {
     const listeners = this.listeners.get(type) || new Set()
     listeners.add(callback)
@@ -27,6 +23,13 @@ class FakeWindow {
   dispatch(type: string, event: any) {
     for (const callback of this.listeners.get(type) || []) callback(event)
   }
+}
+
+class FakeWindow extends FakeEventTarget {
+  frames = new Map<number, (timestamp: number) => void>()
+  timers = new Map<number, () => void>()
+  nextId = 1
+  media = new FakeMediaQuery()
   requestAnimationFrame(callback: (timestamp: number) => void) {
     const id = this.nextId++
     this.frames.set(id, callback)
@@ -47,9 +50,17 @@ class FakeWindow {
   matchMedia() { return this.media }
 }
 
-test('proximity uses passive coordinate sensing and stabilizes direction changes', () => {
+function installFakeDom() {
   const fakeWindow = new FakeWindow()
-  ;(globalThis as Record<string, unknown>).window = fakeWindow
+  const root = new FakeEventTarget()
+  const globals = globalThis as Record<string, unknown>
+  globals.window = fakeWindow
+  globals.document = { documentElement: root }
+  return { fakeWindow, root }
+}
+
+test('proximity uses passive coordinate sensing and stabilizes direction changes', () => {
+  const { fakeWindow } = installFakeDom()
   const log = { begin: [] as string[], update: [] as string[], end: 0, preload: [] as string[] }
   let attentionActive = false
   const controller = createPetProximityController({
@@ -86,4 +97,36 @@ test('proximity uses passive coordinate sensing and stabilizes direction changes
   assert.equal(log.end, 1)
   controller.detach()
   assert.equal(fakeWindow.listeners.get('pointermove')?.size || 0, 0)
+})
+
+test('leaving the page through the root element ends attention', () => {
+  const { fakeWindow, root } = installFakeDom()
+  let attentionActive = false
+  let ended = 0
+  const controller = createPetProximityController({
+    getPetPosition: () => ({ x: 500, y: 400 }),
+    getPetSize: () => 160,
+    enabled: () => true,
+    canBeginAttention: () => !attentionActive,
+    isAttentionActive: () => attentionActive,
+    onBegin() { attentionActive = true },
+    onUpdate() {},
+    onEnd() { attentionActive = false; ended += 1 },
+    onPreload() {},
+  })
+  controller.attach()
+  fakeWindow.dispatch('pointermove', { pointerType: 'mouse', clientX: 700, clientY: 456 })
+  fakeWindow.runFrames(10)
+  assert.equal(attentionActive, true)
+
+  // pointerleave does not bubble, so a window listener would never see it.
+  assert.equal(fakeWindow.listeners.get('pointerleave')?.size || 0, 0)
+  root.dispatch('pointerleave', { pointerType: 'mouse' })
+  assert.equal(attentionActive, false)
+  assert.equal(ended, 1)
+
+  fakeWindow.runFrames(5000)
+  assert.equal(attentionActive, false, 'the last known point must not bring attention back')
+  controller.detach()
+  assert.equal(root.listeners.get('pointerleave')?.size || 0, 0)
 })

@@ -239,7 +239,7 @@ look-right.sheet.webp
 
 为了让第一次靠近也有响应，可先加载当前方向及相邻方向，再补齐其余素材。方向图集未就绪时保持 `idle`，不借用错误方向。素材加载失败沿用现有失败记录与静态降级，不阻塞页面。
 
-全局 `pointermove` 只更新坐标，几何计算经 `requestAnimationFrame` 合并；方向没有变化时不触发 Vue 状态更新。鼠标离开窗口、页面隐藏或组件卸载时停止 rAF 并移除监听。
+全局 `pointermove` 只更新坐标，几何计算经 `requestAnimationFrame` 合并；方向没有变化时不触发 Vue 状态更新。鼠标离开窗口、页面隐藏或组件卸载时停止 rAF 并移除监听。离开窗口的 `pointerleave` 不冒泡，必须监听 `document.documentElement`，挂在 `window` 上收不到。
 
 ## 8. 与现有功能的冲突处理
 

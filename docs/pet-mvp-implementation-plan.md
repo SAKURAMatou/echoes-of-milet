@@ -151,12 +151,14 @@ Live 详情是内容事件：在 `MiletLiveDetailView.vue` 的有效 payload 对
 - 每次播放生成 animationGeneration；完成回调检查代数，已被中断的动作不能把 drag 或新动作改回 idle。
 - pointerup 正常结束拖拽：happy 一次再 idle。pointercancel/lostpointercapture：清理并 idle，不执行点击、不假装用户完成拖动。
 - 动画失败或资源缺失退回静态 idle，导航保持可用；开发环境可记录问题，生产不污染业务通知。
+- 一次性动作由逐帧播放器通知结束；播放器跑不起来时由协调器的收尾计时器兜底，保证总能回到 idle：动图失败或减少动画时静态姿势停留 `PET_STATIC_POSE_MS`（1.5 秒），动图超过 `PET_ASSET_WAIT_MS`（3 秒）仍未加载完则放弃这次动作。拖拽和 Hover 注视不受此计时器影响。
+- 动图下载期间画面继续播放 idle，加载完再切换，不定格在静态图上（`resolvePetDisplayedAnimation`）。失败的图片 30 秒后可在下次用到时重试。
 
 ### 无操作行为
 
 只在客户端 mounted、页面可见、无暂停、菜单关闭、非拖动、资源 ready 时安排单个 `window.setTimeout`，间隔随机 10–30 秒。服务端不会创建计时器，SSR 首屏也不渲染宠物宿主。点击宠物或真实拖拽会重新开始等待；普通页面点击、滚动和键盘操作不改变宠物待机计时。
 
-待机动画候选池显式配置为 sit、happy、curious、excited、sniff、look、sleep；无操作行为池在这七项之外显式追加 `speech`。`idle` 只作为默认循环，`drag` 只由真实拖拽触发，五个方向动作只由桌面 Hover 触发。动作完成或气泡消失后重新抽取延时；不使用 setInterval 或 requestIdleCallback 堆积任务。
+待机动画候选池显式配置为 sit、happy、curious、excited、sniff、look、sleep；无操作行为池在这七项之外显式追加 `speech`。`idle` 只作为默认循环，`drag` 只由真实拖拽触发，五个方向动作只由桌面 Hover 触发。随机动作在播放前 6 秒选定并写入 `state.upcomingAction`，宿主据此预加载；等待被打断时保留已选动作，避免频繁切页下载多组图。动作完成或气泡消失后重新抽取延时；不使用 setInterval 或 requestIdleCallback 堆积任务。
 
 隐藏标签页：清除定时器并停帧；返回后从 idle 重计时，不补播离开期间事件。prefers-reduced-motion：停止随机和循环动画，用静态姿势切换，菜单仍可开关、宠物仍可拖动。复用现有 interaction.state，不能只隐藏 CSS 而继续运行计时器。
 
@@ -189,9 +191,17 @@ Live 详情是内容事件：在 `MiletLiveDetailView.vue` 的有效 payload 对
 
 ### 视口与返回顶部
 
-PC 宠物容器 160px，移动 120px；默认 right=32/16px，bottom=88px + safe-area（预留返回顶部 48px、间距和边缘）。素材同时在容器内放大 1.25 倍并按透明边距微调，提高角色主体占比；拖拽边界和菜单定位按放大后的容器计算。
+PC 宠物容器 160px，移动 96px；默认 right=32/16px，bottom=88px + safe-area（预留返回顶部 48px、间距和边缘）。素材同时在容器内放大 1.25 倍并按透明边距微调，提高角色主体占比；拖拽边界和菜单定位按放大后的容器计算。
 
-坐标统一按同一个 fixed 容器计算；移动端读取 visualViewport 的尺寸和偏移，把软键盘/缩放后可见区域转换到该坐标系后 clamp。安全区、角色完整画布和边距都在计算内。屏幕旋转仅把越界位置约束到最近有效点，不吸附、不自动回默认。
+坐标统一按同一个 fixed 容器计算；移动端读取 visualViewport 的尺寸和偏移，把软键盘/缩放后可见区域转换到该坐标系后 clamp。安全区、角色完整画布和边距都在计算内。屏幕旋转仅把越界位置约束到最近有效点，不吸附、不自动回默认；视口恢复后回到用户放置的位置。
+
+位置分为两份：`state.anchor` 是用户放置（或默认）的位置，只由 `setPosition` 和拖拽更新；`state.position` 是当前显示位置，视口收缩和手机端避让通过 `shiftPosition` 临时改动它。
+
+手机端由 `usePetContentAvoidance` 避让内容，在滚动或页面变化停止约 160ms 后计算一次：
+
+- 优先回到 anchor；被挡时留在当前可用位置；当前位置也被挡时移到离 anchor 最近的空位，用 320ms 平滑移动。
+- 表单、按钮和地图控件（含 `data-pet-avoid`）绝不遮挡，没有空位时隐藏。`h1` 标题尽量避开，放不下时允许轻微重叠，不会因标题而隐藏。
+- 拖拽边界与避让边界共用 `clampInsets()`，顶部预留 `PET_MOBILE_TOP_RESERVED_PX`（80px）给导航栏，松手后不会再被挪走。
 
 保留 LayoutApp 与 MiletArticleView 原返回顶部位置。无此按钮的页面仍保留统一默认宠物位置，避免跨路由上下跳动。菜单定位可避让预留角落，但不引入全页面元素碰撞探测。
 

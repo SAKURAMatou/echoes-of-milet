@@ -2,11 +2,14 @@ import { reactive, readonly } from 'vue'
 
 import {
   PET_ACTION_POOLS,
+  PET_ASSET_WAIT_MS,
   PET_DIRECT_REACTION_POOLS,
   PET_LOOK_ACTION_BY_DIRECTION,
   PET_PHOTO_LOOK_WINDOW_MS,
+  PET_RANDOM_PRELOAD_LEAD_MS,
   PET_ROUTE_MODULE_ANIMATION,
   PET_SPEECH_DURATION_MS,
+  PET_STATIC_POSE_MS,
   resolvePetEventAction,
   resolvePetPageEvent,
   resolvePetRouteMode,
@@ -22,6 +25,7 @@ import {
   pickWeightedPetAction,
   randomDelayMs,
   type PetPendingPageEvent,
+  type PetRandomBehavior,
 } from './petSchedulingCore'
 import type {
   PetAction,
@@ -113,6 +117,8 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
   let randomTimer: number | null = null
   let speechTimer: number | null = null
   let pagePendingTimer: number | null = null
+  let releaseTimer: number | null = null
+  let upcomingBehavior: PetRandomBehavior | null = null
   let pendingPreReady: PendingStartEvent | null = null
   let photoLookCandidate: PhotoLookCandidate | null = null
   let lastSpeechKey: PetSpeechKey | null = null
@@ -150,7 +156,9 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       moduleKey: null,
       generation: 0,
     },
+    anchor: { x: 0, y: 0 },
     position: { x: 0, y: 0 },
+    upcomingAction: null,
     assets: createInitialAssetStatuses(),
     environment: {
       motionEnabled: true,
@@ -182,6 +190,11 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
     speechTimer = null
   }
 
+  function clearReleaseTimer() {
+    if (releaseTimer !== null) scheduler.cancel(releaseTimer)
+    releaseTimer = null
+  }
+
   function hideSpeech(clearMessage = false) {
     clearSpeechTimer()
     state.speech.visible = false
@@ -192,6 +205,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
     clearRandomTimer()
     clearPagePendingTimer()
     clearSpeechTimer()
+    clearReleaseTimer()
   }
 
   function updatePaused(nextPaused: boolean) {
@@ -199,7 +213,39 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
     state.suspensionCount = suspensions.size
   }
 
+  /**
+   * 一次性动作通常由逐帧播放器通知结束。播放器跑不起来时（减少动画、动图失败
+   * 或还没下载完）不会有这个通知，这里返回该动作最多再保留多久；null 表示能正常播放。
+   */
+  function releaseDelayMs(): number | null {
+    const { action, priority, requestedAt } = state.animation
+    if (
+      priority === IDLE_PRIORITY ||
+      priority === ATTENTION_PRIORITY ||
+      priority === DRAG_PRIORITY
+    ) {
+      return null
+    }
+    const { sheet, static: still } = state.assets[action]
+    const canAnimate = state.environment.motionEnabled && sheet !== 'error'
+    if (canAnimate && sheet === 'ready') return null
+    if (!canAnimate && (still === 'ready' || still === 'error')) return PET_STATIC_POSE_MS
+    return requestedAt + PET_ASSET_WAIT_MS - now()
+  }
+
+  function armReleaseTimer() {
+    clearReleaseTimer()
+    const delay = releaseDelayMs()
+    if (delay === null) return
+    const { generation } = state.animation
+    releaseTimer = setTimer(() => {
+      releaseTimer = null
+      finishAnimation(generation)
+    }, delay)
+  }
+
   function resetToIdle() {
+    clearReleaseTimer()
     state.animation = {
       action: 'idle',
       priority: IDLE_PRIORITY,
@@ -250,6 +296,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       return
     }
     state.animation = { ...current, settled: true }
+    armReleaseTimer()
   }
 
   function randomAllowedOnRoute(): boolean {
@@ -281,20 +328,47 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
     })
   }
 
+  /**
+   * 提前选定下一个随机行为，让宿主趁等待时加载素材。等待被打断时保留选中的行为，
+   * 下次继续用，避免频繁切页时把每组图都下载一遍。
+   */
+  function prepareUpcomingBehavior() {
+    const excluded = excludedActions(PET_ACTION_POOLS.idleRandom)
+    if (
+      !upcomingBehavior ||
+      (upcomingBehavior !== 'speech' && excluded.includes(upcomingBehavior))
+    ) {
+      upcomingBehavior = pickRandomBehavior(random, excluded)
+    }
+    state.upcomingAction = upcomingBehavior === 'speech' ? null : upcomingBehavior
+  }
+
+  function playUpcomingBehavior() {
+    prepareUpcomingBehavior()
+    const behavior = upcomingBehavior
+    upcomingBehavior = null
+    state.upcomingAction = null
+    if (behavior === 'speech') {
+      showSpeech()
+    } else if (behavior) {
+      startAction(behavior, RANDOM_PRIORITY)
+    }
+  }
+
   function scheduleRandom() {
     clearRandomTimer()
     if (!randomEligible()) return
     const delay = randomDelayMs(random)
+    const lead = Math.min(delay, PET_RANDOM_PRELOAD_LEAD_MS)
     randomTimer = setTimer(() => {
       randomTimer = null
       if (!randomEligible()) return
-      const behavior = pickRandomBehavior(random, excludedActions(PET_ACTION_POOLS.idleRandom))
-      if (behavior === 'speech') {
-        showSpeech()
-      } else if (behavior) {
-        startAction(behavior, RANDOM_PRIORITY)
-      }
-    }, delay)
+      prepareUpcomingBehavior()
+      randomTimer = setTimer(() => {
+        randomTimer = null
+        if (randomEligible()) playUpcomingBehavior()
+      }, lead)
+    }, delay - lead)
   }
 
   function showSpeech() {
@@ -342,6 +416,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       requestedAt: now(),
       settled: !state.environment.motionEnabled,
     }
+    armReleaseTimer()
     return true
   }
 
@@ -601,6 +676,37 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
     schedulePageReaction(moduleAction, `${event}:${context?.contentId || 'route'}`)
   }
 
+  function finishAnimation(generation: number) {
+    if (disposed || generation !== state.animation.generation) return
+    const completedPriority = state.animation.priority
+    if (completedPriority === ATTENTION_PRIORITY) {
+      if (state.attention.phase === 'entering') {
+        state.attention.phase = 'holding'
+        state.animation = { ...state.animation, settled: true }
+        return
+      }
+      if (state.attention.phase === 'leaving') {
+        const pendingDirection = state.attention.pendingDirection
+        clearAttentionState()
+        resetToIdle()
+        if (pendingDirection) beginAttentionInternal(pendingDirection)
+        else scheduleRandom()
+        return
+      }
+    }
+    resetToIdle()
+    if (completedPriority === PAGE_PRIORITY) {
+      drainPageGate()
+    } else {
+      scheduleRandom()
+    }
+  }
+
+  function placeAt(position: PetPositionState) {
+    state.anchor = { x: position.x, y: position.y }
+    state.position = { x: position.x, y: position.y }
+  }
+
   return {
     state: readonly(state),
 
@@ -651,6 +757,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       if (disposed || hostConnected) return () => {}
       hostConnected = true
       state.hostConnected = true
+      armReleaseTimer()
       if (state.staticReady && state.route.mode !== 'hidden') {
         flushPendingPreReady()
         scheduleRandom()
@@ -798,6 +905,11 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
         if (state.animation.priority === ATTENTION_PRIORITY) clearAttentionState()
         resetToIdle()
         scheduleRandom()
+      } else if (
+        state.animation.action === action &&
+        [status.sheet, status.static].some((value) => value === 'ready' || value === 'error')
+      ) {
+        armReleaseTimer()
       }
     },
 
@@ -848,6 +960,11 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
 
     setPosition(position: PetPositionState) {
       if (disposed) return
+      placeAt(position)
+    },
+
+    shiftPosition(position: PetPositionState) {
+      if (disposed) return
       state.position = { x: position.x, y: position.y }
     },
 
@@ -857,7 +974,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       if (state.menuOpen) closeMenuInternal()
       clearAttentionState()
       state.dragging = true
-      state.position = { x: position.x, y: position.y }
+      placeAt(position)
       clearAllTimers()
       pageGate.clearPending()
       pendingPreReady = null
@@ -867,7 +984,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
 
     updateDragPosition(position: PetPositionState) {
       if (disposed || !state.dragging) return
-      state.position = { x: position.x, y: position.y }
+      placeAt(position)
     },
 
     endDrag(commit: boolean) {
@@ -891,31 +1008,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       scheduleRandom()
     },
 
-    completeAnimation(generation: number) {
-      if (disposed || generation !== state.animation.generation) return
-      const completedPriority = state.animation.priority
-      if (completedPriority === ATTENTION_PRIORITY) {
-        if (state.attention.phase === 'entering') {
-          state.attention.phase = 'holding'
-          state.animation = { ...state.animation, settled: true }
-          return
-        }
-        if (state.attention.phase === 'leaving') {
-          const pendingDirection = state.attention.pendingDirection
-          clearAttentionState()
-          resetToIdle()
-          if (pendingDirection) beginAttentionInternal(pendingDirection)
-          else scheduleRandom()
-          return
-        }
-      }
-      resetToIdle()
-      if (completedPriority === PAGE_PRIORITY) {
-        drainPageGate()
-      } else {
-        scheduleRandom()
-      }
-    },
+    completeAnimation: finishAnimation,
 
     animationAssetFailed(action: PetAction) {
       if (disposed) return

@@ -16,10 +16,20 @@ export const PET_ATTENTION_RESUME_SUPPRESS_MS = 800
 export const PET_ATTENTION_REENTRY_COOLDOWN_MS = 600
 export const PET_SPEECH_DURATION_MS = 5200
 export const PET_PHOTO_LOOK_WINDOW_MS = 30000
+/** 只能显示静态姿势时（减少动画，或动图加载失败）的停留时间，之后回到待机 */
+export const PET_STATIC_POSE_MS = 1500
+/** 动图迟迟没有加载完时放弃这次动作，避免很久以后才突然播放 */
+export const PET_ASSET_WAIT_MS = 3000
+/** 加载失败的图片隔多久才允许重试 */
+export const PET_ASSET_RETRY_MS = 30000
+/** 随机动作开始前多久选定并预加载素材，须小于最短待机间隔 */
+export const PET_RANDOM_PRELOAD_LEAD_MS = 6000
 export const PET_DEFAULT_BOTTOM_PX = 88
 export const PET_DEFAULT_RIGHT_DESKTOP_PX = 32
 export const PET_DEFAULT_RIGHT_MOBILE_PX = 16
 export const PET_DEFAULT_EDGE_PX = 8
+/** 手机端顶部给站点导航栏留出的空间；拖拽和自动避让共用，避免松手后又被挪走 */
+export const PET_MOBILE_TOP_RESERVED_PX = 80
 export const PET_HOST_SIZE_DESKTOP_PX = 160
 export const PET_HOST_SIZE_MOBILE_PX = 96
 export const PET_MOBILE_MAX_WIDTH_PX = 767

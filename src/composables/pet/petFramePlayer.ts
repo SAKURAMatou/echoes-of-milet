@@ -5,7 +5,7 @@
  * are read or written, and per-frame manifest durations are authoritative.
  */
 
-import type { PetAction, PetPlayback } from './petTypes'
+import type { PetAction, PetAssetStatus, PetPlayback } from './petTypes'
 
 export interface PetClipRuntime {
   frameCount: number
@@ -17,6 +17,33 @@ export interface PetClipRuntime {
 export interface PetFrameResult {
   frame: number
   ended: boolean
+}
+
+export interface PetDisplayedAnimation {
+  action: PetAction
+  generation: number
+  playback: PetPlayback
+}
+
+/**
+ * Picks what the avatar draws. While the requested sheet is still downloading
+ * the idle loop keeps playing instead of freezing on a still frame; drag is the
+ * exception because its pose has to follow the pointer immediately. An idle
+ * loop that is already on screen is kept as is, so it never restarts.
+ */
+export function resolvePetDisplayedAnimation(
+  requested: PetDisplayedAnimation,
+  previous: PetDisplayedAnimation | undefined,
+  requestedSheet: PetAssetStatus['sheet'],
+  motionEnabled: boolean,
+): PetDisplayedAnimation {
+  const awaitingSheet =
+    motionEnabled && (requestedSheet === 'none' || requestedSheet === 'loading')
+  const showIdle =
+    requested.action === 'idle' || (awaitingSheet && requested.action !== 'drag')
+  if (!showIdle) return requested
+  if (previous?.action === 'idle') return previous
+  return { action: 'idle', generation: requested.generation, playback: 'loop' }
 }
 
 export function shouldPetAnimationLoop(

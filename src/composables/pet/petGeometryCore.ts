@@ -302,36 +302,95 @@ export function resolvePetRadialMenuLayout(
   })
 }
 
-/** Finds space for the full-size avatar; undefined means yield until space is available. */
-export function resolvePetContentPosition(
-  current: PetPoint,
-  size: number,
-  viewport: PetViewportBox,
-  obstacles: ReadonlyArray<{ left: number; right: number; top: number; bottom: number }>,
+export interface PetContentRect {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+export interface PetContentPositionInput {
+  /** Where the visitor put the pet; restored as soon as it is free again. */
+  home: PetPoint
+  /** Where the pet is shown now, possibly already moved aside. */
+  current: PetPoint
+  size: number
+  viewport: PetViewportBox
+  /** The same insets that limit dragging, so a released pet is never re-clamped. */
+  insets: PetEdgeInsets
+  /** Forms and controls: never covered, the pet hides when nothing else is left. */
+  obstacles: ReadonlyArray<PetContentRect>
+  /** Titles: avoided when possible, but never a reason to hide the pet. */
+  softObstacles?: ReadonlyArray<PetContentRect>
+}
+
+const PET_CONTENT_CLEARANCE_PX = 8
+const PET_CONTENT_OFFSET_PX = 12
+
+/**
+ * Finds space for the full-size avatar: home first, then the current spot so
+ * the pet does not hop between equally valid places, then the free spot closest
+ * to home. undefined means yield until space is available.
+ */
+export function resolvePetContentPosition(input: PetContentPositionInput): PetPoint | undefined {
+  const { obstacles, softObstacles = [] } = input
+  return (
+    findPetContentPosition(input, [...obstacles, ...softObstacles]) ??
+    (softObstacles.length > 0 ? findPetContentPosition(input, obstacles) : undefined)
+  )
+}
+
+function findPetContentPosition(
+  input: PetContentPositionInput,
+  obstacles: ReadonlyArray<PetContentRect>,
 ): PetPoint | undefined {
-  const left = viewport.left + 12
-  const right = viewport.left + viewport.width - size - 12
-  const top = viewport.top + 80
-  const bottom = viewport.top + viewport.height - size - 20
-  const fits = ({ x, y }: { x: number; y: number }) =>
+  const { size, viewport, insets } = input
+  const left = viewport.left + insets.left
+  const right = viewport.left + viewport.width - insets.right - size
+  const top = viewport.top + insets.top
+  const bottom = viewport.top + viewport.height - insets.bottom - size
+  if (right < left || bottom < top) return undefined
+
+  const fits = ({ x, y }: PetPoint) =>
     x >= left &&
     x <= right &&
     y >= top &&
     y <= bottom &&
     obstacles.every(
       (rect) =>
-        x + size + 8 <= rect.left ||
-        x - 8 >= rect.right ||
-        y + size + 8 <= rect.top ||
-        y - 8 >= rect.bottom,
+        x + size + PET_CONTENT_CLEARANCE_PX <= rect.left ||
+        x - PET_CONTENT_CLEARANCE_PX >= rect.right ||
+        y + size + PET_CONTENT_CLEARANCE_PX <= rect.top ||
+        y - PET_CONTENT_CLEARANCE_PX >= rect.bottom,
     )
-  const candidates = [current, { x: left, y: current.y }, { x: right, y: current.y }]
-  for (const y of [
+
+  const home = {
+    x: clampPetNumber(input.home.x, left, right),
+    y: clampPetNumber(input.home.y, top, bottom),
+  }
+  if (fits(home)) return home
+  if (fits(input.current)) return { x: input.current.x, y: input.current.y }
+
+  const rows = [
+    home.y,
     bottom,
     top,
-    ...obstacles.flatMap((rect) => [rect.top - size - 12, rect.bottom + 12]),
-  ]) {
-    candidates.push({ x: right, y }, { x: left, y })
+    ...obstacles.flatMap((rect) => [
+      rect.top - size - PET_CONTENT_OFFSET_PX,
+      rect.bottom + PET_CONTENT_OFFSET_PX,
+    ]),
+  ]
+  let nearest: PetPoint | undefined
+  let nearestDistance = Number.POSITIVE_INFINITY
+  for (const y of rows) {
+    for (const x of [home.x, right, left]) {
+      const candidate = { x, y }
+      const distance = petPointerDistance(home, candidate)
+      if (distance < nearestDistance && fits(candidate)) {
+        nearest = candidate
+        nearestDistance = distance
+      }
+    }
   }
-  return candidates.find(fits)
+  return nearest
 }

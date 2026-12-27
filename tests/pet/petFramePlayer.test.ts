@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import {
   PetFramePlayer,
+  resolvePetDisplayedAnimation,
   resolvePetFrame,
   resolvePetReverseFrame,
   shouldPetAnimationLoop,
@@ -52,4 +53,33 @@ test('forward-hold finishes on the last frame and reverse-once returns to frame 
   assert.deepEqual(player.tick(299), { frame: 1, ended: false })
   assert.deepEqual(player.tick(1), { frame: 0, ended: true })
   assert.deepEqual(resolvePetReverseFrame(twoFrameClip, 0, 1), { frame: 1, ended: false })
+})
+
+test('the idle loop stays on screen until the requested sheet has loaded', () => {
+  const idle = { action: 'idle', generation: 4, playback: 'loop' } as const
+  const sit = { action: 'sit', generation: 5, playback: 'once' } as const
+
+  assert.equal(resolvePetDisplayedAnimation(sit, idle, 'none', true), idle)
+  assert.equal(resolvePetDisplayedAnimation(sit, idle, 'loading', true), idle)
+  assert.equal(resolvePetDisplayedAnimation(sit, idle, 'ready', true), sit)
+
+  // Failed sheets and reduced motion fall back to the still pose of the action.
+  assert.equal(resolvePetDisplayedAnimation(sit, idle, 'error', true), sit)
+  assert.equal(resolvePetDisplayedAnimation(sit, idle, 'none', false), sit)
+
+  // Interrupting another action while waiting starts a fresh idle loop.
+  const happy = { action: 'happy', generation: 3, playback: 'once' } as const
+  assert.deepEqual(resolvePetDisplayedAnimation(sit, happy, 'loading', true), {
+    action: 'idle',
+    generation: 5,
+    playback: 'loop',
+  })
+
+  // Drag must follow the pointer at once, even with only a still pose.
+  const drag = { action: 'drag', generation: 6, playback: 'loop' } as const
+  assert.equal(resolvePetDisplayedAnimation(drag, idle, 'loading', true), drag)
+
+  // Giving up on the action returns to the idle loop that never stopped.
+  const nextIdle = { action: 'idle', generation: 7, playback: 'loop' } as const
+  assert.equal(resolvePetDisplayedAnimation(nextIdle, idle, 'ready', true), idle)
 })

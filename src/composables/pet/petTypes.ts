@@ -116,7 +116,12 @@ export interface PetState {
   attention: PetAttentionState
   speech: PetSpeechState
   route: PetRouteState
+  /** 用户放置（或默认）的位置；自动避让和视口收缩都不会改写它 */
+  anchor: PetPositionState
+  /** 当前显示的位置；临时避让时会偏离 anchor */
   position: PetPositionState
+  /** 已选定、即将播放的随机动作，供宿主提前加载素材 */
+  upcomingAction: PetAction | null
   assets: PetAssetStatuses
   environment: {
     motionEnabled: boolean
@@ -153,7 +158,10 @@ export interface PetHostApi extends PetBusinessApi {
   endAttention(): void
   openMenu(): void
   closeMenu(): void
+  /** 放置宠物：同时更新 anchor 和显示位置 */
   setPosition(position: PetPositionState): void
+  /** 临时挪开宠物：只改显示位置，保留 anchor 以便之后归位 */
+  shiftPosition(position: PetPositionState): void
   beginDrag(position: PetPositionState): void
   updateDragPosition(position: PetPositionState): void
   endDrag(commit: boolean): void

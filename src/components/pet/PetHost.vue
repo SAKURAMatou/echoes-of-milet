@@ -9,18 +9,21 @@
     <template v-if="petVisible && currentMeta">
       <div
         class="pet-host-spot absolute"
-        :class="{ 'is-mobile-reading': mobileReading }"
+        :class="{
+          'is-mobile-reading': mobileReading,
+          'is-gliding': isMobileViewport && motionEnabled && !state.dragging,
+        }"
         :style="spotStyle"
       >
         <PetAvatar
           ref="avatarCompRef"
-          :action="currentAction"
-          :animation-generation="state.animation.generation"
-          :playback="state.animation.playback"
+          :action="displayed.action"
+          :animation-generation="displayed.generation"
+          :playback="displayed.playback"
           :aria-controls="menuId"
           :aria-expanded="state.menuOpen"
           :meta="currentMeta"
-          :sheet-ready="state.assets[currentAction].sheet === 'ready'"
+          :sheet-ready="state.assets[displayed.action].sheet === 'ready'"
           :static-src="staticSrcForAction"
           :size-px="hostSizePx"
           :dragging="state.dragging"
@@ -70,6 +73,7 @@ import PetSpeechBubble from './PetSpeechBubble.vue'
 
 import { PET_ANIMATION_ASSETS } from '@/assets/pet'
 import {
+  PET_ASSET_RETRY_MS,
   PET_CORE_PRELOAD_ACTIONS,
   PET_ATTENTION_RESUME_SUPPRESS_MS,
   PET_DEFAULT_BOTTOM_PX,
@@ -80,6 +84,7 @@ import {
   PET_HOST_SIZE_MOBILE_PX,
   PET_MENU_DELAY_MS,
   PET_MOBILE_MAX_WIDTH_PX,
+  PET_MOBILE_TOP_RESERVED_PX,
   PET_LOOK_ACTION_BY_DIRECTION,
 } from '@/config/pet'
 import { PET_TEXT } from '@/composables/lang/pet'
@@ -92,6 +97,10 @@ import {
   type PetPoint,
   type PetViewportBox,
 } from '@/composables/pet/petGeometryCore'
+import {
+  resolvePetDisplayedAnimation,
+  type PetDisplayedAnimation,
+} from '@/composables/pet/petFramePlayer'
 import { usePetHostControls } from '@/composables/pet/petInjection'
 import { createPetPointerController } from '@/composables/pet/usePetPointer'
 import { createPetProximityController } from '@/composables/pet/usePetProximity'
@@ -144,14 +153,28 @@ const menuText = computed(() => ({
   items: petText.value.items,
 }))
 
-const currentAction = computed<PetAction>(() => state.animation.action)
-const currentMeta = computed(() => PET_ANIMATION_ASSETS[currentAction.value])
+// 动图还在下载时继续播放待机，加载完再切换，避免定格在静态图上
+const displayed = computed<PetDisplayedAnimation>((previous) => {
+  const { action, generation, playback } = state.animation
+  return resolvePetDisplayedAnimation(
+    { action, generation, playback },
+    previous,
+    state.assets[action].sheet,
+    motionEnabled.value,
+  )
+})
+const currentMeta = computed(() => PET_ANIMATION_ASSETS[displayed.value.action])
 const hostSizePx = computed(() =>
   isMobileViewport.value ? PET_HOST_SIZE_MOBILE_PX : PET_HOST_SIZE_DESKTOP_PX,
 )
 const hostSize = computed(() => ({ width: hostSizePx.value, height: hostSizePx.value }))
 const petPosition = computed(() => state.position)
-usePetContentAvoidance(pet, () => ({ mobile: isMobileViewport.value, size: hostSizePx.value, viewport: viewportBox.value }))
+usePetContentAvoidance(pet, () => ({
+  mobile: isMobileViewport.value,
+  size: hostSizePx.value,
+  viewport: viewportBox.value,
+  insets: clampInsets(),
+}))
 const spotStyle = computed(() => ({
   transform: `translate3d(${petPosition.value.x}px, ${petPosition.value.y}px, 0)`,
   width: `${hostSizePx.value}px`,
@@ -170,7 +193,7 @@ const petVisible = computed(
 )
 
 const staticSrcForAction = computed(() => {
-  const action = currentAction.value
+  const { action } = displayed.value
   const actionStaticReady = state.assets[action].static === 'ready'
   if (actionStaticReady) return PET_ANIMATION_ASSETS[action].staticSrc
   const idleStaticReady = state.assets.idle.static === 'ready'
@@ -185,6 +208,7 @@ let menuTimer: number | null = null
 let fullscreenRelease: (() => void) | null = null
 let cleanupListeners: Array<() => void> = []
 const assetJobs = new Map<string, Promise<boolean>>()
+const assetRetryAt = new Map<string, number>()
 let initialAssetLoadStarted = false
 
 function clearMenuTimer() {
@@ -237,7 +261,9 @@ function readSafeInsets(): PetEdgeInsets {
 function clampInsets(): PetEdgeInsets {
   return {
     left: PET_DEFAULT_EDGE_PX + safeInsets.value.left,
-    top: PET_DEFAULT_EDGE_PX + safeInsets.value.top,
+    top:
+      (isMobileViewport.value ? PET_MOBILE_TOP_RESERVED_PX : PET_DEFAULT_EDGE_PX) +
+      safeInsets.value.top,
     right: PET_DEFAULT_EDGE_PX + safeInsets.value.right,
     bottom: PET_DEFAULT_EDGE_PX + safeInsets.value.bottom,
   }
@@ -277,7 +303,10 @@ function measureViewport() {
     pet.setPosition(next)
     placed.value = true
   } else {
-    pet.setPosition(clampPetPosition(petPosition.value, hostSize.value, viewportBox.value, insets))
+    // 只调整显示位置，视口恢复后仍能回到用户放置的地方。手机端正在避让时先留在
+    // 原处，由 usePetContentAvoidance 决定何时归位。
+    const target = isMobileViewport.value ? petPosition.value : state.anchor
+    pet.shiftPosition(clampPetPosition(target, hostSize.value, viewportBox.value, insets))
   }
 }
 
@@ -345,10 +374,11 @@ function syncPointerAttachment() {
     {
       onPointerDown(point) {
         suppressAttention()
-        const current = petPosition.value
+        // 归位动画进行中也按眼前的位置抓取，避免一拖就跳
+        const current = button.getBoundingClientRect()
         pointerGrabOffset = {
-          x: point.x - current.x,
-          y: point.y - current.y,
+          x: point.x - current.left,
+          y: point.y - current.top,
         }
       },
       onSingleActivate() {
@@ -493,6 +523,7 @@ function loadAssetUrl(
       settled = true
       const success = mounted.value && !disposed.value
       if (success) {
+        assetRetryAt.set(`${action}:${kind}`, Date.now() + PET_ASSET_RETRY_MS)
         pet.setAssetStatus(action, { [kind]: 'error' } as Partial<PetAssetStatus>)
       }
       resolve(false)
@@ -501,8 +532,14 @@ function loadAssetUrl(
   })
 }
 
+function needsAsset(action: PetAction, kind: keyof PetAssetStatus) {
+  const status = state.assets[action][kind]
+  if (status === 'error') return Date.now() >= (assetRetryAt.get(`${action}:${kind}`) ?? 0)
+  return status === 'none'
+}
+
 function ensureAsset(action: PetAction, kinds: Array<keyof PetAssetStatus> = ['sheet', 'static']) {
-  const requested = kinds.filter((kind) => state.assets[action][kind] === 'none')
+  const requested = kinds.filter((kind) => needsAsset(action, kind))
   if (requested.length === 0 || disposed.value) return Promise.resolve()
   const jobs = requested.map((kind) => {
     const jobKey = `${action}:${kind}`
@@ -646,10 +683,15 @@ watch(
   () => [state.animation.action, state.attention.phase] as const,
   ([action]) => {
     if (!mounted.value || disposed.value) return
-    if (action !== 'idle') {
-      void ensureAsset(action, motionEnabled.value ? ['sheet', 'static'] : ['static'])
-    }
+    void ensureAsset(action, motionEnabled.value ? ['sheet', 'static'] : ['static'])
     proximityController?.reevaluate()
+  },
+)
+
+watch(
+  () => state.upcomingAction,
+  (action) => {
+    if (action && mounted.value && !disposed.value) void ensureAsset(action)
   },
 )
 
@@ -721,6 +763,13 @@ onBeforeUnmount(() => {
 .pet-host-spot {
   will-change: transform;
   transition: opacity var(--echo-duration-route) var(--echo-ease-standard);
+}
+
+/* 手机端避让和归位时平滑移动；拖拽中必须紧跟手指 */
+.pet-host-spot.is-gliding {
+  transition:
+    opacity var(--echo-duration-route) var(--echo-ease-standard),
+    transform 320ms var(--echo-ease-out);
 }
 
 .pet-host-spot.is-mobile-reading {

@@ -216,31 +216,105 @@ test('speech bubble remains inside a safe-area constrained mobile viewport', () 
   assert.ok(bubble.top + 82 <= 6 + 480 - 14)
 })
 
-test('content avoidance keeps a safe user position and the full mobile avatar size', () => {
+const contentInsets = { left: 8, right: 8, top: 80, bottom: 8 }
+
+function contentPosition(
+  overrides: Partial<Parameters<typeof resolvePetContentPosition>[0]> = {},
+) {
+  const home = overrides.home ?? { x: 220, y: 600 }
+  return resolvePetContentPosition({
+    home,
+    current: home,
+    size: 140,
+    viewport: { left: 0, top: 0, width: 390, height: 844 },
+    insets: contentInsets,
+    obstacles: [],
+    ...overrides,
+  })
+}
+
+test('content avoidance keeps a safe user position and moves only as far as needed', () => {
+  const home = { x: 220, y: 600 }
+  assert.deepEqual(contentPosition({ home }), home)
+
+  // Closest free spot wins over jumping to the far end of the screen.
+  assert.deepEqual(
+    contentPosition({ home, obstacles: [{ left: 200, right: 390, top: 700, bottom: 780 }] }),
+    { x: 220, y: 548 },
+  )
+})
+
+test('content avoidance returns home once the obstacle is gone', () => {
+  const home = { x: 220, y: 600 }
+  const obstacle = { left: 0, right: 390, top: 560, bottom: 780 }
+  const moved = contentPosition({ home, obstacles: [obstacle] })
+  assert.ok(moved)
+  assert.notDeepEqual(moved, home)
+
+  // Still blocked: stay where the pet already is instead of hopping around.
+  assert.deepEqual(
+    contentPosition({ home, current: { x: 8, y: 200 }, obstacles: [obstacle] }),
+    { x: 8, y: 200 },
+  )
+  assert.deepEqual(contentPosition({ home, current: moved, obstacles: [] }), home)
+})
+
+test('every position a drag can end at is already valid for content avoidance', () => {
   const box = { left: 0, top: 0, width: 390, height: 844 }
-  const current = { x: 220, y: 600 }
-  assert.deepEqual(resolvePetContentPosition(current, 140, box, []), current)
-  const next = resolvePetContentPosition(current, 140, box, [
-    { left: 200, right: 390, top: 580, bottom: 780 },
-  ])
-  assert.deepEqual(next, { x: 12, y: 600 })
+  const size = { width: 96, height: 96 }
+  for (const point of [
+    { x: -50, y: -50 },
+    { x: 900, y: -50 },
+    { x: -50, y: 2000 },
+    { x: 900, y: 2000 },
+  ]) {
+    const released = clampPetPosition(point, size, box, contentInsets)
+    assert.deepEqual(contentPosition({ home: released, size: 96 }), released)
+  }
 })
 
 test('content avoidance yields when the full avatar cannot fit, then resumes when clear', () => {
   const box = { left: 0, top: 0, width: 390, height: 844 }
-  const current = { x: 220, y: 600 }
   assert.equal(
-    resolvePetContentPosition(current, 140, box, [{ left: 0, right: 390, top: 64, bottom: 844 }]),
+    contentPosition({ obstacles: [{ left: 0, right: 390, top: 64, bottom: 844 }] }),
     undefined,
   )
-  assert.deepEqual(resolvePetContentPosition(current, 140, box, []), current)
-  assert.equal(resolvePetContentPosition(current, 140, { ...box, height: 180 }, []), undefined)
+  assert.deepEqual(contentPosition(), { x: 220, y: 600 })
+  assert.equal(contentPosition({ viewport: { ...box, height: 180 } }), undefined)
+})
+
+test('titles are avoided when there is room but never hide the pet', () => {
+  const title = { left: 17, right: 310, top: 190, bottom: 250 }
+  const input = { size: 96, viewport: { left: 0, top: 0, width: 390, height: 664 } }
+
+  // Room below the title: neither the title nor the form is covered.
+  assert.deepEqual(
+    contentPosition({
+      ...input,
+      home: { x: 278, y: 480 },
+      obstacles: [{ left: 17, right: 373, top: 400, bottom: 650 }],
+      softObstacles: [title],
+    }),
+    { x: 278, y: 292 },
+  )
+
+  // Too tight between toolbar, title and form: only the title gives way.
+  assert.deepEqual(
+    contentPosition({
+      ...input,
+      home: { x: 278, y: 480 },
+      obstacles: [
+        { left: 1, right: 389, top: 65, bottom: 126 },
+        { left: 17, right: 373, top: 354, bottom: 650 },
+      ],
+      softObstacles: [title],
+    }),
+    { x: 278, y: 246 },
+  )
 })
 
 test('content avoidance respects a shifted visual viewport', () => {
   const box = { left: 10, top: 40, width: 390, height: 600 }
-  const next = resolvePetContentPosition({ x: -20, y: 700 }, 140, box, [])
-  assert.ok(next)
-  assert.ok(next.x >= box.left && next.x + 140 <= box.left + box.width)
-  assert.ok(next.y >= box.top + 80 && next.y + 140 <= box.top + box.height - 20)
+  const next = contentPosition({ home: { x: -20, y: 700 }, viewport: box })
+  assert.deepEqual(next, { x: 18, y: 40 + 600 - 8 - 140 })
 })

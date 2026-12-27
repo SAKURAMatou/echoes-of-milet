@@ -80,6 +80,10 @@ const bubbleStyle = computed<CSSProperties>(() => ({
   color: rgb(28 70 69);
   backdrop-filter: blur(14px) saturate(1.08);
   transform-origin: var(--pet-speech-origin, 80% 100%);
+  /* Jean 避让移动时气泡一起平移，时长与 PetHost 的 is-gliding 一致 */
+  transition:
+    left 320ms var(--echo-ease-out),
+    top 320ms var(--echo-ease-out);
 }
 
 .pet-speech[data-horizontal='right'] {
@@ -185,6 +189,10 @@ const bubbleStyle = computed<CSSProperties>(() => ({
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pet-speech {
+    transition: none;
+  }
+
   .pet-speech-enter-active,
   .pet-speech-leave-active {
     transition: opacity 100ms linear;
