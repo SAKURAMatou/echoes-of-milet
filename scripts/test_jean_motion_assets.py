@@ -15,11 +15,11 @@ RUNTIME_ROOT = Path(__file__).resolve().parents[1] / 'src' / 'assets' / 'pet'
 EXPECTED = {
     'idle': (8, 4, 2),
     'sit': (16, 4, 4),
-    'happy': (12, 4, 3),
-    'curious': (12, 4, 3),
+    'happy': (19, 6, 4),
+    'curious': (15, 5, 3),
     'excited': (42, 6, 7),
     'sniff': (18, 6, 3),
-    'look': (10, 5, 2),
+    'look': (11, 4, 3),
     'lookLeft': (6, 3, 2),
     'lookLeftUp': (6, 3, 2),
     'lookUp': (6, 3, 2),
@@ -27,12 +27,16 @@ EXPECTED = {
     'lookRight': (6, 3, 2),
     'drag': (8, 4, 2),
     'sleep': (38, 7, 6),
+    'play': (63, 8, 8),
 }
 
 
 # Largest share of pixels that may change between two played frames. The drawn
 # poses alone jumped by 50-70%.
-SMOOTH_STEP_LIMIT = {'sit': .30, 'excited': .55, 'sniff': .40, 'sleep': .45}
+SMOOTH_STEP_LIMIT = {
+    'sit': .30, 'happy': .30, 'curious': .30, 'excited': .55,
+    'sniff': .40, 'look': .30, 'sleep': .45, 'play': .55,
+}
 
 
 def asset_path(value):
@@ -71,6 +75,9 @@ class AssetsTest(unittest.TestCase):
                 self.assertEqual(np.count_nonzero(alpha[:2]), 0, f'{action} frame {index + 1} top')
                 self.assertEqual(np.count_nonzero(alpha[:, :2]), 0, f'{action} frame {index + 1} left')
                 self.assertEqual(np.count_nonzero(alpha[:, -2:]), 0, f'{action} frame {index + 1} right')
+                if action == 'play':
+                    # Further left is off screen when the pet is parked at the left edge.
+                    self.assertEqual(np.count_nonzero(alpha[:, :31]), 0, f'ball in frame {index + 1}')
             static = Image.open(asset_path(clip['staticSrc'])).convert('RGBA')
             self.assertEqual(static.size, (256, 256))
 

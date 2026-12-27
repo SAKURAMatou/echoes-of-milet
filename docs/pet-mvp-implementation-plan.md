@@ -10,7 +10,7 @@
 
 - 保留需求的六模块反应、四项导航、点击/拖拽、10–30 秒无操作随机行为，并把 Jean 的气泡说话纳入同一个无操作行为周期。
 - “当前页面生命周期”解释为本次浏览器文档生命周期：SPA 路由切换保留位置，刷新恢复默认；不写入 AppState、Cookie、LocalStorage 或服务端。
-- 已把动画示例中的十四组动作转为 WebP 图集、静态降级图和 manifest，并完成事件、直接交互、弹层暂停及 SSR 隔离。
+- 已把动画示例中的十五组动作转为 WebP 图集、静态降级图和 manifest，并完成事件、直接交互、弹层暂停及 SSR 隔离。
 - 未新增运行时依赖、后端 API、数据库或持久化配置。
 
 ## 2. 代码依据与必要调整
@@ -66,7 +66,7 @@ src/composables/pet/
   index.ts
 src/config/pet.ts             # 路由策略、菜单记录、事件映射、阈值
 src/composables/lang/pet.ts   # zh/jp 稳定键文案
-src/assets/pet/               # 十四组图集、静态降级图、manifest 与入口
+src/assets/pet/               # 十五组图集、静态降级图、manifest 与入口
 tests/pet/                    # 协调器、调度、几何、指针、弹层和配置测试
 ```
 
@@ -241,16 +241,16 @@ Pet 层级建议 40，低于 Header/TrackModal 等 50 层；它位于 App 根级
 
 ## 9. 动画资源
 
-`designs/jean-motion` 是动画效果静态示例。实现已把 idle、sit、happy、curious、excited、sniff、look、drag、sleep 及五个方向注视动作共十四组资源转移到 `src/assets/pet`：每组包含逐帧 WebP 图集和静态降级图，`manifest.json` 保存帧数、帧宽、帧高、帧时长和循环声明。
+`designs/jean-motion` 是动画效果静态示例。实现已把 idle、sit、happy、curious、excited、sniff、look、drag、sleep、play 及五个方向注视动作共十五组资源转移到 `src/assets/pet`：每组包含逐帧 WebP 图集和静态降级图，`manifest.json` 保存帧数、帧宽、帧高、帧时长和循环声明。
 
 素材在 160px/120px 容器内按 1.25 倍显示并微调透明边距，扩大角色主体但不改变拖拽命中容器。`drag` 只在真实拖拽期间循环，不进入待机随机池；其他一次性动作由播放器完成回调回到 idle，避免任何循环声明永久占用随机状态。
 
 ### 动作衔接
 
 - 切换动作时，`PetAvatar` 把上一次显示的画面留作旧层，与新动作首帧交叉淡化 `PET_ACTION_BLEND_MS`（120ms）。两层用 `plus-lighter` 叠加，重叠处不会变透明。只在两边都接近站姿时淡化（`isNeutralPetFrame`：待机、一次性动作的首末帧、注视首帧）；拖拽、动作中途被打断等姿势差异大的切换直接换图，否则会出现重影。减少动画时不淡化。动作本身立即开始，不等待淡化结束。
-- 坐、兴奋、嗅、睡觉由 `scripts/build_jean_smooth_actions.py` 生成：以 `designs/jean-motion/keyframes` 里的手绘姿势为准，首尾换成待机首帧，中间用光流补帧（`scripts/jean_tween.py`，RIFE v4 权重，运行方法见脚本开头），按移动距离均匀取帧并缓入缓出。低头趴下时前腿单独成层，睡着时的呼吸由一张图变形得到。
+- 所有一次性动作（坐、开心、好奇、兴奋、嗅、张望、睡觉、玩耍）由 `scripts/build_jean_smooth_actions.py` 生成：以 `designs/jean-motion/keyframes` 里的手绘姿势为准，首尾换成待机首帧，中间用光流补帧（`scripts/jean_tween.py`，RIFE v4 权重，运行方法见脚本开头），按移动距离均匀取帧并缓入缓出。低头趴下时前腿单独成层，睡着时的呼吸由一张图变形得到。
+- 玩耍没有单独的手绘图：姿势取自“左侧”“兴奋”“张望”“开心”，摇尾由“左侧”末帧变形得到，小球由 `scripts/jean_ball.py` 绘制并按简单抛物线运动，直接合成在图集里。球不能画到每格 x = 31 以左，否则宠物停在屏幕左边缘时会被裁掉。
 - `manifest.json` 的 `cells`（可选）是播放顺序：每个播放帧对应图集里的第几格，`frameCount`、`durations` 都按播放帧计。起身直接倒放躺下的格子，所以图集不会翻倍。
-- 其余动作分别绘制，角色大小与待机差 1–4%。`src/assets/pet/index.ts` 的 `alignments` 在渲染时把它们校准到待机大小，不改动图片。重新出图后用 `python3 scripts/fit_jean_alignment.py` 重新计算；若新图首末帧直接采用待机首帧，删除对应条目即可。
 - 不做“等待机播到某一帧再切换”：实测待机各帧到动作首帧的差距只相差 1–6 个百分点，却会拖慢响应。
 
 ## 10. 扩展约定
@@ -286,7 +286,7 @@ Pet 层级建议 40，低于 Header/TrackModal 等 50 层；它位于 App 根级
 | P0 前期准备 | 代码映射、方案、动作与资产规格 | 已完成 |
 | P1 交互骨架 | app 注入、Host、静态角色、四项导航、指针逻辑 | 已完成；PC/Mobile 可点可拖 |
 | P2 调度与页面事件 | 优先级、route/content 接线、待机计时、暂停令牌 | 已完成；竞态、清理、菜单/弹层互斥有单测 |
-| P3 动画制作接入 | 十四动作图集、静态图、manifest 与逐帧播放器 | 已完成；静态降级和资源错误路径可用 |
+| P3 动画制作接入 | 十五动作图集、静态图、manifest 与逐帧播放器 | 已完成；静态降级和资源错误路径可用 |
 | P4 集成验收 | 桌面/移动/中文/日文/SSR 回归 | 已完成宠物范围验收；本地 SSR 页面无 hydration 警告且仅挂载一个宠物实例 |
 
 主要改动：`index.html`、`src/app.ts`、`src/entry-client.ts`、新增 pet 目录和配置、内容事件页面、上述 overlay 组件，以及本地 SSR 验证脚本。路由判断集中在 route.name 映射，无需为没有新页面的宠物更改 SEO/render.config。

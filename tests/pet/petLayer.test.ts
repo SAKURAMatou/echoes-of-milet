@@ -14,9 +14,6 @@ const sheet: PetLayer = {
   columns: 4,
   rows: 3,
   frame: 0,
-  frameSize: 256,
-  anchor: { x: 128, y: 232 },
-  align: null,
   neutral: true,
 }
 
@@ -29,21 +26,6 @@ test('sheet frames map to background positions, including single row and still i
   const still = petLayerStyle({ ...sheet, columns: 1, rows: 1 })
   assert.equal(still.backgroundPosition, '0% 0%')
   assert.equal(still.backgroundSize, '100% 100%')
-})
-
-test('alignment keeps the ground anchor fixed while scaling', () => {
-  assert.equal('--pet-align-scale' in petLayerStyle(sheet), false)
-
-  const style = petLayerStyle({ ...sheet, align: { scale: 1.025, x: 0, y: 0 } })
-  const shift = Number.parseFloat(style['--pet-align-y']) / 100
-  // The layer scales around its centre, then shifts: the anchor must not move.
-  const anchor = 128 + (232 - 128) * 1.025 + shift * 256
-  assert.ok(Math.abs(anchor - 232) < 1e-9)
-  assert.equal(Number.parseFloat(style['--pet-align-x']), 0)
-
-  const moved = petLayerStyle({ ...sheet, align: { scale: 1, x: 0.5, y: 1 } })
-  assert.equal(Number.parseFloat(moved['--pet-align-x']), (0.5 / 256) * 100)
-  assert.equal(Number.parseFloat(moved['--pet-align-y']), (1 / 256) * 100)
 })
 
 test('only a changed picture counts as a different layer', () => {

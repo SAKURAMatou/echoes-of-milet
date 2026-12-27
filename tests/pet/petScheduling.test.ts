@@ -97,6 +97,7 @@ test('idle random candidates are explicit and exclude drag plus directional atte
     'excited',
     'sniff',
     'look',
+    'play',
   ])
   assert.equal(eligibleRandomActions().includes('drag' as never), false)
   assert.equal(eligibleRandomActions().includes('lookLeft' as never), false)
@@ -158,6 +159,7 @@ test('unattended behavior pool includes speech without weakening animation exclu
     'excited',
     'sniff',
     'look',
+    'play',
     'speech',
   ])
 })

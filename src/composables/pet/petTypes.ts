@@ -15,6 +15,7 @@ export const PET_ACTIONS = [
   'look',
   'drag',
   'sleep',
+  'play',
   'lookLeft',
   'lookLeftUp',
   'lookUp',

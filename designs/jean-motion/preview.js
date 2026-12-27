@@ -11,6 +11,7 @@
     idle: ['Idle', '待机'], sit: ['Sit', '坐下'], happy: ['Happy', '开心'],
     curious: ['Curious', '好奇'], excited: ['Excited', '兴奋'], sniff: ['Sniff', '闻嗅'],
     look: ['Look', '观察'], drag: ['Drag', '被拖动'], sleep: ['Sleep', '小睡'],
+    play: ['Play', '玩耍'],
     lookLeft: ['Look left', '左侧'], lookLeftUp: ['Look left-up', '左上'],
     lookUp: ['Look up', '上方'], lookRightUp: ['Look right-up', '右上'],
     lookRight: ['Look right', '右侧']

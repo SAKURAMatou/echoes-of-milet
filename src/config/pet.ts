@@ -54,7 +54,7 @@ export interface PetWeightedAction {
 }
 
 export const PET_ACTION_POOLS = {
-  idleRandom: ['sit', 'happy', 'curious', 'excited', 'sniff', 'look', 'sleep'],
+  idleRandom: ['sit', 'happy', 'curious', 'excited', 'sniff', 'look', 'sleep', 'play'],
   single: [{ action: 'happy', weight: 1 }],
   double: [
     { action: 'happy', weight: 0.5 },

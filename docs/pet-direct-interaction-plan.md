@@ -188,7 +188,7 @@ interface PetAttentionState {
 
 ```ts
 const PET_ACTION_POOLS = {
-  idleRandom: ['sit', 'happy', 'curious', 'excited', 'sniff', 'look', 'sleep'],
+  idleRandom: ['sit', 'happy', 'curious', 'excited', 'sniff', 'look', 'sleep', 'play'],
   double: ['happy', 'curious', 'excited'],
   longPress: ['curious', 'happy', 'sit'],
   attention: ['lookLeft', 'lookLeftUp', 'lookUp', 'lookRightUp', 'lookRight'],

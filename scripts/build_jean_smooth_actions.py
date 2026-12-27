@@ -1,4 +1,4 @@
-"""Rebuild Jean's sit / excited / sniff / sleep sheets with real in-between frames.
+"""Build Jean's one-shot action sheets with real in-between frames.
 
 The drawn poses in designs/jean-motion/keyframes stay the source of truth. This
 script orders them into a path that starts and ends on the idle frame, samples
@@ -19,6 +19,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from jean_ball import GRAVITY, GROUND, Ball
 from jean_tween import (
     FRAME, SIZE, Tweener, enlarge, guide, landmark_field, over, polygon_mask, reduce, warp,
 )
@@ -26,7 +27,13 @@ from jean_tween import (
 REPO = Path(__file__).resolve().parents[1]
 DESIGN = REPO / 'designs' / 'jean-motion'
 RUNTIME = REPO / 'src' / 'assets' / 'pet'
-KEY_COLUMNS = {'sit': 4, 'excited': 4, 'sniff': 4, 'sleep': 4}
+# Pose sheets and their column count. The directional sheet is shipped as drawn.
+KEY_SHEETS = {
+    **{action: (DESIGN / 'keyframes' / f'{action}.webp', 4)
+       for action in ('sit', 'happy', 'curious', 'excited', 'sniff', 'sleep')},
+    'look': (DESIGN / 'keyframes' / 'look.webp', 5),
+    'lookLeft': (DESIGN / 'assets' / 'look-left.sheet.webp', 3),
+}
 STEP_MS = 42
 LIVELY_STEP_MS = 36
 ASSET_VERSION = 10
@@ -91,6 +98,12 @@ LANDMARKS = {
         'hemB,555,585 tailT,725,282 tail0,685,430 tailL,740,485 tailR,808,380 pFF,285,740 '
         'pNF,357,763 pFH,563,730 pNH,702,743 hock,735,640 elb,470,610 wFF,325,670 wNF,395,690 '
         'kFH,615,660'),
+    'lookLeft:3': points(
+        'nose,209,382 eye,290,350 feye,245,342 mouth,288,408 ear,370,438 top,320,285 back,435,375 '
+        'colL,285,525 colR,443,418 armT,437,532 armL,380,622 armR,482,590 bee1,487,470 J,513,552 '
+        'n,632,478 bee2,577,563 hemT,640,420 hemR,678,490 hemB,565,608 tailT,735,322 tail0,690,445 '
+        'tailL,765,515 tailR,838,410 pFF,240,752 pNF,330,775 pFH,570,745 pNH,723,757 hock,760,650 '
+        'elb,490,660 wFF,290,695 wNF,390,715 kFH,640,650'),
     'sleep:13': points(
         'nose,196,265 eye,289,227 feye,235,220 mouth,285,297 chin,240,318 ear,378,332 '
         'fold,355,200 top,325,153 back,450,265 colL,268,430 colT,450,338 colM,390,405 '
@@ -153,6 +166,15 @@ BREATH = {
 }
 
 
+# Tail and a few still points of the play bow (lookLeft:6), for wagging.
+BOW_TAIL_ROOT = (203, 126)
+BOW_TAIL = [(221.5, 92.6), (238.8, 120.6), (217.6, 148.5), (220, 122), (231, 104), (229, 138)]
+BOW_STILL = [
+    (195.6, 147), (176.5, 123.5), (190, 122), (204, 158), (206, 176), (213, 222), (170, 218),
+    (150, 170), (171, 178), (140, 159), (100, 150), (54, 192), (43, 222), (71, 228), (124, 175),
+]
+
+
 def ease(value, strength=.6):
     return (1 - strength) * value + strength * (1 - np.cos(np.pi * value)) / 2
 
@@ -176,8 +198,8 @@ class Poses:
     def __init__(self, tweener):
         self.tweener = tweener
         self.frames = {'idle': load_cells(DESIGN / 'assets' / 'idle.sheet.webp', 4)[0]}
-        for action, columns in KEY_COLUMNS.items():
-            for index, cell in enumerate(load_cells(DESIGN / 'keyframes' / f'{action}.webp', columns)):
+        for action, (path, columns) in KEY_SHEETS.items():
+            for index, cell in enumerate(load_cells(path, columns)):
                 name = f'{action}:{index + 1}'
                 self.frames[name] = np.roll(cell, SHIFT.get(name, 0), axis=1)
 
@@ -243,6 +265,18 @@ def breathe(frame, amount, shift):
     target = np.array([(x + shift, y) for x, y in BREATH], np.float32)
     lift = np.array([(0, rise * amount) for rise in BREATH.values()], np.float32)
     return reduce(warp(enlarge(frame), landmark_field(target, lift)))
+
+
+def wag(frame, degrees):
+    turn = np.radians(degrees)
+    spin = np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]])
+    root = np.array(BOW_TAIL_ROOT)
+    tail = np.array(BOW_TAIL)
+    turned = (tail - root) @ spin.T + root
+    still = np.array(BOW_STILL + [BOW_TAIL_ROOT], np.float64)
+    target = np.vstack([turned, still])
+    displacement = np.vstack([tail - turned, np.zeros_like(still)])
+    return reduce(warp(enlarge(frame), landmark_field(target, displacement)))
 
 
 class Clip:
@@ -346,9 +380,119 @@ def build_sleep(poses):
     return clip
 
 
+def build_happy(poses):
+    clip = Clip()
+    smile = clip.add(poses.path(['idle', 'happy:2', 'happy:4', 'happy:5'], 8))
+    swing = [smile[-1], *clip.add(poses.path(['happy:5', 'happy:6', 'happy:7'], 4)[1:])]
+    calm = clip.add(poses.path(['happy:5', 'happy:10', 'happy:11', 'idle'], 7)[1:-1])
+    clip.play(smile[:-1], LIVELY_STEP_MS)
+    clip.hold(smile[-1], 70)
+    for _ in range(2):
+        clip.play(swing[1:], LIVELY_STEP_MS)
+        clip.play(swing[-2:0:-1], LIVELY_STEP_MS)
+        clip.hold(swing[0], 70)
+    clip.play(calm, LIVELY_STEP_MS)
+    clip.play(smile[:1])
+    return clip
+
+
+def build_curious(poses):
+    clip = Clip()
+    turn = clip.add(poses.path(['idle', *(f'curious:{i}' for i in range(2, 8))], 12))
+    half, closed = clip.add([poses.between('curious:7', 'curious:8', .5), poses.frames['curious:8']])
+    clip.play(turn[:-1])
+    clip.hold(turn[-1], 320)
+    clip.hold(half, STEP_MS)
+    clip.hold(closed, 110)
+    clip.hold(half, STEP_MS)
+    clip.hold(turn[-1], 260)
+    clip.play(turn[-2::-1])
+    return clip
+
+
+def build_look(poses):
+    clip = Clip()
+    lift = clip.add(poses.path(['idle', *(f'look:{i}' for i in range(2, 8))], 10))
+    clip.play(lift[:-1])
+    clip.hold(lift[-1], 620)
+    clip.play(lift[-2::-1])
+    return clip
+
+
+def build_play(poses):
+    """A ball drops in; Jean bows, wags, swats it up and noses it over the back.
+
+    The ball stays right of x = 31: anything further left leaves the screen when
+    the pet is parked against the left edge.
+    """
+    clip = Clip()
+    bow_pose = 'lookLeft:6'
+    ball = Ball(45, 32)
+
+    # 1. Jean glances up as the ball appears, then follows it down into a play bow.
+    dog = poses.path(['idle', 'look:4'], 4) + poses.path(
+        ['look:4', 'idle', *(f'lookLeft:{i}' for i in range(2, 7))], 16)[1:]
+    images = [dog[0]]
+    for step, frame in enumerate(dog[1:], 1):
+        images.append(over(frame, ball.draw(size=min(1, .35 + step * .3), alpha=min(1, step / 3))))
+        ball.step()
+    ball.y, ball.vy, ball.landed = GROUND, 0., True
+    resting = ball.draw()
+    images[-1] = over(dog[-1], resting)
+    enter = clip.add(images)
+    clip.play(enter)
+
+    # 2. Tail wag; the same cells swing back.
+    bow = poses.frames[bow_pose]
+    low, lower, high, higher = clip.add(
+        [over(wag(bow, degrees), resting) for degrees in (9, 16, -9, -16)])
+    centre = enter[-1]
+    for _ in range(2):
+        clip.play([high, higher, high, centre, low, lower, low, centre], 46)
+
+    # 3. Front paws lift and slap down next to the ball.
+    lift = clip.add([over(frame, resting) for frame in poses.path(
+        [bow_pose, 'lookLeft:5', 'lookLeft:4'], 3)[1:]])
+    rear = [lift[-1], *clip.add([over(frame, resting) for frame in poses.path(
+        ['lookLeft:4', 'lookLeft:3', 'excited:5'], 4, ease_out)[1:]])]
+    clip.play([*lift, *rear[1:-1]], LIVELY_STEP_MS)
+    clip.hold(rear[-1], 90)
+    clip.play(rear[-2::-1], 28)
+
+    # 4. The ball pops up and comes down on the nose just as the head arrives.
+    nose = (63, 45)
+    peak = 18
+    ball.vy = -float(np.sqrt(2 * GRAVITY * (ball.y - peak)))
+    flight = -ball.vy / GRAVITY + float(np.sqrt(2 * (nose[1] - peak) / GRAVITY))
+    steps = round(flight)
+    ball.vx = (nose[0] - ball.x) / steps
+    images = []
+    for frame in poses.path(
+            ['lookLeft:4', 'lookLeft:3', 'lookLeft:2', 'look:5', 'look:6', 'look:7'], steps)[1:]:
+        ball.step()
+        images.append(over(frame, ball.draw()))
+    clip.play(clip.add(images))
+
+    # 5. Bump: the ball flies over the head and drops out of sight behind the back.
+    ball.x, ball.y = nose
+    ball.vy = -float(np.sqrt(2 * GRAVITY * (nose[1] - peak)))
+    ball.vx = 8.
+    dog = poses.path(
+        ['look:7', 'happy:6', 'happy:7', 'happy:6', 'happy:5', 'happy:10', 'happy:11', 'idle'], 19)
+    images = []
+    for frame in dog[1:-1]:
+        ball.step()
+        hidden = ball.y > 118
+        images.append(frame if hidden else over(frame, ball.draw()))
+    clip.play(clip.add(images))
+    clip.play(enter[:1])
+    return clip
+
+
 BUILDERS = {
-    'sit': (build_sit, 4), 'excited': (build_excited, 6),
-    'sniff': (build_sniff, 6), 'sleep': (build_sleep, 7),
+    'sit': (build_sit, 4), 'happy': (build_happy, 6), 'curious': (build_curious, 5),
+    'excited': (build_excited, 6), 'sniff': (build_sniff, 6), 'look': (build_look, 4),
+    'sleep': (build_sleep, 7), 'play': (build_play, 8),
 }
 
 
@@ -384,7 +528,10 @@ def write_clip(action, clip, columns, output):
 
 def update_manifest(path, action, meta, runtime=False):
     manifest = json.loads(path.read_text(encoding='utf-8'))
-    clip = manifest['animations'][action]
+    clip = manifest['animations'].setdefault(action, {
+        'frameWidth': FRAME, 'frameHeight': FRAME, 'loop': False,
+        'anchor': {'x': 128, 'y': 232},
+    })
     clip.update(meta)
     if runtime:
         for key in ('src', 'staticSrc'):
@@ -396,7 +543,7 @@ def update_manifest(path, action, meta, runtime=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument('actions', nargs='*', help='Defaults to all four')
+    parser.add_argument('actions', nargs='*', help='Defaults to every action')
     parser.add_argument('--weights', required=True, help='RIFE flownet.pkl')
     parser.add_argument('--preview', type=Path, help='Only write sheets and a report to this folder')
     args = parser.parse_args()
