@@ -1,3 +1,4 @@
+import type { PetFrameAlignment } from '@/composables/pet/petLayerCore'
 import { PET_ACTIONS, type PetAction } from '@/composables/pet/petTypes'
 
 import manifest from './manifest.json'
@@ -50,6 +51,20 @@ const imageUrls: Record<
   lookRight: { sheet: lookRightSheet, static: lookRightStatic },
 }
 
+/**
+ * 各组动作是分别绘制的，角色大小和待机差 1–4%，切换时会“跳”一下，这里校准到待机的大小。
+ * 数值由 scripts/fit_jean_alignment.py 根据首末帧算出；重新出图后需重新计算。
+ * 五个注视方向的首帧就是待机首帧，睡觉和拖拽姿势差异大、校准无益，都不需要。
+ */
+const alignments: Partial<Record<PetAction, PetFrameAlignment>> = {
+  sit: { scale: 1.01, x: -1, y: 2 },
+  happy: { scale: 1.025, x: 0.5, y: 1 },
+  curious: { scale: 0.985, x: 1, y: 0.5 },
+  excited: { scale: 1.015, x: 0.5, y: 0 },
+  sniff: { scale: 1.015, x: 0, y: 1 },
+  look: { scale: 1.035, x: -1, y: 1 },
+}
+
 export interface ResolvedPetAnimationAsset {
   id: PetAction
   src: string
@@ -63,6 +78,7 @@ export interface ResolvedPetAnimationAsset {
   durations: number[]
   loop: boolean
   anchor: { x: number; y: number }
+  align: PetFrameAlignment | null
   bytes: number
 }
 
@@ -86,6 +102,7 @@ for (const id of PET_ACTIONS) {
     durations: meta.durations,
     loop: meta.loop,
     anchor: meta.anchor,
+    align: alignments[id] ?? null,
     bytes: meta.bytes,
   }
 }

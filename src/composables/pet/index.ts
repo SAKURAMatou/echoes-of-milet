@@ -1,6 +1,7 @@
 export * from './createPetCoordinator'
 export * from './petFramePlayer'
 export * from './petGeometryCore'
+export * from './petLayerCore'
 export * from './petLookGeometryCore'
 export * from './petInjection'
 export * from './petSchedulingCore'

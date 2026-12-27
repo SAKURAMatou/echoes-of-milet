@@ -11,19 +11,19 @@
     }"
   >
     <span
-      v-if="sheetReady && motionEnabled && !staticPose"
+      v-if="layer"
       aria-hidden="true"
-      class="pet-avatar__sheet absolute inset-0"
-      :style="sheetStyle"
-    />
-    <img
-      v-else-if="staticSrc"
-      aria-hidden="true"
-      class="pet-avatar__static absolute inset-0 h-full w-full"
-      :src="staticSrc"
-      alt=""
-      draggable="false"
-    />
+      class="pet-avatar__stage absolute inset-0"
+      :class="{ 'is-blending': outgoing }"
+    >
+      <span ref="layerRef" class="pet-avatar__layer absolute inset-0" :style="petLayerStyle(layer)" />
+      <span
+        v-if="outgoing"
+        ref="outgoingRef"
+        class="pet-avatar__layer absolute inset-0"
+        :style="petLayerStyle(outgoing)"
+      />
+    </span>
     <span
       v-else
       aria-hidden="true"
@@ -36,11 +36,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 
 import type { ResolvedPetAnimationAsset } from '@/assets/pet'
 import { PetFramePlayer } from '@/composables/pet/petFramePlayer'
+import {
+  isNeutralPetFrame,
+  petLayerStyle,
+  shouldBlendPetLayers,
+  type PetLayer,
+} from '@/composables/pet/petLayerCore'
 import type { PetAction, PetPlayback } from '@/composables/pet/petTypes'
+import { PET_ACTION_BLEND_MS } from '@/config/pet'
 
 const props = defineProps<{
   action: PetAction
@@ -61,6 +68,8 @@ const emit = defineEmits<{
 }>()
 
 const rootRef = ref<HTMLElement | null>(null)
+const layerRef = ref<HTMLElement | null>(null)
+const outgoingRef = ref<HTMLElement | null>(null)
 const player = new PetFramePlayer()
 const currentFrame = ref(0)
 const staticPose = ref(false)
@@ -70,25 +79,69 @@ let lastAction = ''
 let lastGeneration = -1
 let completionSentFor = -1
 
-const columns = computed(() => Math.max(1, props.meta?.columns || 1))
-const rows = computed(() => Math.max(1, props.meta?.rows || 1))
-
-const sheetStyle = computed(() => {
-  const meta = props.meta
-  if (!meta) return undefined
-  const columnIndex = Math.min(meta.columns - 1, currentFrame.value % columns.value)
-  const rowIndex = Math.min(meta.rows - 1, Math.floor(currentFrame.value / columns.value))
+const layer = computed<PetLayer | null>(() => {
+  const { meta } = props
+  if (!meta) return null
+  const source = { frameSize: meta.frameWidth, anchor: meta.anchor }
+  if (props.sheetReady && props.motionEnabled && !staticPose.value) {
+    return {
+      ...source,
+      src: meta.src,
+      columns: Math.max(1, meta.columns),
+      rows: Math.max(1, meta.rows),
+      frame: currentFrame.value,
+      align: meta.align,
+      neutral: isNeutralPetFrame(
+        props.action,
+        props.playback,
+        currentFrame.value,
+        meta.frameCount,
+      ),
+    }
+  }
+  if (!props.staticSrc) return null
+  // 动作的静态图缺失时，宿主会改给待机静态图
+  const ownStatic = props.staticSrc === meta.staticSrc
   return {
-    backgroundImage: `url("${meta.src}")`,
-    backgroundSize: `${meta.columns * 100}% ${meta.rows * 100}%`,
-    backgroundPosition:
-      columns.value <= 1
-        ? `${rowIndex === 0 ? 0 : 100}% ${rowIndex === 0 ? 0 : 100}%`
-        : `${(columnIndex / (columns.value - 1)) * 100}% ${
-            rows.value <= 1 ? 0 : (rowIndex / (rows.value - 1)) * 100
-          }%`,
+    ...source,
+    src: props.staticSrc,
+    columns: 1,
+    rows: 1,
+    frame: 0,
+    align: ownStatic ? meta.align : null,
+    neutral: !ownStatic || props.action === 'idle',
   }
 })
+
+/** 上一次真正画到屏幕上的画面，切换动作时用它淡出 */
+let renderedLayer: PetLayer | null = null
+const outgoing = shallowRef<PetLayer | null>(null)
+let blendAnimations: Animation[] = []
+
+function endBlend() {
+  blendAnimations.splice(0).forEach((animation) => animation.cancel())
+  outgoing.value = null
+}
+
+async function blendFrom(previous: PetLayer) {
+  endBlend()
+  outgoing.value = previous
+  // 等新旧两层都进入 DOM；仍在同一帧内，屏幕上不会先闪出新画面
+  await nextTick()
+  if (outgoing.value !== previous) return
+  const options = { duration: PET_ACTION_BLEND_MS, fill: 'forwards' as const }
+  const fadeIn = layerRef.value?.animate?.([{ opacity: 0 }, { opacity: 1 }], options)
+  const fadeOut = outgoingRef.value?.animate?.([{ opacity: 1 }, { opacity: 0 }], options)
+  if (!fadeIn || !fadeOut) {
+    fadeIn?.cancel()
+    endBlend()
+    return
+  }
+  blendAnimations = [fadeIn, fadeOut]
+  fadeOut.onfinish = () => {
+    if (outgoing.value === previous) endBlend()
+  }
+}
 
 function shouldRunFrameLoop() {
   return props.motionEnabled && props.documentVisible && props.sheetReady
@@ -124,6 +177,12 @@ function resetPlayer() {
   lastAction = props.action
   lastGeneration = props.animationGeneration
   lastTimestamp = 0
+
+  if (renderedLayer && props.motionEnabled && shouldBlendPetLayers(renderedLayer, layer.value)) {
+    void blendFrom(renderedLayer)
+  } else {
+    endBlend()
+  }
 }
 
 function tick(timestamp: number) {
@@ -156,6 +215,14 @@ function tick(timestamp: number) {
   }
   stopFrameLoop()
 }
+
+watch(
+  layer,
+  (value) => {
+    renderedLayer = value
+  },
+  { flush: 'post', immediate: true },
+)
 
 watch(
   () => [props.action, props.animationGeneration, props.playback, props.meta] as const,
@@ -192,6 +259,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopFrameLoop()
+  endBlend()
 })
 
 function focusSelf() {
@@ -222,20 +290,22 @@ defineExpose({ getElement, focus: focusSelf })
   outline-offset: 3px;
 }
 
-.pet-avatar__sheet {
+.pet-avatar__stage {
   pointer-events: none;
+  isolation: isolate;
+}
+
+.pet-avatar__layer {
   background-repeat: no-repeat;
-}
-
-.pet-avatar__static {
-  pointer-events: none;
-  object-fit: contain;
-}
-
-.pet-avatar__sheet,
-.pet-avatar__static {
-  transform: translate3d(-7.5%, -1.25%, 0) scale(1.25);
+  /* 前半段是素材透明边距的统一修正，后半段是单个动作的大小校准 */
+  transform: translate3d(-7.5%, -1.25%, 0) scale(1.25)
+    translate(var(--pet-align-x, 0%), var(--pet-align-y, 0%)) scale(var(--pet-align-scale, 1));
   transform-origin: center;
+}
+
+/* 两层透明度相加恰好为 1，重叠处不会在淡化中途变得半透明 */
+.pet-avatar__stage.is-blending .pet-avatar__layer {
+  mix-blend-mode: plus-lighter;
 }
 
 .pet-avatar__fallback {

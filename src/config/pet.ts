@@ -18,6 +18,8 @@ export const PET_SPEECH_DURATION_MS = 5200
 export const PET_PHOTO_LOOK_WINDOW_MS = 30000
 /** 只能显示静态姿势时（减少动画，或动图加载失败）的停留时间，之后回到待机 */
 export const PET_STATIC_POSE_MS = 1500
+/** 切换动作时新旧画面交叉淡化的时长；短于多数动作的首帧，不会拖慢动作 */
+export const PET_ACTION_BLEND_MS = 120
 /** 动图迟迟没有加载完时放弃这次动作，避免很久以后才突然播放 */
 export const PET_ASSET_WAIT_MS = 3000
 /** 加载失败的图片隔多久才允许重试 */
