@@ -121,7 +121,7 @@ interface PetCoordinator {
 | News | miletNews | news.enter → sit |
 | Album | miletPicAlbum、galleryDetail | album.enter → curious |
 
-按归一化 moduleKey 去重，不按 fullPath 每次变化触发。切换 query/hash/语言不重复 enter；gallery 列表到详情同属 album。不从 URL 字符串模糊猜模块。
+按归一化 moduleKey 去重，不按 fullPath 每次变化触发。切换 query/hash/语言不重复 enter；路径不变、只改 query 或 hash 时，菜单、当前动作、计时器和路由代数都保持不变；gallery 列表到详情同属 album。不从 URL 字符串模糊猜模块。
 
 默认六模块、公开 Live 详情和文章页启用；欢迎页、关于页、周年沉浸页可只显示安静 idle 与导航；猜歌实际答题页和 Live 预览页默认隐藏。上述非六模块策略集中配置，属于本方案建议，不是现有需求强制。答题结束页可恢复。移动与桌面采用相同功能覆盖。
 
@@ -147,18 +147,18 @@ Live 详情是内容事件：在 `MiletLiveDetailView.vue` 的有效 payload 对
 
 - 高优先级立即中断低优先级；相同优先级采用最新有效事件替换，重复 contentId 合并。不维护无界动画队列。
 - page 事件冷却建议 2 秒；冷却窗口内最多保留一条最新事件，TTL 2 秒。拖动与菜单期间的普通 page 事件直接丢弃，避免用户结束交互后突然补播。
-- 触屏和键盘的单击回应立即开始；桌面鼠标先经过 240ms 双击仲裁，确认单击后菜单再延后 24ms 展开，不能等整个 happy 动画结束才可导航。
+- 所有单击的动作回应都立即开始；桌面鼠标只有菜单要等 240ms 双击仲裁，确认单击后再延后 24ms 展开，不能等整个 happy 动画结束才可导航。
 - 每次播放生成 animationGeneration；完成回调检查代数，已被中断的动作不能把 drag 或新动作改回 idle。
 - pointerup 正常结束拖拽：happy 一次再 idle。pointercancel/lostpointercapture：清理并 idle，不执行点击、不假装用户完成拖动。
 - 动画失败或资源缺失退回静态 idle，导航保持可用；开发环境可记录问题，生产不污染业务通知。
 - 一次性动作由逐帧播放器通知结束；播放器跑不起来时由协调器的收尾计时器兜底，保证总能回到 idle：动图失败或减少动画时静态姿势停留 `PET_STATIC_POSE_MS`（1.5 秒），动图超过 `PET_ASSET_WAIT_MS`（3 秒）仍未加载完则放弃这次动作。拖拽和 Hover 注视不受此计时器影响。
-- 动图下载期间画面继续播放 idle，加载完再切换，不定格在静态图上（`resolvePetDisplayedAnimation`）。失败的图片 30 秒后可在下次用到时重试。
+- 动图下载期间画面不定格：手上的一次性动作先播完，再接 idle，加载完就切换（`resolvePetDisplayedAnimation`）。失败的图片 30 秒后可在下次用到时重试。
 
 ### 无操作行为
 
 只在客户端 mounted、页面可见、无暂停、菜单关闭、非拖动、资源 ready 时安排单个 `window.setTimeout`，间隔随机 10–30 秒。服务端不会创建计时器，SSR 首屏也不渲染宠物宿主。点击宠物或真实拖拽会重新开始等待；普通页面点击、滚动和键盘操作不改变宠物待机计时。
 
-待机动画候选池显式配置为 sit、happy、curious、excited、sniff、look、sleep；无操作行为池在这七项之外显式追加 `speech`。`idle` 只作为默认循环，`drag` 只由真实拖拽触发，五个方向动作只由桌面 Hover 触发。随机动作在播放前 6 秒选定并写入 `state.upcomingAction`，宿主据此预加载；等待被打断时保留已选动作，避免频繁切页下载多组图。动作完成或气泡消失后重新抽取延时；不使用 setInterval 或 requestIdleCallback 堆积任务。
+待机动画候选池显式配置为 sit、happy、curious、excited、sniff、look、sleep、play；无操作行为池在这八项之外显式追加 `speech`。`idle` 只作为默认循环，`drag` 只由真实拖拽触发，五个方向动作只由桌面 Hover 触发。随机动作在播放前 6 秒选定并写入 `state.upcomingAction`，宿主据此预加载；等待被打断时保留已选动作，避免频繁切页下载多组图。动作完成或气泡消失后重新抽取延时；不使用 setInterval 或 requestIdleCallback 堆积任务。
 
 隐藏标签页：清除定时器并停帧；返回后从 idle 重计时，不补播离开期间事件。prefers-reduced-motion：停止随机和循环动画，用静态姿势切换，菜单仍可开关、宠物仍可拖动。复用现有 interaction.state，不能只隐藏 CSS 而继续运行计时器。
 
@@ -245,9 +245,17 @@ Pet 层级建议 40，低于 Header/TrackModal 等 50 层；它位于 App 根级
 
 素材在 160px/120px 容器内按 1.25 倍显示并微调透明边距，扩大角色主体但不改变拖拽命中容器。`drag` 只在真实拖拽期间循环，不进入待机随机池；其他一次性动作由播放器完成回调回到 idle，避免任何循环声明永久占用随机状态。
 
+### 加载与省电
+
+- 首次只下载待机的静态图和图集。单击、拖拽用的 `PET_TOUCH_ACTIONS` 在页面加载完且浏览器空闲时下载；手指或鼠标先碰到 Jean 就立刻下载。其余动作用到时再取。
+- 能播放动画时只下载图集；静态图留给减少动画、图集失败和拖拽（`petAssetKinds`）。
+- 浏览器开启省流量模式时，不做任何提前下载，页面事件、随机动作和注视也不下载新图，只下载用户直接触发的动作（`shouldFetchPetAction`）。没有下载的动作按 idle 显示。
+- 播放器按每帧时长定时醒来（`PetFrameResult.remainingMs`），画面不变时不占用 requestAnimationFrame。
+- Jean 出现和消失时整层淡入淡出 200ms（`pet-presence`）；淡出期间设为 `inert`，不挡点击。
+
 ### 动作衔接
 
-- 切换动作时，`PetAvatar` 把上一次显示的画面留作旧层，与新动作首帧交叉淡化 `PET_ACTION_BLEND_MS`（120ms）。两层用 `plus-lighter` 叠加，重叠处不会变透明。只在两边都接近站姿时淡化（`isNeutralPetFrame`：待机、一次性动作的首末帧、注视首帧）；拖拽、动作中途被打断等姿势差异大的切换直接换图，否则会出现重影。减少动画时不淡化。动作本身立即开始，不等待淡化结束。
+- 切换动作时，`PetAvatar` 把上一次显示的画面留作旧层，与新动作首帧交叉淡化 `PET_ACTION_BLEND_MS`（120ms）。两层用 `plus-lighter` 叠加，重叠处不会变透明。只在两边都接近站姿时淡化（`isNeutralPetFrame`：待机、开心、一次性动作的首末帧、注视首帧）；拖拽、动作中途被打断等姿势差异大的切换直接换图，否则会出现重影。减少动画时不淡化。动作本身立即开始，不等待淡化结束。
 - 所有一次性动作（坐、开心、好奇、兴奋、嗅、张望、睡觉、玩耍）由 `scripts/build_jean_smooth_actions.py` 生成：以 `designs/jean-motion/keyframes` 里的手绘姿势为准，首尾换成待机首帧，中间用光流补帧（`scripts/jean_tween.py`，RIFE v4 权重，运行方法见脚本开头），按移动距离均匀取帧并缓入缓出。低头趴下时前腿单独成层，睡着时的呼吸由一张图变形得到。
 - 玩耍没有单独的手绘图：姿势取自“左侧”“兴奋”“张望”“开心”，摇尾由“左侧”末帧变形得到，小球由 `scripts/jean_ball.py` 绘制并按简单抛物线运动，直接合成在图集里。球不能画到每格 x = 31 以左，否则宠物停在屏幕左边缘时会被裁掉。
 - `manifest.json` 的 `cells`（可选）是播放顺序：每个播放帧对应图集里的第几格，`frameCount`、`durations` 都按播放帧计。起身直接倒放躺下的格子，所以图集不会翻倍。

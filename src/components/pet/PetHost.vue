@@ -6,59 +6,62 @@
     class="pet-host-layer fixed inset-0 z-[40] pointer-events-none"
     :aria-hidden="!petVisible"
   >
-    <template v-if="petVisible && currentMeta">
-      <div
-        class="pet-host-spot absolute"
-        :class="{
-          'is-mobile-reading': mobileReading,
-          'is-gliding': isMobileViewport && motionEnabled && !state.dragging,
-        }"
-        :style="spotStyle"
-      >
-        <PetAvatar
-          ref="avatarCompRef"
-          :action="displayed.action"
-          :animation-generation="displayed.generation"
-          :playback="displayed.playback"
-          :aria-controls="menuId"
-          :aria-expanded="state.menuOpen"
-          :meta="currentMeta"
-          :sheet-ready="state.assets[displayed.action].sheet === 'ready'"
-          :static-src="staticSrcForAction"
-          :size-px="hostSizePx"
-          :dragging="state.dragging"
-          :label="petButtonLabel"
-          :motion-enabled="motionEnabled"
-          :document-visible="documentVisible"
-          @complete="pet.completeAnimation"
+    <Transition name="pet-presence" appear @before-leave="deactivate">
+      <div v-if="petVisible && currentMeta" class="absolute inset-0">
+        <div
+          class="pet-host-spot absolute"
+          :class="{
+            'is-mobile-reading': mobileReading,
+            'is-gliding': isMobileViewport && motionEnabled && !state.dragging,
+          }"
+          :style="spotStyle"
+          @pointerenter="loadTouchAssets"
+        >
+          <PetAvatar
+            ref="avatarCompRef"
+            :action="displayed.action"
+            :animation-generation="displayed.generation"
+            :playback="displayed.playback"
+            :aria-controls="menuId"
+            :aria-expanded="state.menuOpen"
+            :meta="currentMeta"
+            :sheet-ready="state.assets[displayed.action].sheet === 'ready'"
+            :static-src="staticSrcForAction"
+            :size-px="hostSizePx"
+            :dragging="state.dragging"
+            :label="petButtonLabel"
+            :motion-enabled="motionEnabled"
+            :document-visible="documentVisible"
+            @complete="onAvatarComplete"
+          />
+        </div>
+        <PetSpeechBubble
+          :visible="state.speech.visible"
+          :message="speechText"
+          :generation="state.speech.generation"
+          :lang="urlLang"
+          :pet-x="petPosition.x"
+          :pet-y="petPosition.y"
+          :pet-size="hostSizePx"
+          :viewport="viewportBox"
+          :safe-insets="safeInsets"
+          :is-mobile="isMobileViewport"
+        />
+        <PetQuickMenu
+          :open="state.menuOpen"
+          :menu-id="menuId"
+          :text="menuText"
+          :lang="urlLang"
+          :pet-x="petPosition.x"
+          :pet-y="petPosition.y"
+          :pet-size="hostSizePx"
+          :viewport="viewportBox"
+          :safe-insets="safeInsets"
+          :is-mobile="isMobileViewport"
+          @navigate="onMenuNavigate"
         />
       </div>
-      <PetSpeechBubble
-        :visible="state.speech.visible"
-        :message="speechText"
-        :generation="state.speech.generation"
-        :lang="urlLang"
-        :pet-x="petPosition.x"
-        :pet-y="petPosition.y"
-        :pet-size="hostSizePx"
-        :viewport="viewportBox"
-        :safe-insets="safeInsets"
-        :is-mobile="isMobileViewport"
-      />
-      <PetQuickMenu
-        :open="state.menuOpen"
-        :menu-id="menuId"
-        :text="menuText"
-        :lang="urlLang"
-        :pet-x="petPosition.x"
-        :pet-y="petPosition.y"
-        :pet-size="hostSizePx"
-        :viewport="viewportBox"
-        :safe-insets="safeInsets"
-        :is-mobile="isMobileViewport"
-        @navigate="onMenuNavigate"
-      />
-    </template>
+    </Transition>
   </div>
 </template>
 
@@ -74,7 +77,6 @@ import PetSpeechBubble from './PetSpeechBubble.vue'
 import { PET_ANIMATION_ASSETS } from '@/assets/pet'
 import {
   PET_ASSET_RETRY_MS,
-  PET_CORE_PRELOAD_ACTIONS,
   PET_ATTENTION_RESUME_SUPPRESS_MS,
   PET_DEFAULT_BOTTOM_PX,
   PET_DEFAULT_EDGE_PX,
@@ -86,8 +88,15 @@ import {
   PET_MOBILE_MAX_WIDTH_PX,
   PET_MOBILE_TOP_RESERVED_PX,
   PET_LOOK_ACTION_BY_DIRECTION,
+  PET_TOUCH_ACTIONS,
 } from '@/config/pet'
 import { PET_TEXT } from '@/composables/lang/pet'
+import {
+  petAssetKinds,
+  prefersSavingData,
+  runWhenPageIsIdle,
+  shouldFetchPetAction,
+} from '@/composables/pet/petAssetPolicy'
 import {
   clampPetPosition,
   defaultPetPosition,
@@ -153,7 +162,9 @@ const menuText = computed(() => ({
   items: petText.value.items,
 }))
 
-// 动图还在下载时继续播放待机，加载完再切换，避免定格在静态图上
+/** 画面上最近播完的一次动作；可能比协调器里的当前动作旧 */
+const finishedGeneration = ref(-1)
+// 动图还在下载时，先把手上的动作播完、再接待机，加载完才切换，避免定格或来回跳
 const displayed = computed<PetDisplayedAnimation>((previous) => {
   const { action, generation, playback } = state.animation
   return resolvePetDisplayedAnimation(
@@ -161,6 +172,7 @@ const displayed = computed<PetDisplayedAnimation>((previous) => {
     previous,
     state.assets[action].sheet,
     motionEnabled.value,
+    finishedGeneration.value,
   )
 })
 const currentMeta = computed(() => PET_ANIMATION_ASSETS[displayed.value.action])
@@ -205,6 +217,7 @@ let proximityController: ReturnType<typeof createPetProximityController> | null 
 let pointerElement: HTMLElement | null = null
 let pointerGrabOffset: PetPoint | null = null
 let menuTimer: number | null = null
+let opensMenuWhenSettled = false
 let fullscreenRelease: (() => void) | null = null
 let cleanupListeners: Array<() => void> = []
 const assetJobs = new Map<string, Promise<boolean>>()
@@ -220,6 +233,11 @@ function clearMenuTimer() {
 
 function petButtonElement(): HTMLElement | null {
   return avatarCompRef.value?.getElement() ?? null
+}
+
+/** 淡出期间不再响应点击和焦点 */
+function deactivate(element: Element) {
+  ;(element as HTMLElement).inert = true
 }
 
 function focusPet() {
@@ -325,6 +343,11 @@ function scheduleMenuOpenAfterActivation() {
   }, PET_MENU_DELAY_MS)
 }
 
+function onAvatarComplete(generation: number) {
+  finishedGeneration.value = generation
+  pet.completeAnimation(generation)
+}
+
 function onMenuNavigate() {
   clearMenuTimer()
   pet.closeMenu()
@@ -349,9 +372,10 @@ const adjacentLookDirections: Record<PetLookDirection, readonly PetLookDirection
 }
 
 async function ensureAttentionAssets(direction: PetLookDirection) {
+  if (prefersSavingData()) return
   const directions = [direction, ...adjacentLookDirections[direction]]
   await Promise.allSettled(
-    directions.map((item) => ensureAsset(PET_LOOK_ACTION_BY_DIRECTION[item], ['sheet', 'static'])),
+    directions.map((item) => ensureAsset(PET_LOOK_ACTION_BY_DIRECTION[item])),
   )
   proximityController?.reevaluate()
 }
@@ -382,9 +406,13 @@ function syncPointerAttachment() {
         }
       },
       onSingleActivate() {
-        const wasOpen = pet.state.menuOpen
+        // 动作立刻回应；菜单要等确认不是双击，否则双击时会闪开再关上
+        opensMenuWhenSettled = !pet.state.menuOpen
+        clearMenuTimer()
         pet.playDirectReaction('single')
-        if (!wasOpen) scheduleMenuOpenAfterActivation()
+      },
+      onSingleSettled() {
+        if (opensMenuWhenSettled) scheduleMenuOpenAfterActivation()
       },
       onDoubleActivate() {
         clearMenuTimer()
@@ -523,6 +551,8 @@ function loadAssetUrl(
       settled = true
       const success = mounted.value && !disposed.value
       if (success) {
+        // 图集失败时才需要静态图来顶替
+        if (kind === 'sheet') void ensureAsset(action, ['static'])
         assetRetryAt.set(`${action}:${kind}`, Date.now() + PET_ASSET_RETRY_MS)
         pet.setAssetStatus(action, { [kind]: 'error' } as Partial<PetAssetStatus>)
       }
@@ -538,7 +568,7 @@ function needsAsset(action: PetAction, kind: keyof PetAssetStatus) {
   return status === 'none'
 }
 
-function ensureAsset(action: PetAction, kinds: Array<keyof PetAssetStatus> = ['sheet', 'static']) {
+function ensureAsset(action: PetAction, kinds = petAssetKinds(action, motionEnabled.value)) {
   const requested = kinds.filter((kind) => needsAsset(action, kind))
   if (requested.length === 0 || disposed.value) return Promise.resolve()
   const jobs = requested.map((kind) => {
@@ -585,12 +615,13 @@ async function loadIdleAndPreloads() {
   }
   if (disposed.value || !mounted.value) return
 
-  const preloads = PET_CORE_PRELOAD_ACTIONS.filter((action) => action !== 'idle')
-  await Promise.allSettled(
-    preloads.map((action) =>
-      ensureAsset(action, motionEnabled.value ? ['sheet', 'static'] : ['static']),
-    ),
-  )
+  cleanupListeners.push(runWhenPageIsIdle(loadTouchAssets))
+}
+
+/** 页面空闲时，或手指、鼠标碰到 Jean 时下载；省流量模式下等真正用到再说 */
+function loadTouchAssets() {
+  if (disposed.value || !mounted.value || prefersSavingData()) return
+  for (const action of PET_TOUCH_ACTIONS) void ensureAsset(action)
 }
 
 function maybeLoadInitialAssets() {
@@ -683,7 +714,9 @@ watch(
   () => [state.animation.action, state.attention.phase] as const,
   ([action]) => {
     if (!mounted.value || disposed.value) return
-    void ensureAsset(action, motionEnabled.value ? ['sheet', 'static'] : ['static'])
+    if (shouldFetchPetAction(action, state.animation.priority, prefersSavingData())) {
+      void ensureAsset(action)
+    }
     proximityController?.reevaluate()
   },
 )
@@ -691,7 +724,9 @@ watch(
 watch(
   () => state.upcomingAction,
   (action) => {
-    if (action && mounted.value && !disposed.value) void ensureAsset(action)
+    if (action && mounted.value && !disposed.value && !prefersSavingData()) {
+      void ensureAsset(action)
+    }
   },
 )
 
@@ -714,8 +749,9 @@ watch(
   },
 )
 
+// 只看路径：同一页里改筛选条件或锚点时，不关菜单也不打断
 watch(
-  () => route.fullPath,
+  () => route.path,
   () => {
     if (!mounted.value || disposed.value) return
     clearMenuTimer()
@@ -760,6 +796,17 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 出现和消失都带过渡，不再突然冒出来 */
+.pet-presence-enter-active,
+.pet-presence-leave-active {
+  transition: opacity var(--echo-duration-micro) var(--echo-ease-standard);
+}
+
+.pet-presence-enter-from,
+.pet-presence-leave-to {
+  opacity: 0;
+}
+
 .pet-host-spot {
   will-change: transform;
   transition: opacity var(--echo-duration-route) var(--echo-ease-standard);

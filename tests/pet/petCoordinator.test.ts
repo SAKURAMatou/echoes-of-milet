@@ -617,3 +617,44 @@ test('temporary moves keep the anchor while dragging replaces it', () => {
   assert.deepEqual({ ...pet.state.anchor }, { x: 40, y: 300 })
   assert.deepEqual({ ...pet.state.position }, { x: 40, y: 300 })
 })
+
+test('filters and anchors on the same page keep the menu, the action and the generation', () => {
+  const { pet } = readyPet()
+  pet.setRoute(route('miletNews', '/zh/milet/news'))
+  const { generation } = pet.state.route
+  pet.playDirectReaction('single')
+  pet.openMenu()
+
+  pet.setRoute(route('miletNews', '/zh/milet/news?view=topic#latest'))
+  assert.equal(pet.state.menuOpen, true)
+  assert.equal(pet.state.animation.action, 'happy')
+  assert.equal(pet.state.route.generation, generation)
+  assert.equal(pet.state.route.fullPath, '/zh/milet/news?view=topic#latest')
+
+  pet.setRoute(route('miletNews', '/ja/milet/news?view=topic'))
+  assert.equal(pet.state.menuOpen, false)
+  assert.equal(pet.state.route.generation, generation + 1)
+})
+
+test('a double click that draws happy again lets the running happy play on', () => {
+  const scheduler = new FakePetScheduler()
+  let roll = 0
+  const pet = createPetCoordinator({ scheduler, random: () => roll })
+  pet.syncEnvironment(true, true)
+  pet.setRoute(route('home', '/zh'))
+  pet.setAssetStatus('idle', { static: 'ready' })
+  pet.setStaticReady(true)
+  pet.connect()
+
+  pet.playDirectReaction('single')
+  const { generation } = pet.state.animation
+  pet.playDirectReaction('double')
+  assert.equal(pet.state.animation.action, 'happy')
+  assert.equal(pet.state.animation.generation, generation)
+
+  roll = 0.99
+  pet.playDirectReaction('single')
+  pet.playDirectReaction('double')
+  assert.equal(pet.state.animation.action, 'excited')
+  assert.ok(pet.state.animation.generation > generation)
+})

@@ -191,4 +191,5 @@ export const PET_QUICK_MENU_ROUTES = [
 /** Stable copy key used by every locale when a quick-menu entry is added. */
 export type PetQuickMenuKey = (typeof PET_QUICK_MENU_ROUTES)[number]['key']
 
-export const PET_CORE_PRELOAD_ACTIONS: PetAction[] = ['idle', 'drag', 'happy']
+/** 单击和拖拽要立刻有反应，趁页面空闲时提前下载 */
+export const PET_TOUCH_ACTIONS: PetAction[] = ['happy', 'drag']

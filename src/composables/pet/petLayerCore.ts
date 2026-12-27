@@ -22,6 +22,7 @@ export function isSamePetLayer(a: PetLayer | null, b: PetLayer | null): boolean 
 /**
  * One-shot actions start and end standing. Drag hangs in the air, and the gaze
  * actions hold a turned head on their last frame, so those are not neutral.
+ * Happy only wags its tail, and a double click always cuts into it early on.
  */
 export function isNeutralPetFrame(
   action: PetAction,
@@ -29,7 +30,7 @@ export function isNeutralPetFrame(
   frame: number,
   frameCount: number,
 ): boolean {
-  if (action === 'idle') return true
+  if (action === 'idle' || action === 'happy') return true
   if (action === 'drag') return false
   return frame === 0 || (playback === 'once' && frame === frameCount - 1)
 }

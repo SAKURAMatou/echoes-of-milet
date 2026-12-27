@@ -63,6 +63,9 @@ const props = defineProps<{
   documentVisible: boolean
 }>()
 
+/** 提前约一帧醒来，换帧时刻仍由浏览器的绘制决定 */
+const TICK_LEAD_MS = 17
+
 const emit = defineEmits<{
   complete: [generation: number]
 }>()
@@ -74,7 +77,9 @@ const player = new PetFramePlayer()
 const currentFrame = ref(0)
 const staticPose = ref(false)
 let animationFrame = 0
+let frameTimer = 0
 let lastTimestamp = 0
+let expectedWaitMs = 0
 let lastAction = ''
 let lastGeneration = -1
 let completionSentFor = -1
@@ -143,23 +148,44 @@ function shouldRunFrameLoop() {
 }
 
 function stopFrameLoop() {
-  if (animationFrame && typeof window !== 'undefined') {
-    window.cancelAnimationFrame(animationFrame)
-  }
+  if (animationFrame) window.cancelAnimationFrame(animationFrame)
+  if (frameTimer) window.clearTimeout(frameTimer)
   animationFrame = 0
+  frameTimer = 0
   lastTimestamp = 0
 }
 
+function requestTick() {
+  animationFrame = requestAnimationFrame(tick)
+}
+
+/** 画面不变时不占用帧回调：睡到快该换帧时，再交给浏览器的下一次绘制 */
+function scheduleTick(remainingMs: number) {
+  expectedWaitMs = remainingMs
+  const sleepMs = remainingMs - (performance.now() - lastTimestamp) - TICK_LEAD_MS
+  if (sleepMs < 1) {
+    requestTick()
+    return
+  }
+  if (sleepMs === Number.POSITIVE_INFINITY) return
+  frameTimer = window.setTimeout(() => {
+    frameTimer = 0
+    requestTick()
+  }, sleepMs)
+}
+
 function startFrameLoop() {
-  if (animationFrame) return
+  if (animationFrame || frameTimer) return
   if (!shouldRunFrameLoop()) return
   lastTimestamp = 0
-  animationFrame = requestAnimationFrame(tick)
+  requestTick()
 }
 
 function resetPlayer() {
   const meta = props.meta
   if (!meta) return
+  // 待机可能正睡着等下一帧，新动作不能跟着等
+  stopFrameLoop()
   player.select(
     props.action,
     meta,
@@ -171,7 +197,6 @@ function resetPlayer() {
   completionSentFor = -1
   lastAction = props.action
   lastGeneration = props.animationGeneration
-  lastTimestamp = 0
 
   if (renderedLayer && props.motionEnabled && shouldBlendPetLayers(renderedLayer, layer.value)) {
     void blendFrom(renderedLayer)
@@ -187,28 +212,24 @@ function tick(timestamp: number) {
     return
   }
 
-  if (lastTimestamp === 0) {
-    lastTimestamp = timestamp
-    animationFrame = requestAnimationFrame(tick)
-    return
-  }
-
-  const delta = Math.min(1000, timestamp - lastTimestamp)
+  // 浏览器卡住很久时最多补 1 秒，避免动作被整段跳过
+  const delta = lastTimestamp
+    ? Math.min(expectedWaitMs + 1000, timestamp - lastTimestamp)
+    : 0
   lastTimestamp = timestamp
-  animationFrame = requestAnimationFrame(tick)
   const result = player.tick(delta)
   currentFrame.value = result.frame
+  staticPose.value = false
   if (!result.ended) {
-    staticPose.value = false
+    scheduleTick(result.remainingMs)
     return
   }
 
-  staticPose.value = false
+  stopFrameLoop()
   if (completionSentFor !== props.animationGeneration) {
     completionSentFor = props.animationGeneration
     emit('complete', props.animationGeneration)
   }
-  stopFrameLoop()
 }
 
 watch(
@@ -254,7 +275,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopFrameLoop()
-  endBlend()
+  // 宿主会带着最后的画面淡出，进行中的交叉淡化要让它自然播完
+  blendAnimations.forEach((animation) => (animation.onfinish = null))
 })
 
 function focusSelf() {

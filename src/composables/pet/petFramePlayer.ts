@@ -17,6 +17,8 @@ export interface PetClipRuntime {
 export interface PetFrameResult {
   frame: number
   ended: boolean
+  /** Time left before the picture changes or the clip ends; nothing to do until then. */
+  remainingMs: number
 }
 
 export interface PetDisplayedAnimation {
@@ -27,8 +29,9 @@ export interface PetDisplayedAnimation {
 
 /**
  * Picks what the avatar draws. While the requested sheet is still downloading
- * the idle loop keeps playing instead of freezing on a still frame; drag is the
- * exception because its pose has to follow the pointer immediately. An idle
+ * the picture keeps moving instead of freezing on a still frame: an action that
+ * is on screen plays to its end (`finishedGeneration`), then idle loops. Drag is
+ * the exception because its pose has to follow the pointer immediately. An idle
  * loop that is already on screen is kept as is, so it never restarts.
  */
 export function resolvePetDisplayedAnimation(
@@ -36,12 +39,20 @@ export function resolvePetDisplayedAnimation(
   previous: PetDisplayedAnimation | undefined,
   requestedSheet: PetAssetStatus['sheet'],
   motionEnabled: boolean,
+  finishedGeneration = -1,
 ): PetDisplayedAnimation {
   const awaitingSheet =
     motionEnabled && (requestedSheet === 'none' || requestedSheet === 'loading')
   const showIdle =
     requested.action === 'idle' || (awaitingSheet && requested.action !== 'drag')
   if (!showIdle) return requested
+  if (
+    requested.action !== 'idle' &&
+    previous?.playback === 'once' &&
+    previous.generation !== finishedGeneration
+  ) {
+    return previous
+  }
   if (previous?.action === 'idle') return previous
   return { action: 'idle', generation: requested.generation, playback: 'loop' }
 }
@@ -77,12 +88,13 @@ export function resolvePetFrame(
 
   for (let index = 0; index < durations.length; index += 1) {
     if (remaining < durations[index]) {
-      return { frame: index, ended: !loop && elapsedMs >= total }
+      const ended = !loop && elapsedMs >= total
+      return { frame: index, ended, remainingMs: ended ? 0 : durations[index] - remaining }
     }
     remaining -= durations[index]
   }
 
-  return { frame: frameCount - 1, ended: !loop && elapsedMs >= total }
+  return { frame: frameCount - 1, ended: !loop && elapsedMs >= total, remainingMs: 0 }
 }
 
 export function resolvePetReverseFrame(
@@ -100,10 +112,10 @@ export function resolvePetReverseFrame(
 
   for (let frame = start; frame > 0; frame -= 1) {
     const duration = durations[frame] ?? durations[durations.length - 1] ?? 100
-    if (remaining < duration) return { frame, ended: false }
+    if (remaining < duration) return { frame, ended: false, remainingMs: duration - remaining }
     remaining -= duration
   }
-  return { frame: 0, ended: true }
+  return { frame: 0, ended: true, remainingMs: 0 }
 }
 
 export class PetFramePlayer {
@@ -149,7 +161,7 @@ export class PetFramePlayer {
       this.elapsedMs += Math.max(0, deltaMs)
     }
     if (!this.currentClip || !this.action) {
-      return { frame: 0, ended: false }
+      return { frame: 0, ended: false, remainingMs: Number.POSITIVE_INFINITY }
     }
     const result =
       this.currentPlayback === 'reverseOnce'

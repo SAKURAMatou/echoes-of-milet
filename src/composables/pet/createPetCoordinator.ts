@@ -98,6 +98,11 @@ function createInitialAssetStatuses(): PetAssetStatuses {
   return statuses
 }
 
+/** The page itself, without filters (query) and anchors (hash). */
+function pagePath(fullPath: string): string {
+  return fullPath.split(/[?#]/, 1)[0]
+}
+
 export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}): PetHostApi {
   const scheduler = options.scheduler ?? browserPetCoordinatorScheduler
   const random = options.random ?? Math.random
@@ -571,7 +576,13 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       lastDirectActions[trigger] ?? null,
       excludedActions(pool.map((entry) => entry.action)),
     )
-    if (action && startAction(action, USER_PRIORITY, 'once')) {
+    // The first half of a double click already started happy. Drawing the same
+    // action again lets it play on instead of jumping back to its first frame.
+    const continues =
+      trigger === 'double' &&
+      state.animation.action === action &&
+      state.animation.priority === USER_PRIORITY
+    if (action && (continues || startAction(action, USER_PRIORITY, 'once'))) {
       lastDirectActions[trigger] = action
       restartIdleWait()
     } else if (interruptedAttention) {
@@ -779,6 +790,17 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
     setRoute(route: PetRouteSnapshot) {
       if (disposed) return
       const nextName = typeof route.name === 'string' ? route.name : null
+      const nextFullPath = route.fullPath || ''
+      // Filters and anchors keep the visitor on the same page: leave the menu,
+      // the current action and the timers alone.
+      if (
+        nextName !== null &&
+        nextName === state.route.name &&
+        pagePath(nextFullPath) === pagePath(state.route.fullPath)
+      ) {
+        state.route.fullPath = nextFullPath
+        return
+      }
       const nextLang = route.lang === 'ja' ? 'ja' : 'zh'
       const nextMode = resolvePetRouteMode(nextName)
       const nextModule = resolvePetRouteModule(nextName)
@@ -798,7 +820,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
 
       state.route.name = nextName
       state.route.lang = nextLang
-      state.route.fullPath = route.fullPath || ''
+      state.route.fullPath = nextFullPath
       state.route.mode = nextMode
       state.route.moduleKey = nextModule
       state.route.generation += 1

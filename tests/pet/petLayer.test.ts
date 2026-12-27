@@ -38,6 +38,7 @@ test('only a changed picture counts as a different layer', () => {
 
 test('only standing frames are neutral enough to cross-fade', () => {
   assert.equal(isNeutralPetFrame('idle', 'loop', 5, 8), true)
+  assert.equal(isNeutralPetFrame('happy', 'once', 6, 32), true)
   assert.equal(isNeutralPetFrame('sleep', 'once', 0, 16), true)
   assert.equal(isNeutralPetFrame('sleep', 'once', 8, 16), false)
   assert.equal(isNeutralPetFrame('sleep', 'once', 15, 16), true)
