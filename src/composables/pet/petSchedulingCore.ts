@@ -6,7 +6,7 @@
  */
 
 import { PET_ACTION_POOLS, type PetWeightedAction } from '@/config/pet'
-import { PET_SPEECH_KEYS, type PetAction, type PetSpeechKey } from './petTypes'
+import type { PetAction } from './petTypes'
 
 export type PetPriority = 0 | 1 | 2 | 3 | 4 | 5
 
@@ -156,18 +156,6 @@ export function pickRandomBehavior(
   if (pool.length === 0) return null
   const index = Math.min(pool.length - 1, Math.floor(random() * pool.length))
   return pool[index] ?? null
-}
-
-export function pickPetSpeechKey(
-  random: () => number = Math.random,
-  previous: PetSpeechKey | null = null,
-): PetSpeechKey {
-  const pool =
-    previous && PET_SPEECH_KEYS.length > 1
-      ? PET_SPEECH_KEYS.filter((key) => key !== previous)
-      : [...PET_SPEECH_KEYS]
-  const index = Math.min(pool.length - 1, Math.floor(random() * pool.length))
-  return pool[index] ?? PET_SPEECH_KEYS[0]
 }
 
 export function pickWeightedPetAction(

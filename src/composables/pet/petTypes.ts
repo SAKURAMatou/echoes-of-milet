@@ -31,7 +31,11 @@ export type PetLookDirection = 'left' | 'leftUp' | 'up' | 'rightUp' | 'right'
 export type PetDirectReaction = 'single' | 'double' | 'longPress'
 export type PetAttentionPhase = 'inactive' | 'entering' | 'holding' | 'leaving'
 
-export const PET_SPEECH_KEYS = [
+/** 有专属气泡文案的页面：六个栏目，加上演出详情和周年页 */
+export type PetSpeechScene = PetModuleKey | 'liveDetail' | 'anniversary'
+
+/** 任何页面都能说的话 */
+export const PET_COMMON_SPEECH_KEYS = [
   'gentleTouch',
   'doubleWag',
   'stayClose',
@@ -39,7 +43,44 @@ export const PET_SPEECH_KEYS = [
   'nearbyPresence',
 ] as const
 
-export type PetSpeechKey = (typeof PET_SPEECH_KEYS)[number]
+/** 只在对应页面说的话 */
+export const PET_SCENE_SPEECH_KEYS = {
+  timeline: ['timelineSniff', 'timelineStroll', 'timelineRemember'],
+  release: ['releaseCovers', 'releaseEars', 'releaseBeside'],
+  live: ['liveWhichOne', 'livePickOne', 'liveBeenThere'],
+  pilgrimage: ['pilgrimageLeash', 'pilgrimageNose', 'pilgrimageWater'],
+  news: ['newsFetch', 'newsEars', 'newsSit'],
+  album: ['albumPaws', 'albumLinger', 'albumPose'],
+  liveDetail: ['liveDetailTell', 'liveDetailSeat', 'liveDetailQuiet'],
+  anniversary: ['anniversaryCount', 'anniversaryCake', 'anniversaryLively'],
+} as const satisfies Record<PetSpeechScene, readonly string[]>
+
+export type PetSpeechKey =
+  | (typeof PET_COMMON_SPEECH_KEYS)[number]
+  | (typeof PET_SCENE_SPEECH_KEYS)[PetSpeechScene][number]
+
+/** 公告栏日程里用得到的部分 */
+export interface PetSpeechEvent {
+  id: string
+  /** YYYY-MM-DD */
+  date: string
+  /** 当前语言的标题 */
+  title: string
+  /** 演出详情页的 slug；其他活动为空 */
+  liveSlug: string
+}
+
+/** 正在说的话：一句固定文案，或一条活动提醒 */
+export type PetSpeechMessage =
+  | { kind: 'line'; key: PetSpeechKey }
+  | {
+      kind: 'event'
+      title: string
+      /** 0 为今天 */
+      inDays: number
+      /** 正在看的就是这场演出的详情页 */
+      onThisPage: boolean
+    }
 
 export type PetEvent =
   | 'timeline.enter'
@@ -88,7 +129,7 @@ export interface PetAttentionState {
 
 export interface PetSpeechState {
   visible: boolean
-  messageKey: PetSpeechKey | null
+  message: PetSpeechMessage | null
   generation: number
 }
 
@@ -152,6 +193,8 @@ export interface PetHostApi extends PetBusinessApi {
   syncEnvironment(motionEnabled: boolean, documentVisible: boolean): void
   setStaticReady(ready: boolean): void
   setAssetStatus(action: PetAction, status: Partial<PetAssetStatus>): void
+  /** 公告栏加载到的近期日程，按日期排序；没有数据时为空 */
+  setUpcomingEvents(events: readonly PetSpeechEvent[]): void
   playUserHappy(): void
   playDirectReaction(trigger: PetDirectReaction): void
   beginAttention(direction: PetLookDirection): void

@@ -5,6 +5,7 @@ import type {
   PetLookDirection,
   PetModuleKey,
   PetRouteMode,
+  PetSpeechScene,
 } from '@/composables/pet/petTypes'
 import type { MenuTrackColor } from '@/composables/SideMenueData'
 
@@ -15,6 +16,16 @@ export const PET_LONG_PRESS_MS = 550
 export const PET_ATTENTION_RESUME_SUPPRESS_MS = 800
 export const PET_ATTENTION_REENTRY_COOLDOWN_MS = 600
 export const PET_SPEECH_DURATION_MS = 5200
+/** 活动提醒带标题，句子更长，多留一会儿 */
+export const PET_SPEECH_EVENT_DURATION_MS = 7200
+/** 气泡至少露面这么久才算说过；刚出现就被打断的下次再说 */
+export const PET_SPEECH_NOTICED_MS = 1500
+/** 几天内的日程值得提醒 */
+export const PET_SPEECH_EVENT_DAYS = 7
+/** 有专属文案的页面，随机说话时说本页内容的比例，其余说通用的 */
+export const PET_SPEECH_SCENE_RATIO = 0.7
+/** 最近说过的几句不重复 */
+export const PET_SPEECH_RECENT_LIMIT = 3
 export const PET_PHOTO_LOOK_WINDOW_MS = 30000
 /** 只能显示静态姿势时（减少动画，或动图加载失败）的停留时间，之后回到待机 */
 export const PET_STATIC_POSE_MS = 1500
@@ -132,6 +143,17 @@ export function resolvePetRouteMode(name: string | null | undefined): PetRouteMo
 export function resolvePetRouteModule(name: string | null | undefined): PetModuleKey | null {
   const routeName = typeof name === 'string' ? name : ''
   return PET_MODULE_ROUTES[routeName as PetModuleRouteName] ?? null
+}
+
+/** 不属于六个栏目、但有专属气泡文案的页面 */
+const PET_EXTRA_SPEECH_SCENES: Record<string, PetSpeechScene> = {
+  miletLiveDetail: 'liveDetail',
+  miletAnniversary: 'anniversary',
+  miletAnniversaryYear: 'anniversary',
+}
+
+export function resolvePetSpeechScene(name: string | null | undefined): PetSpeechScene | null {
+  return resolvePetRouteModule(name) ?? PET_EXTRA_SPEECH_SCENES[name ?? ''] ?? null
 }
 
 export function resolvePetPageEvent(moduleKey: PetModuleKey): PetEvent {

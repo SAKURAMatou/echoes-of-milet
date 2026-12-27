@@ -9,24 +9,29 @@ import {
   PET_RANDOM_PRELOAD_LEAD_MS,
   PET_ROUTE_MODULE_ANIMATION,
   PET_SPEECH_DURATION_MS,
+  PET_SPEECH_EVENT_DURATION_MS,
+  PET_SPEECH_NOTICED_MS,
+  PET_SPEECH_RECENT_LIMIT,
   PET_STATIC_POSE_MS,
   resolvePetEventAction,
   resolvePetPageEvent,
   resolvePetRouteMode,
   resolvePetRouteModule,
+  resolvePetSpeechScene,
 } from '@/config/pet'
+import { daysBetween, localDateKey } from '@/composables/bulletinContent'
 import {
   PET_PAGE_COOLDOWN_MS,
   PET_PAGE_PENDING_TTL_MS,
   PET_PRIORITY,
   PetPageGate,
-  pickPetSpeechKey,
   pickRandomBehavior,
   pickWeightedPetAction,
   randomDelayMs,
   type PetPendingPageEvent,
   type PetRandomBehavior,
 } from './petSchedulingCore'
+import { petSpeechEventKey, pickPetSpeechEvent, pickPetSpeechKey } from './petSpeechCore'
 import type {
   PetAction,
   PetAnimationPriority,
@@ -41,7 +46,9 @@ import type {
   PetPlayback,
   PetPositionState,
   PetRouteSnapshot,
+  PetSpeechEvent,
   PetSpeechKey,
+  PetSpeechScene,
   PetState,
 } from './petTypes'
 import { PET_ACTIONS } from './petTypes'
@@ -80,6 +87,13 @@ const browserPetCoordinatorScheduler: PetCoordinatorScheduler = {
 interface PendingStartEvent {
   action: PetAction
   key: string
+}
+
+interface ActiveSpeech {
+  startedAt: number
+  routeGeneration: number
+  scene: PetSpeechScene | null
+  eventKey: string | null
 }
 
 interface PhotoLookCandidate {
@@ -126,7 +140,13 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
   let upcomingBehavior: PetRandomBehavior | null = null
   let pendingPreReady: PendingStartEvent | null = null
   let photoLookCandidate: PhotoLookCandidate | null = null
-  let lastSpeechKey: PetSpeechKey | null = null
+  // 说话的记录只留在内存里：重新打开网站后，栏目的第一句和活动提醒会再说一次
+  const greetedScenes = new Set<PetSpeechScene>()
+  const announcedEvents = new Set<string>()
+  let recentSpeechKeys: PetSpeechKey[] = []
+  let upcomingEvents: readonly PetSpeechEvent[] = []
+  let activeSpeech: ActiveSpeech | null = null
+  let spokeFirstOnRoute = -1
   const lastDirectActions: Partial<Record<PetDirectReaction, PetAction>> = {}
 
   const state = reactive<PetState>({
@@ -150,7 +170,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
     },
     speech: {
       visible: false,
-      messageKey: null,
+      message: null,
       generation: 0,
     },
     route: {
@@ -202,8 +222,15 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
 
   function hideSpeech(clearMessage = false) {
     clearSpeechTimer()
+    if (activeSpeech && now() - activeSpeech.startedAt >= PET_SPEECH_NOTICED_MS) {
+      const { eventKey, routeGeneration, scene } = activeSpeech
+      if (eventKey) announcedEvents.add(eventKey)
+      else if (scene) greetedScenes.add(scene)
+      spokeFirstOnRoute = routeGeneration
+    }
+    activeSpeech = null
     state.speech.visible = false
-    if (clearMessage) state.speech.messageKey = null
+    if (clearMessage) state.speech.message = null
   }
 
   function clearAllTimers() {
@@ -338,6 +365,11 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
    * 下次继续用，避免频繁切页时把每组图都下载一遍。
    */
   function prepareUpcomingBehavior() {
+    // 先说话时，已经选定（可能也下载好）的动作留到下一轮
+    if (shouldSpeakFirst()) {
+      state.upcomingAction = null
+      return
+    }
     const excluded = excludedActions(PET_ACTION_POOLS.idleRandom)
     if (
       !upcomingBehavior ||
@@ -349,6 +381,10 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
   }
 
   function playUpcomingBehavior() {
+    if (shouldSpeakFirst()) {
+      showSpeech()
+      return
+    }
     prepareUpcomingBehavior()
     const behavior = upcomingBehavior
     upcomingBehavior = null
@@ -376,18 +412,67 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
     }, delay - lead)
   }
 
+  function currentLiveSlug(): string | null {
+    return state.route.name === 'miletLiveDetail' ? lastRouteInstanceKey : null
+  }
+
+  function nextSpeechEvent(today: string): PetSpeechEvent | null {
+    return pickPetSpeechEvent({
+      events: upcomingEvents,
+      today,
+      liveSlug: currentLiveSlug(),
+      announced: announcedEvents,
+    })
+  }
+
+  /**
+   * 进入页面后的第一次随机行为优先说话：有没提醒过的近期日程，或这个栏目还没开过口。
+   * 每次进入页面最多优先一次，之后恢复原来的概率。
+   */
+  function shouldSpeakFirst(): boolean {
+    if (spokeFirstOnRoute === state.route.generation) return false
+    const scene = resolvePetSpeechScene(state.route.name)
+    if (scene && !greetedScenes.has(scene)) return true
+    return nextSpeechEvent(localDateKey(new Date(now()))) !== null
+  }
+
   function showSpeech() {
     if (!randomEligible()) return
-    const messageKey = pickPetSpeechKey(random, lastSpeechKey)
-    lastSpeechKey = messageKey
-    state.speech.messageKey = messageKey
+    const today = localDateKey(new Date(now()))
+    const scene = resolvePetSpeechScene(state.route.name)
+    const event = nextSpeechEvent(today)
+    if (event) {
+      state.speech.message = {
+        kind: 'event',
+        title: event.title,
+        inDays: daysBetween(today, event.date),
+        onThisPage: Boolean(event.liveSlug) && event.liveSlug === currentLiveSlug(),
+      }
+    } else {
+      const key = pickPetSpeechKey({
+        scene,
+        recent: recentSpeechKeys,
+        random,
+        sceneOnly: scene !== null && !greetedScenes.has(scene),
+      })
+      recentSpeechKeys = [...recentSpeechKeys, key].slice(-PET_SPEECH_RECENT_LIMIT)
+      state.speech.message = { kind: 'line', key }
+    }
+    activeSpeech = {
+      startedAt: now(),
+      routeGeneration: state.route.generation,
+      scene,
+      eventKey: event ? petSpeechEventKey(event) : null,
+    }
     state.speech.visible = true
     state.speech.generation += 1
-    speechTimer = setTimer(() => {
-      speechTimer = null
-      state.speech.visible = false
-      scheduleRandom()
-    }, PET_SPEECH_DURATION_MS)
+    speechTimer = setTimer(
+      () => {
+        hideSpeech()
+        scheduleRandom()
+      },
+      event ? PET_SPEECH_EVENT_DURATION_MS : PET_SPEECH_DURATION_MS,
+    )
   }
 
   function startAction(
@@ -933,6 +1018,10 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       ) {
         armReleaseTimer()
       }
+    },
+
+    setUpcomingEvents(events: readonly PetSpeechEvent[]) {
+      if (!disposed) upcomingEvents = events
     },
 
     playUserHappy: playUserHappyInternal,

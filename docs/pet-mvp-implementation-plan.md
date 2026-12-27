@@ -56,6 +56,8 @@ src/composables/pet/
   petTypes.ts                 # 事件、动作注册表、状态、注入 API
   petInjection.ts             # InjectionKey、usePet
   petSchedulingCore.ts        # 显式动作/说话行为池、权重、随机延时与可调度条件
+  petSpeechCore.ts            # 气泡选句：活动提醒、栏目文案、通用文案
+  petAssetPolicy.ts           # 按需下载与省流量规则
   petGeometryCore.ts          # 拖拽约束、菜单和气泡边界几何
   petLookGeometryCore.ts      # 虚拟椭圆、五方向、死区和迟滞
   petFramePlayer.ts           # 图集播放、循环语义和完成回调
@@ -100,7 +102,7 @@ interface PetCoordinator {
 
 ## 4. SSR、初始化和加载
 
-1. createApp 内创建纯内存实例并 provide；SSR 不读 DOM、不建计时器、不随机选动作或文案。气泡初始状态固定为 `visible=false`、`messageKey=null`，不会产生 hydration 差异。
+1. createApp 内创建纯内存实例并 provide；SSR 不读 DOM、不建计时器、不随机选动作或文案。气泡初始状态固定为 `visible=false`、`message=null`，不会产生 hydration 差异。
 2. HTML 模板保留空的 `#pet-host-root`；主应用 hydration 完成后再异步启动独立 PetHost，SSR 不导入宠物视图与动画资源。
 3. onMounted 连接协调器，读取视口、现有 interaction 状态，准备静态图后显示。动画资源不作为正文或首屏 SSR 前置依赖。
 4. 独立异步加载宠物 UI；静态降级图先到，idle/drag/happy 按需预热，其余延后。预热未完成也不能阻止点击导航。
@@ -164,9 +166,21 @@ Live 详情是内容事件：在 `MiletLiveDetailView.vue` 的有效 payload 对
 
 ### Jean 气泡说话
 
-自动说话与七个待机动画共用同一个 10–30 秒随机计时器和 random 优先级，不另建 interval。抽中 `speech` 时 Jean 保持默认待机画面，从稳定文案键中随机选择一句；连续两次说话会排除上次文案。气泡展示 5.2 秒后自动收起，再开始下一轮等待。点击、Hover 注视、页面反应、菜单、拖拽、弹层暂停、路由切换、标签页隐藏和卸载都会清除气泡及其计时器。
+自动说话与八个待机动画共用同一个 10–30 秒随机计时器和 random 优先级，不另建 interval。说话时 Jean 保持默认待机画面。固定文案展示 5.2 秒，活动提醒带标题、展示 7.2 秒，收起后再开始下一轮等待。点击、Hover 注视、页面反应、菜单、拖拽、弹层暂停、路由切换、标签页隐藏和卸载都会清除气泡及其计时器。
 
-文案以 Jean 的感受描述交互线索，避免直接写成“点击打开菜单”一类操作命令。中文和日文共享稳定键：
+**什么时候说。** 说话在随机行为里只占 1/9，多数访客等不到，所以进入页面后的第一次随机行为优先说话：有没提醒过的近期日程，或这个栏目还没开过口。每次进入页面最多优先一次，之后恢复原来的概率。没有专属文案、也没有近期日程的页面不优先。已经选定的随机动作留到下一轮，不浪费下载。
+
+**说什么。** `petSpeechCore.ts` 按顺序挑选：
+
+1. 活动提醒：公告栏日程里 7 天内（含当天）的活动。正在看的演出详情页优先，其余取最近的；同一次巡演共用详情页，只提醒一次。
+2. 栏目的第一句：六个栏目、演出详情和周年页各有三句专属文案（`PET_SCENE_SPEECH_KEYS`），每个栏目每次打开网站保证说一次。
+3. 其余时候七成说本页的，三成说通用的（`PET_COMMON_SPEECH_KEYS`），避开最近说过的 3 句。
+
+气泡露面不到 1.5 秒就被打断的不算说过，下次再说。记录只留在内存里，重新打开网站后重新开始。
+
+**日程从哪来。** `PetHost` 只读 `useMiletBulletin` 已经加载的数据，不发请求。首页、文章、演出详情和周年页没有公告栏，直接打开时可能没有日程，就不提醒。剩余天数在开口时按访客当地日期计算。日程里有演出、音乐节和电视放送，提醒的措辞要都说得通。标题超过 48 个半角字符时截短。
+
+文案以 Jean 的感受描述交互线索，避免直接写成“点击打开菜单”一类操作命令。每句只写 Jean 自己的感受，不替 milet 说话，也不写无法核实的内容。中文和日文共享稳定键，通用文案如下，栏目文案和活动提醒见 `src/composables/lang/pet.ts`：
 
 | 文案键 | 中文 | 日文 |
 | --- | --- | --- |
@@ -176,7 +190,7 @@ Live 详情是内容事件：在 `MiletLiveDetailView.vue` 的有效 payload 对
 | `cozySpot` | 这里风有点大，带我换个舒服的位置吧。 | 風が強いね。居心地のいい場所へ連れていって。 |
 | `nearbyPresence` | 你靠近时，我的耳朵总会先知道。 | 近づく気配は、耳が先に気づくよ。 |
 
-视觉使用与站点海蓝、青绿、纸白、浅金一致的半透明暖纸气泡，包含轻微高光、描边、投影和指向 Jean 的尾角。默认右下角位置向左上方展开；靠近其他边缘时自动翻转，并按 visualViewport 与 safe-area 完整约束在屏幕内。气泡不接收指针事件，也不抢占键盘焦点；自动出现的装饰文字使用 `aria-hidden`，避免屏幕阅读器在用户未操作时被动播报。
+视觉使用与站点海蓝、青绿、纸白、浅金一致的半透明暖纸气泡，包含轻微高光、描边、投影和指向 Jean 的尾角。默认右下角位置向左上方展开；靠近其他边缘时自动翻转，并按 visualViewport 与 safe-area 完整约束在屏幕内。气泡按文字的实际高度定位，行数变多时向远离 Jean 的方向长高。气泡不接收指针事件，也不抢占键盘焦点；自动出现的装饰文字使用 `aria-hidden`，避免屏幕阅读器在用户未操作时被动播报。
 
 ## 7. 点击、拖拽、菜单与位置
 
@@ -277,9 +291,10 @@ Pet 层级建议 40，低于 Header/TrackModal 等 50 层；它位于 App 根级
 
 ### 新增气泡文案或说话行为
 
-1. 在 `PET_SPEECH_KEYS` 增加稳定文案键，并在 `src/composables/lang/pet.ts` 的 zh/jp `speech` Record 同时补齐文字；类型检查会阻止任一语言遗漏。
-2. 展示时长由 `PET_SPEECH_DURATION_MS` 统一配置；布局尺寸和样式留在 `PetSpeechBubble.vue`，屏幕边界计算留在纯函数 `resolvePetSpeechBubbleLayout`。
-3. `speech` 只在 `PET_RANDOM_BEHAVIORS` 注册一次。若以后需要独立频率，应把行为记录扩展为显式权重配置，不复制定时器，也不把说话加入 `PET_ACTIONS` 动画注册表。
+1. 通用文案键加到 `PET_COMMON_SPEECH_KEYS`，栏目文案键加到 `PET_SCENE_SPEECH_KEYS`，并在 `src/composables/lang/pet.ts` 的 zh/jp `speech` Record 同时补齐文字；类型检查会阻止任一语言遗漏。
+2. 给新页面配专属文案：在 `PetSpeechScene` 增加场景，并在 `PET_EXTRA_SPEECH_SCENES` 把路由名对应过去；六个栏目直接沿用 `PET_MODULE_ROUTES`。
+3. 展示时长由 `PET_SPEECH_DURATION_MS` 和 `PET_SPEECH_EVENT_DURATION_MS` 配置；布局尺寸和样式留在 `PetSpeechBubble.vue`，屏幕边界计算留在纯函数 `resolvePetSpeechBubbleLayout`。
+4. `speech` 只在 `PET_RANDOM_BEHAVIORS` 注册一次。若以后需要独立频率，应把行为记录扩展为显式权重配置，不复制定时器，也不把说话加入 `PET_ACTIONS` 动画注册表。
 
 ### 新增业务反应或弹层
 
@@ -320,6 +335,7 @@ Pet 层级建议 40，低于 Header/TrackModal 等 50 层；它位于 App 根级
 | 打开照片→多次翻图→关闭 | 仅一次 photo.open，关闭后的 look 遵循 TTL/路由规则 |
 | 标签页隐藏后返回、减少动画 | 不积压；静态导航与拖动可用 |
 | 随机抽中说话、连续两次说话、说话中打开菜单 | idle 画面配气泡；文案不立即重复；菜单优先并清除气泡计时器 |
+| 首次进入栏目、7 天内有活动、弹窗打开 | 第一次随机行为说本栏目的话或活动提醒，每个栏目、每个活动每次访问各一次；弹窗打开时不说 |
 | 宠物位于四角、窄屏与安全区 | 气泡向屏幕内侧翻转，完整可见且不拦截页面点击 |
 | 动作资源 404/慢网/加载中点击 | 静态降级，主要导航保持可用 |
 | 卸载后推进计时/动画完成回调 | 没有过期状态写入、悬空监听与资源增长 |

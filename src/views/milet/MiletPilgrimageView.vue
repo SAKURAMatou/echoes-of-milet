@@ -394,7 +394,7 @@ import {
 } from '@/composables/miletPilgrimage'
 import { usePilgrimageDataState } from '@/composables/usePilgrimageDataState'
 import { usePilgrimageMapRendering } from '@/composables/usePilgrimageMapRendering'
-import { usePet, usePetFancyboxPhotoLifecycle } from '@/composables/pet'
+import { usePet, usePetFancyboxPhotoLifecycle, usePetOverlay } from '@/composables/pet'
 
 type LeafletModule = typeof import('leaflet')
 type PilgrimageMapPaneExpose = {
@@ -406,6 +406,7 @@ const MAP_BOUNDS_PADDING_RATIO = 1
 const route = useRoute()
 const pet = usePet()
 const withPetPhotoOptions = usePetFancyboxPhotoLifecycle()
+usePetOverlay(() => usageGuideOpen.value || submissionOpen.value, 'pilgrimage-dialog')
 const mapPaneRef = ref<PilgrimageMapPaneExpose | null>(null)
 const mapFrameRef = ref<HTMLElement | null>(null)
 const areaDockRef = ref<HTMLElement | null>(null)

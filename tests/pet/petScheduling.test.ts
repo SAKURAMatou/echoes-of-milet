@@ -16,11 +16,9 @@ import {
   petPriorityRank,
   pickRandomAction,
   pickRandomBehavior,
-  pickPetSpeechKey,
   pickWeightedPetAction,
   randomDelayMs,
 } from '../../src/composables/pet/petSchedulingCore.ts'
-import { PET_SPEECH_KEYS } from '../../src/composables/pet/petTypes.ts'
 
 test('priority constants keep the required six-level order', () => {
   assert.equal(PET_PRIORITY.idle, 0)
@@ -162,15 +160,4 @@ test('unattended behavior pool includes speech without weakening animation exclu
     'play',
     'speech',
   ])
-})
-
-test('speech copy picker covers registered keys and avoids an immediate repeat', () => {
-  assert.equal(
-    pickPetSpeechKey(() => 0),
-    PET_SPEECH_KEYS[0],
-  )
-  const previous = PET_SPEECH_KEYS.at(-1) ?? null
-  const next = pickPetSpeechKey(() => 0.999, previous)
-  assert.notEqual(next, previous)
-  assert.equal(PET_SPEECH_KEYS.includes(next), true)
 })

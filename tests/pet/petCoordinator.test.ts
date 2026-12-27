@@ -248,7 +248,7 @@ test('random speech uses the idle cycle, auto-hides and yields to the menu', () 
 
   scheduler.runUntil(scheduler.time + 29_980)
   assert.equal(pet.state.speech.visible, true)
-  assert.equal(pet.state.speech.messageKey, 'nearbyPresence')
+  assert.deepEqual({ ...pet.state.speech.message }, { kind: 'line', key: 'nearbyPresence' })
   assert.equal(pet.state.animation.action, 'idle')
   const firstGeneration = pet.state.speech.generation
 
@@ -260,7 +260,7 @@ test('random speech uses the idle cycle, auto-hides and yields to the menu', () 
 
   scheduler.runUntil(scheduler.time + 29_980)
   assert.equal(pet.state.speech.visible, true)
-  assert.equal(pet.state.speech.messageKey, 'cozySpot')
+  assert.deepEqual({ ...pet.state.speech.message }, { kind: 'line', key: 'cozySpot' })
   assert.ok(pet.state.speech.generation > firstGeneration)
 
   pet.openMenu()

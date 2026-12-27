@@ -90,7 +90,7 @@ import {
   PET_LOOK_ACTION_BY_DIRECTION,
   PET_TOUCH_ACTIONS,
 } from '@/config/pet'
-import { PET_TEXT } from '@/composables/lang/pet'
+import { PET_TEXT, petSpeechText } from '@/composables/lang/pet'
 import {
   petAssetKinds,
   prefersSavingData,
@@ -121,6 +121,7 @@ import type {
 } from '@/composables/pet/petTypes'
 import { useSiteInteraction } from '@/composables/site-interaction'
 import { toSupportedLang } from '@/composables/useLangRoute'
+import { useMiletBulletin } from '@/composables/useMiletBulletin'
 
 type PetAvatarExpose = {
   getElement: () => HTMLElement | null
@@ -154,9 +155,14 @@ const copyLang = computed(() => (toSupportedLang(urlLang.value) === 'jp' ? 'jp' 
 const petText = computed(() => PET_TEXT[copyLang.value])
 const petButtonLabel = computed(() => petText.value.petButtonLabel)
 const speechText = computed(() => {
-  const key = state.speech.messageKey
-  return key ? petText.value.speech[key] : ''
+  const { message } = state.speech
+  return message ? petSpeechText(copyLang.value, message) : ''
 })
+
+// 只读公告栏已经加载好的日程，这里不发请求；没有公告栏的页面可能没有数据
+const { upcoming } = useMiletBulletin(urlLang)
+watch(upcoming, (events) => pet.setUpcomingEvents(events), { immediate: true })
+
 const menuText = computed(() => ({
   menuLabel: petText.value.menuLabel,
   items: petText.value.items,
