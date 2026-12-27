@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {
   PetFramePlayer,
   resolvePetDisplayedAnimation,
+  resolvePetCell,
   resolvePetFrame,
   resolvePetReverseFrame,
   shouldPetAnimationLoop,
@@ -82,4 +83,14 @@ test('the idle loop stays on screen until the requested sheet has loaded', () =>
   // Giving up on the action returns to the idle loop that never stopped.
   const nextIdle = { action: 'idle', generation: 7, playback: 'loop' } as const
   assert.equal(resolvePetDisplayedAnimation(nextIdle, idle, 'ready', true), idle)
+})
+
+test('clips can reuse sheet cells; plain clips play them in order', () => {
+  const clip = { cells: [0, 1, 2, 1, 0] }
+  assert.deepEqual(
+    [0, 1, 2, 3, 4].map((frame) => resolvePetCell(clip, frame)),
+    [0, 1, 2, 1, 0],
+  )
+  assert.equal(resolvePetCell({}, 3), 3)
+  assert.equal(resolvePetCell({ cells: null }, 3), 3)
 })

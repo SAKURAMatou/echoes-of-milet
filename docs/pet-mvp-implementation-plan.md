@@ -248,7 +248,9 @@ Pet 层级建议 40，低于 Header/TrackModal 等 50 层；它位于 App 根级
 ### 动作衔接
 
 - 切换动作时，`PetAvatar` 把上一次显示的画面留作旧层，与新动作首帧交叉淡化 `PET_ACTION_BLEND_MS`（120ms）。两层用 `plus-lighter` 叠加，重叠处不会变透明。只在两边都接近站姿时淡化（`isNeutralPetFrame`：待机、一次性动作的首末帧、注视首帧）；拖拽、动作中途被打断等姿势差异大的切换直接换图，否则会出现重影。减少动画时不淡化。动作本身立即开始，不等待淡化结束。
-- 各组动作分别绘制，角色大小与待机差 1–4%。`src/assets/pet/index.ts` 的 `alignments` 在渲染时把它们校准到待机大小，不改动图片。重新出图后用 `python3 scripts/fit_jean_alignment.py` 重新计算；若新图首末帧直接采用待机首帧，删除对应条目即可。
+- 坐、兴奋、嗅、睡觉由 `scripts/build_jean_smooth_actions.py` 生成：以 `designs/jean-motion/keyframes` 里的手绘姿势为准，首尾换成待机首帧，中间用光流补帧（`scripts/jean_tween.py`，RIFE v4 权重，运行方法见脚本开头），按移动距离均匀取帧并缓入缓出。低头趴下时前腿单独成层，睡着时的呼吸由一张图变形得到。
+- `manifest.json` 的 `cells`（可选）是播放顺序：每个播放帧对应图集里的第几格，`frameCount`、`durations` 都按播放帧计。起身直接倒放躺下的格子，所以图集不会翻倍。
+- 其余动作分别绘制，角色大小与待机差 1–4%。`src/assets/pet/index.ts` 的 `alignments` 在渲染时把它们校准到待机大小，不改动图片。重新出图后用 `python3 scripts/fit_jean_alignment.py` 重新计算；若新图首末帧直接采用待机首帧，删除对应条目即可。
 - 不做“等待机播到某一帧再切换”：实测待机各帧到动作首帧的差距只相差 1–6 个百分点，却会拖慢响应。
 
 ## 10. 扩展约定

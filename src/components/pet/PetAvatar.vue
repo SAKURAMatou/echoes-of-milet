@@ -39,7 +39,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 
 import type { ResolvedPetAnimationAsset } from '@/assets/pet'
-import { PetFramePlayer } from '@/composables/pet/petFramePlayer'
+import { PetFramePlayer, resolvePetCell } from '@/composables/pet/petFramePlayer'
 import {
   isNeutralPetFrame,
   petLayerStyle,
@@ -89,7 +89,7 @@ const layer = computed<PetLayer | null>(() => {
       src: meta.src,
       columns: Math.max(1, meta.columns),
       rows: Math.max(1, meta.rows),
-      frame: currentFrame.value,
+      frame: resolvePetCell(meta, currentFrame.value),
       align: meta.align,
       neutral: isNeutralPetFrame(
         props.action,

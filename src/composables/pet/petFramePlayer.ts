@@ -54,6 +54,11 @@ export function shouldPetAnimationLoop(
   return assetLoops && (action !== 'drag' || dragging)
 }
 
+/** Sheet cell of a played frame. Clips may reuse cells, e.g. to get up in reverse. */
+export function resolvePetCell(clip: { cells?: number[] | null }, frame: number): number {
+  return clip.cells?.[frame] ?? frame
+}
+
 export function resolvePetFrame(
   clip: PetClipRuntime,
   elapsedMs: number,

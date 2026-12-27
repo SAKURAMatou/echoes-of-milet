@@ -1,6 +1,6 @@
 """Suggest per-action scale/shift that matches Jean's action sheets to idle.
 
-Each action was drawn separately, so its first and last frames are slightly
+These actions were drawn separately, so their first and last frames are slightly
 larger or smaller than idle. This fits one uniform scale (around the manifest
 anchor) plus a shift per action and prints the mismatch before and after.
 Copy useful rows into `alignments` in src/assets/pet/index.ts; skip an action
@@ -16,7 +16,8 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1] / 'src' / 'assets' / 'pet'
-ACTIONS = ('sit', 'happy', 'curious', 'excited', 'sniff', 'look', 'sleep')
+# The other actions already start and end on the idle frame.
+ACTIONS = ('happy', 'curious', 'look')
 # (scale step, pixel step), coarse to fine
 STEPS = ((0.02, 2), (0.01, 1), (0.005, 0.5))
 

@@ -54,14 +54,11 @@ const imageUrls: Record<
 /**
  * 各组动作是分别绘制的，角色大小和待机差 1–4%，切换时会“跳”一下，这里校准到待机的大小。
  * 数值由 scripts/fit_jean_alignment.py 根据首末帧算出；重新出图后需重新计算。
- * 五个注视方向的首帧就是待机首帧，睡觉和拖拽姿势差异大、校准无益，都不需要。
+ * 坐、兴奋、嗅、睡觉和五个注视方向首尾就是待机首帧，拖拽姿势差异大、校准无益，都不需要。
  */
 const alignments: Partial<Record<PetAction, PetFrameAlignment>> = {
-  sit: { scale: 1.01, x: -1, y: 2 },
   happy: { scale: 1.025, x: 0.5, y: 1 },
   curious: { scale: 0.985, x: 1, y: 0.5 },
-  excited: { scale: 1.015, x: 0.5, y: 0 },
-  sniff: { scale: 1.015, x: 0, y: 1 },
   look: { scale: 1.035, x: -1, y: 1 },
 }
 
@@ -73,7 +70,10 @@ export interface ResolvedPetAnimationAsset {
   frameHeight: number
   columns: number
   rows: number
+  /** 播放的总帧数，与 durations 一一对应 */
   frameCount: number
+  /** 每个播放帧对应图集里的第几格；同一格可重复使用（如起身倒放）。缺省为按顺序播放 */
+  cells: number[] | null
   fps: number
   durations: number[]
   loop: boolean
@@ -98,6 +98,7 @@ for (const id of PET_ACTIONS) {
     columns: meta.columns,
     rows: meta.rows,
     frameCount: meta.frameCount,
+    cells: 'cells' in meta ? meta.cells : null,
     fps: meta.fps,
     durations: meta.durations,
     loop: meta.loop,

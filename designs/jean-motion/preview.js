@@ -22,7 +22,8 @@
 
   function renderSprite(element, action, frame) {
     const clip = manifest.animations[action];
-    const col = frame % clip.columns, row = Math.floor(frame / clip.columns);
+    const cell = clip.cells ? clip.cells[frame] : frame;
+    const col = cell % clip.columns, row = Math.floor(cell / clip.columns);
     element.style.backgroundImage = `url("${clip.src}")`;
     element.style.backgroundSize = `${clip.columns * 100}% ${clip.rows * 100}%`;
     element.style.backgroundPosition = `${clip.columns === 1 ? 0 : col / (clip.columns - 1) * 100}% ${clip.rows === 1 ? 0 : row / (clip.rows - 1) * 100}%`;
@@ -60,8 +61,8 @@
       $('#clip-title').textContent = `${english} / ${chinese}`;
       const duration = clip.durations.reduce((sum, value) => sum + value, 0);
       $('#clip-spec').textContent = directionalActions.has(state.action)
-        ? `${clip.frameCount} 张关键帧 · 正向 ${(duration / 1000).toFixed(1)} 秒 · 停留后反向`
-        : `${clip.frameCount} 张关键帧 · ${(duration / 1000).toFixed(1)} 秒 / 轮`;
+        ? `${clip.frameCount} 帧 · 正向 ${(duration / 1000).toFixed(1)} 秒 · 停留后反向`
+        : `${clip.frameCount} 帧 · ${(duration / 1000).toFixed(1)} 秒 / 轮`;
       $('#download').href = clip.src;
       $('#frame').max = clip.frameCount - 1;
       $$('.action-list button[data-action]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.action === state.action)));
