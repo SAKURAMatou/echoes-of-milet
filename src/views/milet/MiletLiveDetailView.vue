@@ -62,6 +62,7 @@ function notifyLiveOpenIfValid(requestedRouteGeneration: number) {
   const contentId = current.event.id ?? current.event.slug
   pet.react('live.open', {
     contentId: String(contentId),
+    title: current.event.title,
     routeGeneration: requestedRouteGeneration,
   })
 }

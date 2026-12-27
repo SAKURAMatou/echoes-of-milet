@@ -32,7 +32,7 @@ export function isNeutralPetFrame(
 ): boolean {
   if (action === 'idle' || action === 'happy') return true
   if (action === 'drag') return false
-  return frame === 0 || (playback === 'once' && frame === frameCount - 1)
+  return frame === 0 || ((playback === 'once' || playback === 'rise') && frame === frameCount - 1)
 }
 
 /** Anything else is a hard cut: blending two different poses shows both at once. */

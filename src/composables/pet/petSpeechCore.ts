@@ -8,9 +8,12 @@ import { PET_SPEECH_EVENT_DAYS, PET_SPEECH_SCENE_RATIO } from '@/config/pet'
 import {
   PET_COMMON_SPEECH_KEYS,
   PET_SCENE_SPEECH_KEYS,
+  PET_TOPIC_SPEECH_KEYS,
   type PetSpeechEvent,
   type PetSpeechKey,
   type PetSpeechScene,
+  type PetSpeechTopicKind,
+  type PetTopicSpeechKey,
 } from './petTypes'
 
 /** 气泡里标题的最大宽度，按半角字符计，中日文一个字算两个 */
@@ -60,6 +63,17 @@ export function pickPetSpeechKey(input: {
     }
   }
   return pickFrom(PET_COMMON_SPEECH_KEYS)
+}
+
+/** 提到正在看的内容时用哪一句，不连着用同一句 */
+export function pickPetTopicSpeechKey(
+  kind: PetSpeechTopicKind,
+  previous: PetTopicSpeechKey | null,
+  random: () => number = Math.random,
+): PetTopicSpeechKey {
+  const keys: readonly PetTopicSpeechKey[] = PET_TOPIC_SPEECH_KEYS[kind]
+  const pool = keys.filter((key) => key !== previous)
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]
 }
 
 /** 活动名称太长时截短，避免气泡盖住页面 */

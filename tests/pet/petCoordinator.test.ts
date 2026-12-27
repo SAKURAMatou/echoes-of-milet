@@ -217,6 +217,7 @@ test('reduced motion settles postures without priority locks or random timers', 
   pet.completeAnimation(happyGeneration)
   assert.equal(pet.state.animation.action, 'sit')
 
+  pet.noteActivity()
   pet.syncEnvironment(true, true)
   assert.equal(pet.state.animation.action, 'idle')
 })
@@ -258,6 +259,8 @@ test('random speech uses the idle cycle, auto-hides and yields to the menu', () 
   assert.equal(pet.state.speech.visible, false)
   assert.equal(scheduler.pendingCount, 1)
 
+  // Someone is still around, so Jean does not go to rest.
+  pet.noteActivity()
   scheduler.runUntil(scheduler.time + 29_980)
   assert.equal(pet.state.speech.visible, true)
   assert.deepEqual({ ...pet.state.speech.message }, { kind: 'line', key: 'cozySpot' })

@@ -4,7 +4,7 @@
     ref="hostRootRef"
     data-pet-host
     class="pet-host-layer fixed inset-0 z-[40] pointer-events-none"
-    :aria-hidden="!petVisible"
+    :aria-hidden="!petVisible && !dockVisible"
   >
     <Transition name="pet-presence" appear @before-leave="deactivate">
       <div v-if="petVisible && currentMeta" class="absolute inset-0">
@@ -12,7 +12,7 @@
           class="pet-host-spot absolute"
           :class="{
             'is-mobile-reading': mobileReading,
-            'is-gliding': isMobileViewport && motionEnabled && !state.dragging,
+            'is-gliding': (isMobileViewport || docking) && motionEnabled && !state.dragging,
           }"
           :style="spotStyle"
           @pointerenter="loadTouchAssets"
@@ -59,6 +59,26 @@
           :safe-insets="safeInsets"
           :is-mobile="isMobileViewport"
           @navigate="onMenuNavigate"
+          @collapse="collapse"
+        />
+      </div>
+    </Transition>
+    <Transition name="pet-presence" appear @before-leave="deactivate">
+      <div
+        v-if="dockVisible"
+        class="pet-host-spot absolute"
+        :class="{
+          'is-mobile-reading': mobileReading,
+          'is-gliding': isMobileViewport && motionEnabled,
+        }"
+        :style="dockStyle"
+      >
+        <PetDockButton
+          ref="dockCompRef"
+          :size-px="PET_DOCK_SIZE_PX"
+          :label="petText.expandLabel"
+          :face-src="idleFaceSrc"
+          @click="expand"
         />
       </div>
     </Transition>
@@ -71,6 +91,7 @@ import { useRoute } from 'vue-router'
 
 import { usePetContentAvoidance } from '@/composables/pet/usePetContentAvoidance'
 import PetAvatar from './PetAvatar.vue'
+import PetDockButton from './PetDockButton.vue'
 import PetQuickMenu from './PetQuickMenu.vue'
 import PetSpeechBubble from './PetSpeechBubble.vue'
 
@@ -82,6 +103,7 @@ import {
   PET_DEFAULT_EDGE_PX,
   PET_DEFAULT_RIGHT_DESKTOP_PX,
   PET_DEFAULT_RIGHT_MOBILE_PX,
+  PET_DOCK_SIZE_PX,
   PET_HOST_SIZE_DESKTOP_PX,
   PET_HOST_SIZE_MOBILE_PX,
   PET_MENU_DELAY_MS,
@@ -100,7 +122,10 @@ import {
 import {
   clampPetPosition,
   defaultPetPosition,
+  dockPetPosition,
   emptyPetInsets,
+  petPositionFromSpot,
+  petSpotFromPosition,
   resolvePetViewportBox,
   type PetEdgeInsets,
   type PetPoint,
@@ -111,6 +136,11 @@ import {
   type PetDisplayedAnimation,
 } from '@/composables/pet/petFramePlayer'
 import { usePetHostControls } from '@/composables/pet/petInjection'
+import {
+  readPetPreferences,
+  writePetPreferences,
+  type PetPreferences,
+} from '@/composables/pet/petPreferences'
 import { createPetPointerController } from '@/composables/pet/usePetPointer'
 import { createPetProximityController } from '@/composables/pet/usePetProximity'
 import type {
@@ -147,6 +177,15 @@ let mobileReadingTimer: number | null = null
 const viewportBox = ref<PetViewportBox>({ left: 0, top: 0, width: 0, height: 0 })
 const safeInsets = ref<PetEdgeInsets>(emptyPetInsets())
 const placed = ref(false)
+/** 访客收起了 Jean，只留一个小头像在屏幕边上 */
+const collapsed = ref(false)
+/** 正在收起或回来，位置变化要有过渡 */
+const docking = ref(false)
+const DOCKING_MS = 360
+let dockingTimer: number | null = null
+let collapseRelease: (() => void) | null = null
+const dockCompRef = ref<{ focus: () => void } | null>(null)
+let preferences: PetPreferences = { collapsed: false, spot: null }
 
 const urlLang = computed<PetUrlLang>(() =>
   String(route.params.lang || 'zh') === 'ja' ? 'ja' : 'zh',
@@ -166,6 +205,8 @@ watch(upcoming, (events) => pet.setUpcomingEvents(events), { immediate: true })
 const menuText = computed(() => ({
   menuLabel: petText.value.menuLabel,
   items: petText.value.items,
+  home: petText.value.home,
+  collapse: petText.value.collapse,
 }))
 
 /** 画面上最近播完的一次动作；可能比协调器里的当前动作旧 */
@@ -187,9 +228,22 @@ const hostSizePx = computed(() =>
 )
 const hostSize = computed(() => ({ width: hostSizePx.value, height: hostSizePx.value }))
 const petPosition = computed(() => state.position)
+/** 没有遮挡时该在的地方：访客放的位置，或收起后的屏幕边缘 */
+const homePosition = computed<PetPoint>(() =>
+  collapsed.value
+    ? dockPetPosition(
+        state.anchor,
+        hostSizePx.value,
+        PET_DOCK_SIZE_PX,
+        viewportBox.value,
+        clampInsets(),
+      )
+    : state.anchor,
+)
 usePetContentAvoidance(pet, () => ({
   mobile: isMobileViewport.value,
-  size: hostSizePx.value,
+  home: homePosition.value,
+  size: collapsed.value ? PET_DOCK_SIZE_PX : hostSizePx.value,
   viewport: viewportBox.value,
   insets: clampInsets(),
 }))
@@ -197,6 +251,9 @@ const spotStyle = computed(() => ({
   transform: `translate3d(${petPosition.value.x}px, ${petPosition.value.y}px, 0)`,
   width: `${hostSizePx.value}px`,
   height: `${hostSizePx.value}px`,
+}))
+const dockStyle = computed(() => ({
+  transform: `translate3d(${petPosition.value.x}px, ${petPosition.value.y}px, 0)`,
 }))
 const motionEnabled = computed(() => interaction.state.motionEnabled)
 const documentVisible = computed(() => interaction.state.documentVisible)
@@ -208,6 +265,20 @@ const petVisible = computed(
     !state.paused &&
     state.route.mode !== 'hidden' &&
     documentVisible.value,
+)
+
+/** 收起本身也是一次暂停；还有别的暂停（弹窗、全屏、被表单挡住）时小头像一起让开 */
+const dockVisible = computed(
+  () =>
+    collapsed.value &&
+    mounted.value &&
+    state.staticReady &&
+    state.suspensionCount <= 1 &&
+    state.route.mode !== 'hidden' &&
+    documentVisible.value,
+)
+const idleFaceSrc = computed(() =>
+  state.assets.idle.static === 'ready' ? PET_ANIMATION_ASSETS.idle.staticSrc : '',
 )
 
 const staticSrcForAction = computed(() => {
@@ -317,20 +388,28 @@ function measureViewport() {
   const insets = clampInsets()
 
   if (!placed.value) {
-    const next = defaultPetPosition(
-      viewportBox.value,
-      hostSize.value,
-      insets,
-      rightReserved,
-      bottomReserved,
+    const { spot } = preferences
+    pet.setPosition(
+      spot
+        ? petPositionFromSpot(spot, hostSize.value, viewportBox.value, insets)
+        : defaultPetPosition(
+            viewportBox.value,
+            hostSize.value,
+            insets,
+            rightReserved,
+            bottomReserved,
+          ),
     )
-    pet.setPosition(next)
+    if (collapsed.value) pet.shiftPosition(homePosition.value)
     placed.value = true
   } else {
     // 只调整显示位置，视口恢复后仍能回到用户放置的地方。手机端正在避让时先留在
     // 原处，由 usePetContentAvoidance 决定何时归位。
-    const target = isMobileViewport.value ? petPosition.value : state.anchor
-    pet.shiftPosition(clampPetPosition(target, hostSize.value, viewportBox.value, insets))
+    const target = isMobileViewport.value ? petPosition.value : homePosition.value
+    const size = collapsed.value
+      ? { width: PET_DOCK_SIZE_PX, height: PET_DOCK_SIZE_PX }
+      : hostSize.value
+    pet.shiftPosition(clampPetPosition(target, size, viewportBox.value, insets))
   }
 }
 
@@ -357,6 +436,52 @@ function onAvatarComplete(generation: number) {
 function onMenuNavigate() {
   clearMenuTimer()
   pet.closeMenu()
+}
+
+function savePreferences(changes: Partial<PetPreferences>) {
+  preferences = { ...preferences, ...changes }
+  writePetPreferences(preferences)
+}
+
+function glideWhileDocking() {
+  if (dockingTimer !== null) window.clearTimeout(dockingTimer)
+  docking.value = true
+  dockingTimer = window.setTimeout(() => {
+    dockingTimer = null
+    docking.value = false
+  }, DOCKING_MS)
+}
+
+/** Jean 走到最近的屏幕边上，变成小头像 */
+function collapse() {
+  if (collapsed.value || disposed.value) return
+  clearMenuTimer()
+  glideWhileDocking()
+  collapsed.value = true
+  collapseRelease ||= pet.suspend('collapsed')
+  pet.shiftPosition(homePosition.value)
+  savePreferences({ collapsed: true })
+  void nextTick(() => dockCompRef.value?.focus())
+}
+
+function expand() {
+  if (!collapsed.value || disposed.value) return
+  collapsed.value = false
+  savePreferences({ collapsed: false })
+  collapseRelease?.()
+  collapseRelease = null
+  void nextTick(() => {
+    if (disposed.value || collapsed.value) return
+    // 先在屏幕边上画出来，再走回原位
+    petButtonElement()?.getBoundingClientRect()
+    glideWhileDocking()
+    pet.shiftPosition(
+      clampPetPosition(homePosition.value, hostSize.value, viewportBox.value, clampInsets()),
+    )
+    pet.playUserHappy()
+    focusPet()
+  })
+  void loadIdleAndPreloads()
 }
 
 function detachPointer() {
@@ -461,6 +586,16 @@ function syncPointerAttachment() {
         proximityController?.suppress(PET_ATTENTION_RESUME_SUPPRESS_MS)
         pointerGrabOffset = null
         pet.endDrag(commit)
+        if (commit) {
+          savePreferences({
+            spot: petSpotFromPosition(
+              state.anchor,
+              hostSize.value,
+              viewportBox.value,
+              clampInsets(),
+            ),
+          })
+        }
       },
     },
     {
@@ -616,6 +751,8 @@ async function loadIdleAndPreloads() {
   pet.setStaticReady(true)
   if (disposed.value || !mounted.value) return
 
+  // 收起时只需要小头像；其余的等叫回来再下载
+  if (collapsed.value) return
   if (motionEnabled.value) {
     await ensureAsset('idle', ['sheet'])
   }
@@ -626,7 +763,7 @@ async function loadIdleAndPreloads() {
 
 /** 页面空闲时，或手指、鼠标碰到 Jean 时下载；省流量模式下等真正用到再说 */
 function loadTouchAssets() {
-  if (disposed.value || !mounted.value || prefersSavingData()) return
+  if (disposed.value || !mounted.value || collapsed.value || prefersSavingData()) return
   for (const action of PET_TOUCH_ACTIONS) void ensureAsset(action)
 }
 
@@ -684,6 +821,29 @@ function setupMobileReadingListener() {
   })
 }
 
+/** 访客还在不在：久无操作时 Jean 会休息，动一下就起身 */
+function setupActivityListeners() {
+  if (typeof window === 'undefined') return
+  let lastX = -1
+  let lastY = -1
+  const onActivity = (event: Event) => {
+    if (event instanceof PointerEvent && event.type === 'pointermove') {
+      // 页面内容在静止的鼠标下变动时，浏览器也可能派发一次坐标不变的移动
+      if (event.clientX === lastX && event.clientY === lastY) return
+      lastX = event.clientX
+      lastY = event.clientY
+    }
+    pet.noteActivity()
+  }
+  // 不监听 scroll：页面自己的轮播和跳转也会触发
+  const events = ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'keydown'] as const
+  const options = { capture: true, passive: true }
+  for (const type of events) window.addEventListener(type, onActivity, options)
+  cleanupListeners.push(() => {
+    for (const type of events) window.removeEventListener(type, onActivity, options)
+  })
+}
+
 function setupInteractionListeners() {
   if (typeof document === 'undefined' || typeof window === 'undefined') return
   document.addEventListener('pointerdown', onDocumentPointerDown, true)
@@ -710,6 +870,9 @@ function disconnectPetHost() {
   proximityController = null
   fullscreenRelease?.()
   fullscreenRelease = null
+  collapseRelease?.()
+  collapseRelease = null
+  if (dockingTimer !== null) window.clearTimeout(dockingTimer)
   cleanupListeners.splice(0).forEach((cleanup) => cleanup())
   placed.value = false
 }
@@ -782,9 +945,13 @@ watch(
 onMounted(() => {
   clientMounted.value = true
   mounted.value = true
+  preferences = readPetPreferences()
+  collapsed.value = preferences.collapsed
+  if (collapsed.value) collapseRelease = pet.suspend('collapsed')
   measureViewport()
   setupViewportListeners()
   setupInteractionListeners()
+  setupActivityListeners()
   setupMobileReadingListener()
   setupProximity()
   pet.syncEnvironment(interaction.state.motionEnabled, interaction.state.documentVisible)

@@ -1,10 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { localDateKey } from '../../src/composables/bulletinContent.ts'
 import { PET_TEXT, petSpeechText } from '../../src/composables/lang/pet.ts'
-import { createPetCoordinator } from '../../src/composables/pet/createPetCoordinator.ts'
-import { PET_PAGE_COOLDOWN_MS } from '../../src/composables/pet/petSchedulingCore.ts'
 import {
   pickPetSpeechEvent,
   pickPetSpeechKey,
@@ -13,6 +10,7 @@ import {
 import {
   PET_COMMON_SPEECH_KEYS,
   PET_SCENE_SPEECH_KEYS,
+  PET_TOPIC_SPEECH_KEYS,
   type PetSpeechEvent,
   type PetSpeechKey,
 } from '../../src/composables/pet/petTypes.ts'
@@ -20,8 +18,11 @@ import {
   PET_SPEECH_DURATION_MS,
   PET_SPEECH_EVENT_DURATION_MS,
   PET_SPEECH_NOTICED_MS,
+  PET_SPEECH_TOPIC_COOLDOWN_MS,
+  PET_SPEECH_TOPIC_DELAY_MS,
   resolvePetSpeechScene,
 } from '../../src/config/pet.ts'
+import { petOnPage } from './petOnPage.ts'
 
 const DAY = 86_400_000
 const FIRST_WAIT = 10_000
@@ -116,55 +117,8 @@ test('every line fits a short bubble in both languages', () => {
   }
 })
 
-function speakingPet(routeName: string, fullPath: string, instanceKey: string | null = null) {
-  let time = new Date(2026, 11, 27, 12).getTime()
-  let nextId = 1
-  const timers = new Map<number, { at: number; callback: () => void }>()
-  const pet = createPetCoordinator({
-    // 间隔总是最短的 10 秒；不优先说话时，随机行为总是 sit
-    random: () => 0,
-    scheduler: {
-      now: () => time,
-      schedule(callback, delay) {
-        timers.set(nextId, { at: time + delay, callback })
-        return nextId++
-      },
-      cancel(id) {
-        if (id !== null) timers.delete(id)
-      },
-    },
-  })
-  const advance = (ms: number) => {
-    const end = time + ms
-    for (;;) {
-      const [id, next] = [...timers].sort((a, b) => a[1].at - b[1].at)[0] ?? []
-      if (id === undefined || !next || next.at > end) break
-      timers.delete(id)
-      time = next.at
-      next.callback()
-    }
-    time = end
-  }
-  const visit = (name: string, path: string, key: string | null = null) => {
-    pet.setRoute({ name, lang: 'zh', fullPath: path, instanceKey: key })
-    // 栏目的进场动作播完、冷却结束，才开始等待随机行为
-    if (pet.state.animation.action === 'idle') return
-    advance(PET_PAGE_COOLDOWN_MS)
-    pet.completeAnimation(pet.state.animation.generation)
-  }
-  const dateIn = (days: number) => localDateKey(new Date(time + days * DAY))
-  pet.syncEnvironment(true, true)
-  for (const action of ['idle', 'sit', 'curious', 'excited', 'sniff'] as const) {
-    pet.setAssetStatus(action, { sheet: 'ready', static: 'ready' })
-  }
-  pet.setStaticReady(true)
-  pet.connect()
-  visit(routeName, fullPath, instanceKey)
-  return { pet, advance, visit, dateIn }
-}
-
 test('the first unattended behavior in a section is its own line, once per visit', () => {
-  const { pet, advance, visit } = speakingPet('miletNews', '/zh/milet/news')
+  const { pet, advance, visit } = petOnPage('miletNews', '/zh/milet/news')
   advance(FIRST_WAIT)
   assert.equal(pet.state.speech.visible, true)
   assert.deepEqual({ ...pet.state.speech.message }, { kind: 'line', key: 'newsFetch' })
@@ -188,14 +142,14 @@ test('the first unattended behavior in a section is its own line, once per visit
 })
 
 test('pages without their own lines keep the original odds', () => {
-  const { pet, advance } = speakingPet('home', '/zh')
+  const { pet, advance } = petOnPage('home', '/zh')
   advance(FIRST_WAIT)
   assert.equal(pet.state.speech.visible, false)
   assert.equal(pet.state.animation.action, 'sit')
 })
 
 test('an upcoming event is announced once, then the section line gets its turn', () => {
-  const { pet, advance, visit, dateIn } = speakingPet('home', '/zh')
+  const { pet, advance, visit, dateIn } = petOnPage('home', '/zh')
   const events = [event('fes', dateIn(1), '', '年末音乐节'), event('tour', dateIn(20), 'tour')]
   pet.setUpcomingEvents(events)
   advance(FIRST_WAIT)
@@ -214,7 +168,7 @@ test('an upcoming event is announced once, then the section line gets its turn',
 })
 
 test('the live page being read is announced as this page', () => {
-  const { pet, advance, dateIn } = speakingPet('miletLiveDetail', '/zh/milet/live/tour', 'tour')
+  const { pet, advance, dateIn } = petOnPage('miletLiveDetail', '/zh/milet/live/tour', 'tour')
   pet.setUpcomingEvents([event('fes', dateIn(1)), event('stop', dateIn(3), 'tour', '巡演')])
   advance(FIRST_WAIT)
   assert.deepEqual(
@@ -224,10 +178,11 @@ test('the live page being read is announced as this page', () => {
 })
 
 test('a reminder counts days from the moment it is spoken', () => {
-  const { pet, advance, dateIn } = speakingPet('miletNews', '/zh/milet/news')
+  const { pet, advance, dateIn } = petOnPage('miletNews', '/zh/milet/news')
   pet.setUpcomingEvents([event('fes', dateIn(2))])
   pet.openMenu()
   advance(DAY)
+  pet.noteActivity()
   pet.closeMenu()
   advance(FIRST_WAIT)
   const { message } = pet.state.speech
@@ -235,7 +190,7 @@ test('a reminder counts days from the moment it is spoken', () => {
 })
 
 test('a line cut off right away is said again, a noticed one is not', () => {
-  const { pet, advance, dateIn } = speakingPet('miletNews', '/zh/milet/news')
+  const { pet, advance, dateIn } = petOnPage('miletNews', '/zh/milet/news')
   pet.setUpcomingEvents([event('fes', dateIn(1))])
   advance(FIRST_WAIT + PET_SPEECH_NOTICED_MS - 1)
   assert.equal(pet.state.speech.visible, true)
@@ -252,4 +207,71 @@ test('a line cut off right away is said again, a noticed one is not', () => {
   advance(FIRST_WAIT)
   assert.equal(pet.state.speech.visible, false)
   assert.equal(pet.state.animation.action, 'sit')
+})
+
+test('an opened spot or live is mentioned by name shortly after the reaction', () => {
+  const { pet, advance, visit, dateIn } = petOnPage('miletPilgrimage', '/zh/milet/pilgrimage')
+  pet.setUpcomingEvents([event('fes', dateIn(1))])
+  const open = (id: string, title: string) => {
+    pet.react('location.open', { contentId: id, title })
+    advance(2000)
+    pet.completeAnimation(pet.state.animation.generation)
+  }
+  open('1', '表参道街景')
+  advance(PET_SPEECH_TOPIC_DELAY_MS)
+  // 刚打开的内容比别的活动优先
+  assert.deepEqual(
+    { ...pet.state.speech.message },
+    { kind: 'topic', key: 'locationScent', title: '表参道街景' },
+  )
+  advance(PET_SPEECH_EVENT_DURATION_MS)
+  assert.equal(pet.state.speech.visible, false)
+
+  // 接着翻看别的地点：先不说个不停
+  open('2', '涩谷路口')
+  advance(PET_SPEECH_TOPIC_DELAY_MS)
+  assert.equal(pet.state.speech.visible, false)
+
+  // 同一个地点不会再说第二次
+  advance(PET_SPEECH_TOPIC_COOLDOWN_MS)
+  pet.noteActivity()
+  open('1', '表参道街景')
+  advance(PET_SPEECH_TOPIC_DELAY_MS)
+  assert.equal(pet.state.speech.visible, false)
+
+  visit('miletLiveDetail', '/zh/milet/live/tour', 'tour')
+  pet.react('live.open', { contentId: 'tour', title: 'Asia tour' })
+  advance(2000)
+  pet.completeAnimation(pet.state.animation.generation)
+  advance(PET_SPEECH_TOPIC_DELAY_MS)
+  assert.deepEqual(
+    { ...pet.state.speech.message },
+    { kind: 'topic', key: 'liveNameWag', title: 'Asia tour' },
+  )
+})
+
+test('a live that is coming up is announced instead of merely named', () => {
+  const { pet, advance, dateIn } = petOnPage('miletLiveDetail', '/zh/milet/live/tour', 'tour')
+  pet.setUpcomingEvents([event('stop', dateIn(3), 'tour', '巡演')])
+  pet.react('live.open', { contentId: 'tour', title: '巡演' })
+  advance(2000)
+  pet.completeAnimation(pet.state.animation.generation)
+  advance(PET_SPEECH_TOPIC_DELAY_MS)
+  assert.equal(pet.state.speech.message?.kind, 'event')
+  advance(PET_SPEECH_EVENT_DURATION_MS)
+  // 已经说过这场了，不再单独提名字
+  for (let i = 0; i < 6; i += 1) {
+    pet.noteActivity()
+    advance(FIRST_WAIT)
+    assert.equal(pet.state.speech.visible, false)
+    pet.completeAnimation(pet.state.animation.generation)
+  }
+})
+
+test('topic copy names the title in both languages', () => {
+  for (const lang of ['zh', 'jp'] as const) {
+    for (const key of [...PET_TOPIC_SPEECH_KEYS.location, ...PET_TOPIC_SPEECH_KEYS.live]) {
+      assert.match(petSpeechText(lang, { kind: 'topic', key, title: 'X 会场' }), /「X 会场」/)
+    }
+  }
 })

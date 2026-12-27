@@ -7,11 +7,15 @@ import {
   PET_LOOK_ACTION_BY_DIRECTION,
   PET_PHOTO_LOOK_WINDOW_MS,
   PET_RANDOM_PRELOAD_LEAD_MS,
+  PET_REST_SIT_MS,
+  PET_REST_SLEEP_MS,
   PET_ROUTE_MODULE_ANIMATION,
   PET_SPEECH_DURATION_MS,
   PET_SPEECH_EVENT_DURATION_MS,
   PET_SPEECH_NOTICED_MS,
   PET_SPEECH_RECENT_LIMIT,
+  PET_SPEECH_TOPIC_COOLDOWN_MS,
+  PET_SPEECH_TOPIC_DELAY_MS,
   PET_STATIC_POSE_MS,
   resolvePetEventAction,
   resolvePetPageEvent,
@@ -31,7 +35,12 @@ import {
   type PetPendingPageEvent,
   type PetRandomBehavior,
 } from './petSchedulingCore'
-import { petSpeechEventKey, pickPetSpeechEvent, pickPetSpeechKey } from './petSpeechCore'
+import {
+  petSpeechEventKey,
+  pickPetSpeechEvent,
+  pickPetSpeechKey,
+  pickPetTopicSpeechKey,
+} from './petSpeechCore'
 import type {
   PetAction,
   PetAnimationPriority,
@@ -49,6 +58,8 @@ import type {
   PetSpeechEvent,
   PetSpeechKey,
   PetSpeechScene,
+  PetSpeechTopicKind,
+  PetTopicSpeechKey,
   PetState,
 } from './petTypes'
 import { PET_ACTIONS } from './petTypes'
@@ -94,6 +105,20 @@ interface ActiveSpeech {
   routeGeneration: number
   scene: PetSpeechScene | null
   eventKey: string | null
+  topicKey: string | null
+}
+
+/** 访客刚打开的圣地或演出，等着被提到 */
+interface SpeechTopic {
+  kind: PetSpeechTopicKind
+  key: string
+  title: string
+}
+
+interface QueuedAction {
+  action: PetAction
+  priority: PetAnimationPriority
+  playback: PetPlayback
 }
 
 interface PhotoLookCandidate {
@@ -147,6 +172,14 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
   let upcomingEvents: readonly PetSpeechEvent[] = []
   let activeSpeech: ActiveSpeech | null = null
   let spokeFirstOnRoute = -1
+  const mentionedTopics = new Set<string>()
+  let topic: SpeechTopic | null = null
+  let lastTopicKey: PetTopicSpeechKey | null = null
+  let lastSpokeAt = Number.NEGATIVE_INFINITY
+  let lastActivityAt = scheduler.now()
+  /** 图集下载不了时先不休息，等访客下次操作再试 */
+  let restUnavailable = false
+  let actionAfterRise: QueuedAction | null = null
   const lastDirectActions: Partial<Record<PetDirectReaction, PetAction>> = {}
 
   const state = reactive<PetState>({
@@ -223,10 +256,12 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
   function hideSpeech(clearMessage = false) {
     clearSpeechTimer()
     if (activeSpeech && now() - activeSpeech.startedAt >= PET_SPEECH_NOTICED_MS) {
-      const { eventKey, routeGeneration, scene } = activeSpeech
+      const { eventKey, routeGeneration, scene, topicKey } = activeSpeech
       if (eventKey) announcedEvents.add(eventKey)
       else if (scene) greetedScenes.add(scene)
+      if (topicKey) mentionedTopics.add(topicKey)
       spokeFirstOnRoute = routeGeneration
+      lastSpokeAt = now()
     }
     activeSpeech = null
     state.speech.visible = false
@@ -272,12 +307,14 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
     const { generation } = state.animation
     releaseTimer = setTimer(() => {
       releaseTimer = null
+      if (state.animation.playback === 'rest') restUnavailable = true
       finishAnimation(generation)
     }, delay)
   }
 
   function resetToIdle() {
     clearReleaseTimer()
+    actionAfterRise = null
     state.animation = {
       action: 'idle',
       priority: IDLE_PRIORITY,
@@ -318,6 +355,11 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       return
     }
     if (state.animation.priority === ATTENTION_PRIORITY) clearAttentionState()
+    // 换页时正趴着：照常起身，不要突然变成站着。看不见时没有起身可播，直接复位
+    if (isResting() && !state.paused && state.route.mode !== 'hidden') {
+      wakeUp()
+      return
+    }
     resetToIdle()
   }
 
@@ -399,7 +441,25 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
   function scheduleRandom() {
     clearRandomTimer()
     if (!randomEligible()) return
-    const delay = randomDelayMs(random)
+    if (restWaitMs() <= 0) {
+      sitDownToRest()
+      return
+    }
+    waitForBehavior(topicReady() ? PET_SPEECH_TOPIC_DELAY_MS : randomDelayMs(random))
+  }
+
+  /** 等到下一个随机行为；如果访客在那之前就已经离开够久，改为坐下休息 */
+  function waitForBehavior(delay: number) {
+    const untilRest = restWaitMs()
+    if (untilRest <= delay) {
+      randomTimer = setTimer(() => {
+        randomTimer = null
+        if (!randomEligible()) return
+        if (restWaitMs() <= 0) sitDownToRest()
+        else waitForBehavior(delay - untilRest)
+      }, untilRest)
+      return
+    }
     const lead = Math.min(delay, PET_RANDOM_PRELOAD_LEAD_MS)
     randomTimer = setTimer(() => {
       randomTimer = null
@@ -410,6 +470,71 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
         if (randomEligible()) playUpcomingBehavior()
       }, lead)
     }, delay - lead)
+  }
+
+  function isResting(): boolean {
+    return state.animation.playback === 'rest' || state.animation.playback === 'rise'
+  }
+
+  /** 离该休息还有多久；0 表示访客已经离开够久 */
+  function restWaitMs(): number {
+    if (restUnavailable) return Number.POSITIVE_INFINITY
+    return Math.max(0, lastActivityAt + PET_REST_SIT_MS - now())
+  }
+
+  function sitDownToRest() {
+    if (!startAction('sit', RANDOM_PRIORITY, 'rest')) return
+    // 坐着的这段时间正好用来下载睡觉的图集
+    state.upcomingAction = 'sleep'
+    randomTimer = setTimer(() => {
+      randomTimer = null
+      if (state.animation.action !== 'sit' || state.animation.playback !== 'rest') return
+      if (state.assets.sleep.sheet === 'ready') startAction('sleep', RANDOM_PRIORITY, 'rest')
+    }, PET_REST_SLEEP_MS - PET_REST_SIT_MS)
+  }
+
+  /** 从坐着或趴着的姿势站起来；图集还没显示出来时本来就站着，直接回到待机 */
+  function wakeUp() {
+    if (state.animation.playback !== 'rest') return
+    clearRandomTimer()
+    state.upcomingAction = null
+    if (state.assets[state.animation.action].sheet !== 'ready') {
+      resetToIdle()
+      return
+    }
+    clearReleaseTimer()
+    state.animation = {
+      ...state.animation,
+      playback: 'rise',
+      generation: ++animationGeneration,
+      requestedAt: now(),
+    }
+  }
+
+  /** 鼠标停在 Jean 旁边不动时会一直被盯着；访客离开够久后收回目光，才能去休息 */
+  function endGazeWhenAway() {
+    clearRandomTimer()
+    const untilRest = restWaitMs()
+    if (untilRest === Number.POSITIVE_INFINITY) return
+    randomTimer = setTimer(() => {
+      randomTimer = null
+      if (state.attention.phase !== 'holding') return
+      if (restWaitMs() > 0) endGazeWhenAway()
+      else leaveAttentionInternal(null)
+    }, untilRest)
+  }
+
+  function topicReady(): boolean {
+    return Boolean(
+      topic &&
+        !mentionedTopics.has(topic.key) &&
+        now() - lastSpokeAt >= PET_SPEECH_TOPIC_COOLDOWN_MS,
+    )
+  }
+
+  function rememberTopic(kind: PetSpeechTopicKind, context: PetEventContext | undefined) {
+    if (!context?.contentId || !context.title) return
+    topic = { kind, key: `${kind}:${context.contentId}`, title: context.title }
   }
 
   function currentLiveSlug(): string | null {
@@ -426,10 +551,12 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
   }
 
   /**
-   * 进入页面后的第一次随机行为优先说话：有没提醒过的近期日程，或这个栏目还没开过口。
-   * 每次进入页面最多优先一次，之后恢复原来的概率。
+   * 刚打开的圣地或演出优先提到。除此之外，进入页面后的第一次随机行为优先说话：
+   * 有没提醒过的近期日程，或这个栏目还没开过口。每次进入页面最多优先一次，之后恢复
+   * 原来的概率。
    */
   function shouldSpeakFirst(): boolean {
+    if (topicReady()) return true
     if (spokeFirstOnRoute === state.route.generation) return false
     const scene = resolvePetSpeechScene(state.route.name)
     if (scene && !greetedScenes.has(scene)) return true
@@ -440,14 +567,21 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
     if (!randomEligible()) return
     const today = localDateKey(new Date(now()))
     const scene = resolvePetSpeechScene(state.route.name)
-    const event = nextSpeechEvent(today)
+    const upcoming = nextSpeechEvent(today)
+    const onThisPage = Boolean(upcoming?.liveSlug) && upcoming?.liveSlug === currentLiveSlug()
+    const spokenTopic = topicReady() ? topic : null
+    // 正在看的演出就快到了，比单纯提到名字更值得说；别的活动则让位给刚打开的内容
+    const event = spokenTopic && !onThisPage ? null : upcoming
     if (event) {
       state.speech.message = {
         kind: 'event',
         title: event.title,
         inDays: daysBetween(today, event.date),
-        onThisPage: Boolean(event.liveSlug) && event.liveSlug === currentLiveSlug(),
+        onThisPage,
       }
+    } else if (spokenTopic) {
+      lastTopicKey = pickPetTopicSpeechKey(spokenTopic.kind, lastTopicKey, random)
+      state.speech.message = { kind: 'topic', key: lastTopicKey, title: spokenTopic.title }
     } else {
       const key = pickPetSpeechKey({
         scene,
@@ -463,6 +597,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       routeGeneration: state.route.generation,
       scene,
       eventKey: event ? petSpeechEventKey(event) : null,
+      topicKey: spokenTopic?.key ?? null,
     }
     state.speech.visible = true
     state.speech.generation += 1
@@ -471,7 +606,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
         hideSpeech()
         scheduleRandom()
       },
-      event ? PET_SPEECH_EVENT_DURATION_MS : PET_SPEECH_DURATION_MS,
+      event || spokenTopic ? PET_SPEECH_EVENT_DURATION_MS : PET_SPEECH_DURATION_MS,
     )
   }
 
@@ -496,6 +631,15 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
 
     if (priority > ATTENTION_PRIORITY && state.attention.phase !== 'inactive') {
       clearAttentionState()
+    }
+
+    // 正坐着或趴着：先起身，再做这个动作。拖拽要立刻跟手，不等
+    if (isResting() && playback !== 'rest' && priority < DRAG_PRIORITY) {
+      wakeUp()
+      if (isResting()) {
+        actionAfterRise = { action, priority, playback }
+        return true
+      }
     }
 
     state.animation = {
@@ -752,12 +896,14 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       const key = liveOpenKeyFor(context?.contentId)
       if (key === lastLiveOpenKey) return
       lastLiveOpenKey = key
+      rememberTopic('live', context)
       schedulePageReaction('happy', key)
       return
     }
 
     if (event === 'location.open') {
       if (state.route.name !== 'miletPilgrimage') return
+      rememberTopic('location', context)
       schedulePageReaction('sniff', `location:${context?.contentId || 'unknown'}`)
       return
     }
@@ -779,6 +925,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       if (state.attention.phase === 'entering') {
         state.attention.phase = 'holding'
         state.animation = { ...state.animation, settled: true }
+        endGazeWhenAway()
         return
       }
       if (state.attention.phase === 'leaving') {
@@ -790,7 +937,9 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
         return
       }
     }
+    const next = actionAfterRise
     resetToIdle()
+    if (next && startAction(next.action, next.priority, next.playback)) return
     if (completedPriority === PAGE_PRIORITY) {
       drainPageGate()
     } else {
@@ -842,6 +991,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
         if (!suspensions.delete(token)) return
         updatePaused(suspensions.size > 0)
         if (suspensions.size === 0) {
+          lastActivityAt = now()
           maybeDeferredPhotoLook()
           flushPendingPreReady()
           scheduleRandom()
@@ -900,6 +1050,8 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       if (routeChangedToAnotherLive) {
         lastLiveOpenKey = ''
       }
+      topic = null
+      lastActivityAt = now()
       lastRouteName = nextName
       lastRouteInstanceKey = nextName === 'miletLiveDetail' ? nextInstanceKey : null
 
@@ -979,6 +1131,7 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
         resetToIdle()
       }
       if (!wasVisible) {
+        lastActivityAt = now()
         lastFiredModuleKey = null
         lastLiveOpenKey = ''
       }
@@ -1018,6 +1171,14 @@ export function createPetCoordinator(options: CreatePetCoordinatorOptions = {}):
       ) {
         armReleaseTimer()
       }
+    },
+
+    noteActivity() {
+      lastActivityAt = now()
+      restUnavailable = false
+      if (state.animation.playback !== 'rest') return
+      wakeUp()
+      scheduleRandom()
     },
 
     setUpcomingEvents(events: readonly PetSpeechEvent[]) {

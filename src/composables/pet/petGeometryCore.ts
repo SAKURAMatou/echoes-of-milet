@@ -86,6 +86,62 @@ export function defaultPetPosition(
   }
 }
 
+/** 位置在可放置范围里的比例；换成别的屏幕尺寸时再用 petPositionFromSpot 还原 */
+export function petSpotFromPosition(
+  point: PetPoint,
+  hostSize: PetSize,
+  box: PetViewportBox,
+  insets: PetEdgeInsets,
+): PetPoint {
+  const ratio = (value: number, start: number, room: number) =>
+    room > 0 ? clampPetNumber((value - start) / room, 0, 1) : 0
+  return {
+    x: ratio(
+      point.x,
+      box.left + insets.left,
+      box.width - insets.left - insets.right - hostSize.width,
+    ),
+    y: ratio(
+      point.y,
+      box.top + insets.top,
+      box.height - insets.top - insets.bottom - hostSize.height,
+    ),
+  }
+}
+
+export function petPositionFromSpot(
+  spot: PetPoint,
+  hostSize: PetSize,
+  box: PetViewportBox,
+  insets: PetEdgeInsets,
+): PetPoint {
+  const point = {
+    x: box.left + insets.left + spot.x * (box.width - insets.left - insets.right - hostSize.width),
+    y: box.top + insets.top + spot.y * (box.height - insets.top - insets.bottom - hostSize.height),
+  }
+  return clampPetPosition(point, hostSize, box, insets)
+}
+
+/** 收起后停在离 Jean 更近的左侧或右侧边缘，高度对着它原来的中心 */
+export function dockPetPosition(
+  home: PetPoint,
+  petSize: number,
+  dockSize: number,
+  box: PetViewportBox,
+  insets: PetEdgeInsets,
+): PetPoint {
+  const onLeft = home.x + petSize / 2 < box.left + box.width / 2
+  return clampPetPosition(
+    {
+      x: onLeft ? box.left : box.left + box.width,
+      y: home.y + (petSize - dockSize) / 2,
+    },
+    { width: dockSize, height: dockSize },
+    box,
+    insets,
+  )
+}
+
 export interface PetLayoutMetricsInput {
   innerWidth: number
   innerHeight: number

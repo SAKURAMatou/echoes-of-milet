@@ -46,6 +46,7 @@ import {
   shouldBlendPetLayers,
   type PetLayer,
 } from '@/composables/pet/petLayerCore'
+import { PET_REST_CLIPS } from '@/composables/pet/petRestCore'
 import type { PetAction, PetPlayback } from '@/composables/pet/petTypes'
 import { PET_ACTION_BLEND_MS } from '@/config/pet'
 
@@ -181,18 +182,24 @@ function startFrameLoop() {
   requestTick()
 }
 
+/** 倒放和起身从眼前的姿势开始；坐着时直接接着趴下，不先站起来 */
+function startFrame(): number | undefined {
+  if (props.playback === 'reverseOnce') return currentFrame.value
+  if (props.playback === 'rise') return lastAction === props.action ? currentFrame.value : 0
+  if (props.playback === 'rest' && props.action === 'sleep' && lastAction === 'sit') {
+    const seated = currentFrame.value >= PET_REST_CLIPS.sit.seatedFrame
+    return seated ? PET_REST_CLIPS.sleep.seatedFrame : 0
+  }
+  return undefined
+}
+
 function resetPlayer() {
   const meta = props.meta
   if (!meta) return
   // 待机可能正睡着等下一帧，新动作不能跟着等
   stopFrameLoop()
-  player.select(
-    props.action,
-    meta,
-    props.playback,
-    props.playback === 'reverseOnce' ? currentFrame.value : undefined,
-  )
-  currentFrame.value = props.playback === 'reverseOnce' ? currentFrame.value : 0
+  player.select(props.action, meta, props.playback, startFrame())
+  currentFrame.value = player.frame
   staticPose.value = false
   completionSentFor = -1
   lastAction = props.action

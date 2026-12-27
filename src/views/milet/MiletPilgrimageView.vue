@@ -584,6 +584,7 @@ async function selectSpotInternal(spotId: string, origin: 'user' | 'auto') {
     if (origin === 'user' && succeeded && pet.state.route.mode !== 'hidden') {
       pet.react('location.open', {
         contentId: String(spotId),
+        title: detail?.title,
         routeGeneration: requestedRouteGeneration,
       })
     }

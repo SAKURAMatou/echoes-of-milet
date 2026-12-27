@@ -26,7 +26,8 @@ export const PET_ACTIONS = [
 export type PetAction = (typeof PET_ACTIONS)[number]
 
 export type PetAnimationPriority = 0 | 1 | 2 | 3 | 4 | 5
-export type PetPlayback = 'loop' | 'once' | 'forwardHold' | 'reverseOnce'
+/** rest 播到休息姿势后一直停着，rise 从当前姿势起身；只用于 sit 和 sleep */
+export type PetPlayback = 'loop' | 'once' | 'forwardHold' | 'reverseOnce' | 'rest' | 'rise'
 export type PetLookDirection = 'left' | 'leftUp' | 'up' | 'rightUp' | 'right'
 export type PetDirectReaction = 'single' | 'double' | 'longPress'
 export type PetAttentionPhase = 'inactive' | 'entering' | 'holding' | 'leaving'
@@ -59,6 +60,15 @@ export type PetSpeechKey =
   | (typeof PET_COMMON_SPEECH_KEYS)[number]
   | (typeof PET_SCENE_SPEECH_KEYS)[PetSpeechScene][number]
 
+/** 提到正在看的内容时用的句子，带标题 */
+export const PET_TOPIC_SPEECH_KEYS = {
+  location: ['locationScent', 'locationTakeMe', 'locationWind'],
+  live: ['liveNameWag', 'livePagesTogether', 'liveSitStill'],
+} as const
+
+export type PetSpeechTopicKind = keyof typeof PET_TOPIC_SPEECH_KEYS
+export type PetTopicSpeechKey = (typeof PET_TOPIC_SPEECH_KEYS)[PetSpeechTopicKind][number]
+
 /** 公告栏日程里用得到的部分 */
 export interface PetSpeechEvent {
   id: string
@@ -70,9 +80,10 @@ export interface PetSpeechEvent {
   liveSlug: string
 }
 
-/** 正在说的话：一句固定文案，或一条活动提醒 */
+/** 正在说的话：一句固定文案，提到正在看的内容，或一条活动提醒 */
 export type PetSpeechMessage =
   | { kind: 'line'; key: PetSpeechKey }
+  | { kind: 'topic'; key: PetTopicSpeechKey; title: string }
   | {
       kind: 'event'
       title: string
@@ -96,6 +107,8 @@ export type PetEvent =
 
 export interface PetEventContext {
   contentId?: string
+  /** 当前语言的标题，Jean 说话时会提到 */
+  title?: string
   routeGeneration?: number
   routeFullPath?: string
   origin?: string
@@ -193,6 +206,8 @@ export interface PetHostApi extends PetBusinessApi {
   syncEnvironment(motionEnabled: boolean, documentVisible: boolean): void
   setStaticReady(ready: boolean): void
   setAssetStatus(action: PetAction, status: Partial<PetAssetStatus>): void
+  /** 访客动了鼠标、键盘或屏幕；久无操作时 Jean 会休息，动一下就起身 */
+  noteActivity(): void
   /** 公告栏加载到的近期日程，按日期排序；没有数据时为空 */
   setUpcomingEvents(events: readonly PetSpeechEvent[]): void
   playUserHappy(): void

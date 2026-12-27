@@ -5,6 +5,12 @@
  * are read or written, and per-frame manifest durations are authoritative.
  */
 
+import {
+  isPetRestAction,
+  resolvePetRestSteps,
+  resolvePetRiseSteps,
+  type PetClipStep,
+} from './petRestCore'
 import type { PetAction, PetAssetStatus, PetPlayback } from './petTypes'
 
 export interface PetClipRuntime {
@@ -12,6 +18,7 @@ export interface PetClipRuntime {
   durations?: number[]
   fps?: number
   loop: boolean
+  cells?: number[] | null
 }
 
 export interface PetFrameResult {
@@ -118,6 +125,32 @@ export function resolvePetReverseFrame(
   return { frame: 0, ended: true, remainingMs: 0 }
 }
 
+/** Plays the steps once, or repeats them from `loopFrom` when it is given. */
+export function resolvePetSteps(
+  steps: readonly PetClipStep[],
+  elapsedMs: number,
+  loopFrom: number | null,
+): PetFrameResult {
+  const total = (list: readonly PetClipStep[]) =>
+    list.reduce((sum, step) => sum + step.durationMs, 0)
+  let remaining = Math.max(0, elapsedMs)
+  let queue = steps
+  if (loopFrom !== null) {
+    const intro = total(steps.slice(0, loopFrom))
+    if (remaining >= intro) {
+      queue = steps.slice(loopFrom)
+      remaining = (remaining - intro) % total(queue)
+    }
+  }
+  for (const step of queue) {
+    if (remaining < step.durationMs) {
+      return { frame: step.frame, ended: false, remainingMs: step.durationMs - remaining }
+    }
+    remaining -= step.durationMs
+  }
+  return { frame: queue[queue.length - 1].frame, ended: true, remainingMs: 0 }
+}
+
 export class PetFramePlayer {
   elapsedMs = 0
   action: string | null = null
@@ -126,6 +159,8 @@ export class PetFramePlayer {
   private currentPlayback: PetPlayback = 'loop'
   private reverseStartFrame = 0
   private currentFrame = 0
+  private steps: PetClipStep[] = []
+  private loopFrom: number | null = null
 
   select(
     action: string,
@@ -152,6 +187,21 @@ export class PetFramePlayer {
       ),
     )
     this.currentFrame = this.currentPlayback === 'reverseOnce' ? this.reverseStartFrame : 0
+    this.steps = []
+    this.loopFrom = null
+    if (this.currentPlayback === 'rest' && isPetRestAction(action)) {
+      const rest = resolvePetRestSteps(action, clip, startFrame)
+      this.steps = rest.steps
+      this.loopFrom = rest.loopFrom
+      this.currentFrame = rest.steps[0].frame
+    } else if (this.currentPlayback === 'rise' && isPetRestAction(action)) {
+      // 起身的第一格留着当前画面，已经站着时也有东西可播
+      this.currentFrame = startFrame ?? 0
+      this.steps = [
+        { frame: this.currentFrame, durationMs: 0 },
+        ...resolvePetRiseSteps(action, clip, this.currentFrame),
+      ]
+    }
     this.elapsedMs = 0
     this.playing = true
   }
@@ -163,16 +213,22 @@ export class PetFramePlayer {
     if (!this.currentClip || !this.action) {
       return { frame: 0, ended: false, remainingMs: Number.POSITIVE_INFINITY }
     }
-    const result =
-      this.currentPlayback === 'reverseOnce'
-        ? resolvePetReverseFrame(this.currentClip, this.elapsedMs, this.reverseStartFrame)
-        : resolvePetFrame(
-            this.currentClip,
-            this.elapsedMs,
-            this.currentPlayback === 'loop',
-          )
+    const result = this.resolveFrame(this.currentClip)
     this.currentFrame = result.frame
     return result
+  }
+
+  private resolveFrame(clip: PetClipRuntime): PetFrameResult {
+    if (this.steps.length > 0) return resolvePetSteps(this.steps, this.elapsedMs, this.loopFrom)
+    if (this.currentPlayback === 'reverseOnce') {
+      return resolvePetReverseFrame(clip, this.elapsedMs, this.reverseStartFrame)
+    }
+    return resolvePetFrame(clip, this.elapsedMs, this.currentPlayback === 'loop')
+  }
+
+  /** The frame to draw right now, before the next tick. */
+  get frame(): number {
+    return this.currentFrame
   }
 
   get loop(): boolean {

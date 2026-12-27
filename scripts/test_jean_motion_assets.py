@@ -188,6 +188,19 @@ class AssetsTest(unittest.TestCase):
                 name = f'{action}.{kind}.webp'
                 self.assertEqual((RUNTIME_ROOT / name).read_bytes(), (ROOT / 'assets' / name).read_bytes())
 
+    def test_sitting_can_continue_straight_into_lying_down(self):
+        # petRestCore.ts switches sheets on this pose while Jean rests.
+        def cell(name, index):
+            columns = EXPECTED[name][1]
+            with Image.open(RUNTIME_ROOT / f'{name}.sheet.webp') as sheet:
+                left, top = index % columns * 256, index // columns * 256
+                return np.asarray(sheet.convert('RGBA').crop((left, top, left + 256, top + 256)))
+
+        seated, passing = cell('sit', 13).astype(int), cell('sleep', 11).astype(int)
+        visible = np.maximum(seated[..., 3], passing[..., 3]) > 8
+        changed = np.abs(seated - passing).max(axis=2) > 24
+        self.assertLess(changed[visible].mean(), .01)
+
     def test_sleep_key_poses_have_natural_head_contours(self):
         """A grid-boundary cut creates an unnaturally wide flat alpha top."""
         clip = {'columns': 4}

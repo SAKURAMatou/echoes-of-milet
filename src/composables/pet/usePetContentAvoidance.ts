@@ -4,6 +4,7 @@ import {
   resolvePetContentPosition,
   type PetContentRect,
   type PetEdgeInsets,
+  type PetPoint,
   type PetViewportBox,
 } from './petGeometryCore'
 
@@ -36,13 +37,14 @@ function visibleElements(selector: string) {
 
 /**
  * Preserve the avatar's touch target while giving titles, forms and map controls
- * priority. Moves are temporary: the visitor's own position stays in
- * `state.anchor` and is restored as soon as nothing covers it.
+ * priority. Moves are temporary: `home` (the visitor's own position, or the
+ * screen edge while collapsed) is restored as soon as nothing covers it.
  */
 export function usePetContentAvoidance(
   pet: PetHostApi,
   geometry: () => {
     mobile: boolean
+    home: PetPoint
     size: number
     viewport: PetViewportBox
     insets: PetEdgeInsets
@@ -71,7 +73,7 @@ export function usePetContentAvoidance(
     window.clearTimeout(timer)
     timer = 0
     if (!mounted) return
-    const { mobile, size, viewport, insets } = geometry()
+    const { mobile, home, size, viewport, insets } = geometry()
     if (!mobile || pet.state.route.mode === 'hidden') {
       resume()
       return
@@ -83,7 +85,7 @@ export function usePetContentAvoidance(
     }
     const current = pet.state.position
     const next = resolvePetContentPosition({
-      home: pet.state.anchor,
+      home,
       current,
       size,
       viewport,

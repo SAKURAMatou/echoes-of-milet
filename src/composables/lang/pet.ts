@@ -1,5 +1,5 @@
 import type { PetQuickMenuKey } from '@/config/pet'
-import type { PetSpeechKey, PetSpeechMessage } from '@/composables/pet/petTypes'
+import type { PetSpeechKey, PetSpeechMessage, PetTopicSpeechKey } from '@/composables/pet/petTypes'
 import { shortenPetSpeechTitle } from '@/composables/pet/petSpeechCore'
 
 export interface PetQuickMenuItemText {
@@ -10,6 +10,9 @@ export interface PetQuickMenuItemText {
 export interface PetQuickMenuText {
   menuLabel: string
   items: Record<PetQuickMenuKey, PetQuickMenuItemText>
+  /** 代替当前页的那一项 */
+  home: PetQuickMenuItemText
+  collapse: PetQuickMenuItemText
 }
 
 /** 活动可能是演出、音乐节或电视放送，措辞要都说得通 */
@@ -24,15 +27,19 @@ interface PetSpeechEventText {
 
 interface PetLocalizedText extends PetQuickMenuText {
   petButtonLabel: string
+  /** 收起后点小头像 */
+  expandLabel: string
   menuOpenHint: string
   menuCloseHint: string
   speech: Record<PetSpeechKey, string>
+  speechTopic: Record<PetTopicSpeechKey, (title: string) => string>
   speechEvent: PetSpeechEventText
 }
 
 export const PET_TEXT = {
   zh: {
     petButtonLabel: 'Jean 互动宠物',
+    expandLabel: '叫 Jean 回来',
     menuLabel: 'Jean 快捷入口',
     menuOpenHint: '已打开快捷入口',
     menuCloseHint: '已关闭快捷入口',
@@ -67,6 +74,14 @@ export const PET_TEXT = {
       anniversaryCake: '纪念日的蛋糕，我可以只闻一下。',
       anniversaryLively: '谢谢你来，热闹的日子我最喜欢了。',
     },
+    speechTopic: {
+      locationScent: (title) => `「${title}」的味道，我先记下了。`,
+      locationTakeMe: (title) => `哪天要去「${title}」的话，记得带上我。`,
+      locationWind: (title) => `「${title}」那边的风，会是什么味道呢？`,
+      liveNameWag: (title) => `「${title}」……光听名字，我的尾巴就摇起来了。`,
+      livePagesTogether: (title) => `「${title}」这一页，我陪你慢慢翻。`,
+      liveSitStill: (title) => `要是我也在「${title}」的现场，一定乖乖坐好。`,
+    },
     speechEvent: {
       today: (title) => `就是今天！「${title}」。我的耳朵已经竖起来了。`,
       tomorrow: (title) => `明天就是「${title}」了，我大概会睡不着。`,
@@ -81,9 +96,12 @@ export const PET_TEXT = {
       live: { label: '演出记录', hint: 'Live 演出记录' },
       pilgrimage: { label: '朝圣之旅', hint: 'milet 朝圣之旅' },
     },
+    home: { label: '返回主页', hint: '回到网站首页' },
+    collapse: { label: '收起 Jean', hint: '停到屏幕边上，点一下就回来' },
   },
   jp: {
     petButtonLabel: 'Jean インタラクティブペット',
+    expandLabel: 'Jean を呼び戻す',
     menuLabel: 'Jean クイックメニュー',
     menuOpenHint: 'クイックメニューを開きました',
     menuCloseHint: 'クイックメニューを閉じました',
@@ -118,6 +136,14 @@ export const PET_TEXT = {
       anniversaryCake: '記念日のケーキは、匂いだけでがまんするね。',
       anniversaryLively: '来てくれてありがとう。にぎやかな日が大好きなんだ。',
     },
+    speechTopic: {
+      locationScent: (title) => `「${title}」の匂い、ちゃんと覚えたよ。`,
+      locationTakeMe: (title) => `いつか「${title}」に行くなら、連れていってね。`,
+      locationWind: (title) => `「${title}」には、どんな風が吹いてるのかな。`,
+      liveNameWag: (title) => `「${title}」。名前を聞くだけで、しっぽが揺れちゃう。`,
+      livePagesTogether: (title) => `「${title}」のページ、一緒にゆっくりめくろう。`,
+      liveSitStill: (title) => `「${title}」の会場にいたら、ちゃんとおすわりしてるよ。`,
+    },
     speechEvent: {
       today: (title) => `今日だよ！「${title}」。もう耳が立っちゃってる。`,
       tomorrow: (title) => `明日は「${title}」だよ。今夜は眠れないかも。`,
@@ -132,12 +158,17 @@ export const PET_TEXT = {
       live: { label: 'ライブ', hint: 'ライブ記録' },
       pilgrimage: { label: '巡礼の旅', hint: 'milet 巡礼の旅' },
     },
+    home: { label: 'ホームへ', hint: 'サイトのトップに戻る' },
+    collapse: { label: 'しまう', hint: 'Jean を画面の端へ。押すと戻ってきます' },
   },
 } as const satisfies Record<'zh' | 'jp', PetLocalizedText>
 
 export function petSpeechText(lang: keyof typeof PET_TEXT, message: PetSpeechMessage): string {
   const text = PET_TEXT[lang]
   if (message.kind === 'line') return text.speech[message.key]
+  if (message.kind === 'topic') {
+    return text.speechTopic[message.key](shortenPetSpeechTitle(message.title))
+  }
   const { inDays, onThisPage } = message
   const event = text.speechEvent
   if (onThisPage) {
