@@ -509,12 +509,41 @@
                   <WallpaperSlider
                     v-model="activeZoom"
                     :label="text.zoom"
-                    :min="1"
-                    :max="4"
+                    :min="MIN_ZOOM"
+                    :max="MAX_ZOOM"
                     :step="0.01"
                     suffix="×"
                   />
                   <p class="text-[0.82rem] text-echo-muted">{{ text.gestureHint }}</p>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <WallpaperToolButton
+                      row
+                      icon="fill"
+                      :label="text.fitCover"
+                      @click="fitActive(false)"
+                    />
+                    <WallpaperToolButton
+                      row
+                      icon="photo"
+                      :label="text.fitWhole"
+                      @click="fitActive(true)"
+                    />
+                  </div>
+                  <fieldset v-if="activeExposed">
+                    <legend class="mb-2 text-[0.86rem]">{{ text.spare.title }}</legend>
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        v-for="item in ['blur', 'backdrop'] as const"
+                        :key="item"
+                        type="button"
+                        :class="chipClass((active.placement.spare ?? 'blur') === item)"
+                        :aria-pressed="(active.placement.spare ?? 'blur') === item"
+                        @click="active.placement.spare = item"
+                      >
+                        {{ text.spare[item] }}
+                      </button>
+                    </div>
+                  </fieldset>
                   <WallpaperSlider
                     v-model="active.placement.tilt"
                     :label="text.tilt"
@@ -1085,6 +1114,13 @@ import {
   placePhoto,
   WALLPAPER_SIZES,
   zoomPhoto,
+  dragPhoto,
+  fitPhoto,
+  isExposed,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  startDrag,
+  type PhotoDrag,
 } from '@/composables/wallpaper/layouts'
 import {
   averageTone,
@@ -1200,6 +1236,8 @@ const mode = ref<WallpaperMode>('grid')
 /** 占满整个窗口编辑，只在电脑上提供 */
 const expanded = ref(false)
 const overlayDragging = ref(false)
+/** 正在拖动或双指缩放格子里的照片 */
+const draggingPhoto = ref(false)
 const format = ref<WallpaperFormat>('image/jpeg')
 const activeTab = ref<(typeof TABS)[WallpaperMode][number]>('photos')
 const activePreset = ref<WallpaperPresetId | null>('plain')
@@ -1416,8 +1454,14 @@ const activeZoom = computed({
   get: () => active.value?.placement.zoom ?? 1,
   set: (value) => {
     const rect = rects.value[activeIndex.value]
-    if (active.value && rect) zoomPhoto(active.value, rect, value / active.value.placement.zoom)
+    // 滑到 1 附近时停在刚好铺满的位置
+    const zoom = Math.abs(value - 1) < 0.04 ? 1 : value
+    if (active.value && rect) zoomPhoto(active.value, rect, zoom / active.value.placement.zoom)
   },
+})
+const activeExposed = computed(() => {
+  const rect = rects.value[activeIndex.value]
+  return Boolean(active.value && rect && isExposed(placePhoto(active.value, rect)))
 })
 
 function chipClass(selected = false) {
@@ -1438,11 +1482,14 @@ let frame = 0
 let disposed = false
 const layerCache = new Map<string, { key: string; layers: PhotoLayers }>()
 const stickerCache = new LayerImageCache()
+/** 跟着处理好的照片走，照片重新处理后自动失效 */
+let softCache = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>()
 
 function getRenderer() {
   if (!renderer || renderer.lost) {
     renderer = new PhotoEffectRenderer()
     layerCache.clear()
+    softCache = new WeakMap()
     stickerCache.clear()
     backdropCache = null
     textureCache = null
@@ -1538,7 +1585,14 @@ function draw() {
       settings,
       placeholder: !editable.value,
       watermark: screenPreview.value && editable.value,
+      dragging: draggingPhoto.value ? active.value : null,
       imageOf: (sticker, drawnEdge) => stickerCache.get(effects, sticker, drawnEdge),
+      blur: (source) => effects.blurImage(source, 100),
+      softOf: (base) => {
+        const soft = softCache.get(base) ?? effects.soften(base)
+        softCache.set(base, soft)
+        return soft
+      },
       layersOf: (photo) => {
         // 拖动和换版式不会改变单张照片的效果，命中缓存就不用重算
         const key = JSON.stringify([photo.effect, photo.maskVersion, targetKey])
@@ -1561,7 +1615,17 @@ function schedule() {
 }
 
 watch(
-  [photos, stickers, tiles, textureImage, settings, stage, activeLayout, screenPreview],
+  [
+    photos,
+    stickers,
+    tiles,
+    textureImage,
+    settings,
+    stage,
+    activeLayout,
+    screenPreview,
+    draggingPhoto,
+  ],
   schedule,
   { deep: true },
 )
@@ -2076,6 +2140,11 @@ function recenter() {
   if (!active.value) return
   active.value.placement = createPlacement()
   frameAt(activeIndex.value)
+}
+
+function fitActive(whole: boolean) {
+  const rect = rects.value[activeIndex.value]
+  if (active.value && rect) fitPhoto(active.value, rect, whole)
 }
 
 function rotateActive() {
@@ -2624,6 +2693,14 @@ let twist = 0
 /** 拖动时没有吸附的位置，离开对齐线后能继续跟手 */
 let loose = { x: 0, y: 0 }
 const guides = shallowRef<SnapGuide[]>([])
+/** 照片拖到格子边缘后，再拖这么远（屏幕像素）才会移出去，避免不小心露底 */
+const EDGE_HOLD = 28
+/** 缩小到刚好铺满时停住；双指再捏拢一成、滚轮停一下再滚，才继续缩小 */
+const ZOOM_HOLD = 0.9
+const WHEEL_PAUSE = 250
+let photoDrag: PhotoDrag | null = null
+let pinchZoom: number | null = null
+let wheelStop = 0
 
 function stagePoint(event: MouseEvent) {
   const box = stageRef.value!.getBoundingClientRect()
@@ -2665,6 +2742,7 @@ function onPointerDown(event: PointerEvent) {
     else if (index >= 0) emptyCell.value = index
   }
   pointers.set(event.pointerId, point)
+  photoDrag = pinchZoom = null
 }
 
 function moveSticker(
@@ -2715,6 +2793,7 @@ function onPointerMove(event: PointerEvent) {
   const point = stagePoint(event)
   const dx = point.x - previous.x
   const dy = point.y - previous.y
+  if (dx || dy) draggingPhoto.value = true
   if (pointers.size >= 2) {
     const other = [...pointers].find(([id]) => id !== event.pointerId)![1]
     const before = Math.hypot(previous.x - other.x, previous.y - other.y)
@@ -2722,16 +2801,24 @@ function onPointerMove(event: PointerEvent) {
     panPhoto(active.value, rect, dx / 2, dy / 2)
     if (before > 0) {
       const focus = { x: (point.x + other.x) / 2, y: (point.y + other.y) / 2 }
-      zoomPhoto(active.value, rect, after / before, focus.x, focus.y)
+      const { zoom } = active.value.placement
+      pinchZoom = ((pinchZoom ?? (zoom < 1 ? zoom * ZOOM_HOLD : zoom)) * after) / before
+      pinchZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM * ZOOM_HOLD, pinchZoom))
+      const next = pinchZoom >= 1 ? pinchZoom : Math.min(1, pinchZoom / ZOOM_HOLD)
+      zoomPhoto(active.value, rect, next / zoom, focus.x, focus.y)
     }
   } else if (dx || dy) {
-    panPhoto(active.value, rect, dx, dy)
+    const hold = EDGE_HOLD / stage.value.scale
+    photoDrag ??= startDrag(active.value, rect, hold)
+    dragPhoto(active.value, rect, photoDrag, dx, dy, hold)
   }
   pointers.set(event.pointerId, point)
 }
 
 function onPointerEnd(event: PointerEvent) {
   pointers.delete(event.pointerId)
+  photoDrag = pinchZoom = null
+  if (!pointers.size) draggingPhoto.value = false
   guides.value = []
 }
 
@@ -2753,7 +2840,17 @@ function onWheel(event: WheelEvent) {
   if (!point || !photo) return
   event.preventDefault()
   selectPhoto(index)
-  zoomPhoto(photo, rects.value[index], Math.exp(-event.deltaY * 0.0012), point.x, point.y)
+  const { zoom } = photo.placement
+  let factor = Math.exp(-event.deltaY * 0.0012)
+  if (factor < 1 && event.timeStamp - wheelStop < WHEEL_PAUSE) {
+    wheelStop = event.timeStamp
+    return
+  }
+  if (zoom > 1 && zoom * factor < 1) {
+    factor = 1 / zoom
+    wheelStop = event.timeStamp
+  }
+  zoomPhoto(photo, rects.value[index], factor, point.x, point.y)
 }
 
 /* ---------- 导出 ---------- */

@@ -1,3 +1,4 @@
+import { MAX_PLACE, MAX_ZOOM, MIN_ZOOM } from './layouts'
 import { countCells, swapCells } from './cells'
 import { resolveCells } from './dividers'
 import {
@@ -377,13 +378,14 @@ const RANGES: Record<string, Range> = {
   size: [6, 600],
   rotation: [-180, 180],
   spacing: [0, 120],
-  zoom: [1, 4],
+  zoom: [MIN_ZOOM, MAX_ZOOM],
   tilt: [-45, 45],
 }
 const OPTIONS: Record<string, readonly string[]> = {
   backdropMode: ['color', 'gradient', 'photo', 'tiles'],
   texture: ['none', 'image', 'marble', 'paper', 'crumple', 'linen', 'plaster', 'film', 'leak'],
   textureScope: ['backdrop', 'all'],
+  spare: ['blur', 'backdrop'],
   textureBlend: ['hard-light', 'soft-light', 'multiply', 'screen'],
   background: ['original', 'blur', 'mono', 'dim', 'color', 'gradient'],
   blend: [
@@ -510,7 +512,10 @@ export function parseDesign(value: unknown): WallpaperDesign | null {
         required: slot.required !== false,
         effect: read(slot.effect, createEffect()),
         placement: {
-          ...read(slot.placement, createPlacement(), { x: [-1, 1], y: [-1, 1] }),
+          ...read(slot.placement, createPlacement(), {
+            x: [-MAX_PLACE, MAX_PLACE],
+            y: [-MAX_PLACE, MAX_PLACE],
+          }),
           quarter: [0, 90, 180, 270].includes(quarter) ? quarter : 0,
         },
         print: readPrint(slot.print),

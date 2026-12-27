@@ -266,3 +266,17 @@ test('同一设计重复保存只留一份并保留名字；超出数量先清�
   assert.equal(list[0].id, 'd39')
   assert.ok(list.some(({ name }) => name === '巡演'))
 })
+
+test('移出格子的照片：自己的设计能还原位置，超出范围的数值会收回来', () => {
+  const moved = photo('a')
+  Object.assign(moved.placement, { x: 1.8, y: -2.2, zoom: 0.5, spare: 'backdrop' })
+  const design = captureDesign(source({ photos: [moved, photo('b'), photo('c')] }))
+  const { placement } = parseDesign(JSON.parse(JSON.stringify(design)))!.slots[0]
+  assert.deepEqual(
+    [placement.x, placement.y, placement.zoom, placement.spare],
+    [1.8, -2.2, 0.5, 'backdrop'],
+  )
+  Object.assign(design.slots[0].placement, { x: 99, zoom: 0, spare: 'x' })
+  const fixed = parseDesign(JSON.parse(JSON.stringify(design)))!.slots[0].placement
+  assert.deepEqual([fixed.x, fixed.zoom, fixed.spare], [2.5, 0.2, 'blur'])
+})

@@ -48,7 +48,10 @@ const zh = {
   moveLater: '往后移',
   remove: '移除',
   recenter: '重新构图',
-  gestureHint: '点选照片后可拖动；双指或滚轮缩放。',
+  gestureHint: '点选照片后可拖动；拖到边缘后再继续拖，可以移出格子。双指或滚轮缩放。',
+  fitCover: '铺满格子',
+  fitWhole: '显示整张',
+  spare: { title: '空出的地方', blur: '照片模糊', backdrop: '露出背景' },
   zoom: '照片缩放',
   needPhoto: '添加照片后可以调整。',
   presets: {
@@ -440,7 +443,11 @@ const ja: WallpaperText = {
   moveLater: '後ろへ',
   remove: '削除',
   recenter: '構図を戻す',
-  gestureHint: '写真を選んでドラッグで移動、ピンチやホイールで拡大できます。',
+  gestureHint:
+    '写真を選んでドラッグで移動。端で止まったあと、さらにドラッグすると枠の外へ動かせます。ピンチやホイールで拡大・縮小できます。',
+  fitCover: '枠いっぱいに',
+  fitWhole: '全体を表示',
+  spare: { title: '空いた部分', blur: '写真のぼかし', backdrop: '背景を見せる' },
   zoom: '写真の拡大',
   needPhoto: '写真を追加すると調整できます。',
   presets: {

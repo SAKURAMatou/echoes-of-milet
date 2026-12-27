@@ -117,12 +117,43 @@ export interface PlacedPhoto {
   height: number
   angle: number
   flip: boolean
-  /** 照片坐标系里的可移动距离，拖动时换算用 */
-  slackX: number
-  slackY: number
+  /** 照片坐标系里相对格子中心的偏移，拖动时换算用 */
+  offsetX: number
+  offsetY: number
+  /** 格子投影到照片坐标系里的尺寸 */
+  needX: number
+  needY: number
 }
 
-/** 旋转后的照片仍然铺满格子：把格子投影到照片坐标系里，按投影尺寸计算缩放 */
+export const MIN_ZOOM = 0.2
+export const MAX_ZOOM = 4
+/** 拖得再远也留这么多在格子里，不会找不到照片 */
+const KEEP_VISIBLE = 0.25
+/** 位置数值的上限，由 KEEP_VISIBLE 决定 */
+export const MAX_PLACE = 1 + 2 * (1 - KEEP_VISIBLE)
+
+const clampTo = (value: number, limit: number) => Math.min(limit, Math.max(-limit, value))
+const slackOf = (size: number, need: number) => Math.max(0, (size - need) / 2)
+/** 照片边缘与格子边缘对齐时的偏移；照片比格子大时是铺满的极限，比格子小时是完整露出的极限 */
+const edgeOf = (size: number, need: number) => Math.abs(size - need) / 2
+const limitOf = (size: number, need: number) =>
+  (need + size) / 2 - KEEP_VISIBLE * Math.min(need, size)
+
+function offsetFrom(value: number, size: number, need: number) {
+  const inside = clampTo(value, 1)
+  const offset = inside * slackOf(size, need) + ((value - inside) * need) / 2
+  return clampTo(offset, limitOf(size, need))
+}
+
+function valueFrom(offset: number, previous: number, size: number, need: number) {
+  const slack = slackOf(size, need)
+  const beyond = Math.abs(offset) - slack
+  if (beyond > 0.01) return Math.sign(offset) * (1 + (beyond * 2) / need)
+  // 这个方向刚好贴合、没有余量时保留原来的位置，换版式后还能用上
+  return slack > 0.5 ? clampTo(offset / slack, 1) : clampTo(previous, 1)
+}
+
+/** 缩放为 1 时旋转后的照片刚好铺满格子：把格子投影到照片坐标系里，按投影尺寸计算 */
 export function placePhoto(photo: WallpaperPhoto, cell: WallpaperRect): PlacedPhoto {
   const { placement, source } = photo
   const angle = ((placement.quarter + placement.tilt) * Math.PI) / 180
@@ -133,10 +164,8 @@ export function placePhoto(photo: WallpaperPhoto, cell: WallpaperRect): PlacedPh
   const scale = Math.max(needWidth / source.width, needHeight / source.height) * placement.zoom
   const width = source.width * scale
   const height = source.height * scale
-  const slackX = Math.max(0, (width - needWidth) / 2)
-  const slackY = Math.max(0, (height - needHeight) / 2)
-  const offsetX = placement.x * slackX
-  const offsetY = placement.y * slackY
+  const offsetX = offsetFrom(placement.x, width, needWidth)
+  const offsetY = offsetFrom(placement.y, height, needHeight)
   return {
     centerX: cell.x + cell.width / 2 + offsetX * cos - offsetY * sin,
     centerY: cell.y + cell.height / 2 + offsetX * sin + offsetY * cos,
@@ -144,9 +173,18 @@ export function placePhoto(photo: WallpaperPhoto, cell: WallpaperRect): PlacedPh
     height,
     angle,
     flip: placement.flip,
-    slackX,
-    slackY,
+    offsetX,
+    offsetY,
+    needX: needWidth,
+    needY: needHeight,
   }
+}
+
+/** 照片没有盖住整个格子 */
+export function isExposed({ width, height, offsetX, offsetY, needX, needY }: PlacedPhoto) {
+  return (
+    Math.abs(offsetX) > (width - needX) / 2 + 0.5 || Math.abs(offsetY) > (height - needY) / 2 + 0.5
+  )
 }
 
 /** 照片上的一点（0–1 比例）落在画布的哪里 */
@@ -167,16 +205,79 @@ function canvasToPhoto(placed: PlacedPhoto, x: number, y: number) {
   return { u: localX / placed.width + 0.5, v: (dy * cos - dx * sin) / placed.height + 0.5 }
 }
 
-const clampUnit = (value: number) => Math.min(1, Math.max(-1, value))
+function moveTo(photo: WallpaperPhoto, placed: PlacedPhoto, offsetX: number, offsetY: number) {
+  const { placement } = photo
+  const { width, height, needX, needY } = placed
+  placement.x = valueFrom(clampTo(offsetX, limitOf(width, needX)), placement.x, width, needX)
+  placement.y = valueFrom(clampTo(offsetY, limitOf(height, needY)), placement.y, height, needY)
+  placement.touched = true
+}
 
-/** 按画布像素平移，自动限制在可移动范围内 */
+function toLocal({ angle }: PlacedPhoto, dx: number, dy: number) {
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  return { x: dx * cos + dy * sin, y: dy * cos - dx * sin }
+}
+
+/** 移动后仍守住原来的边界：没露底的方向不会因此露底，已经拖出去的方向不受限制 */
+function shiftInside(
+  photo: WallpaperPhoto,
+  cell: WallpaperRect,
+  before: PlacedPhoto,
+  dx: number,
+  dy: number,
+) {
+  const now = placePhoto(photo, cell)
+  const step = toLocal(now, dx, dy)
+  const keep = (offset: number, was: number, size: number, need: number, oldSize: number) =>
+    Math.abs(was) <= edgeOf(oldSize, need) + 0.5 ? clampTo(offset, edgeOf(size, need)) : offset
+  moveTo(
+    photo,
+    now,
+    keep(now.offsetX + step.x, before.offsetX, now.width, now.needX, before.width),
+    keep(now.offsetY + step.y, before.offsetY, now.height, now.needY, before.height),
+  )
+}
+
+/** 按画布像素平移，不会让原本铺满的格子露底 */
 export function panPhoto(photo: WallpaperPhoto, cell: WallpaperRect, dx: number, dy: number) {
-  const { angle, slackX, slackY } = placePhoto(photo, cell)
-  const localX = dx * Math.cos(angle) + dy * Math.sin(angle)
-  const localY = dy * Math.cos(angle) - dx * Math.sin(angle)
-  if (slackX > 0.5) photo.placement.x = clampUnit(photo.placement.x + localX / slackX)
-  if (slackY > 0.5) photo.placement.y = clampUnit(photo.placement.y + localY / slackY)
-  photo.placement.touched = true
+  shiftInside(photo, cell, placePhoto(photo, cell), dx, dy)
+}
+
+/** 一次拖动中手指走过的位置，包含在边缘处被挡住的那一段 */
+export interface PhotoDrag {
+  x: number
+  y: number
+}
+
+/** hold 是边缘的阻尼：再多拖这么远（画布像素）照片才会离开边缘 */
+export function startDrag(photo: WallpaperPhoto, cell: WallpaperRect, hold: number): PhotoDrag {
+  const { width, height, offsetX, offsetY, needX, needY } = placePhoto(photo, cell)
+  const undo = (offset: number, edge: number) =>
+    Math.abs(offset) <= edge + 0.5 ? offset : offset + Math.sign(offset) * hold
+  return { x: undo(offsetX, edgeOf(width, needX)), y: undo(offsetY, edgeOf(height, needY)) }
+}
+
+export function dragPhoto(
+  photo: WallpaperPhoto,
+  cell: WallpaperRect,
+  drag: PhotoDrag,
+  dx: number,
+  dy: number,
+  hold: number,
+) {
+  const placed = placePhoto(photo, cell)
+  const step = toLocal(placed, dx, dy)
+  const settle = (raw: number, edge: number) =>
+    Math.abs(raw) <= edge ? raw : Math.sign(raw) * Math.max(edge, Math.abs(raw) - hold)
+  drag.x = clampTo(drag.x + step.x, limitOf(placed.width, placed.needX) + hold)
+  drag.y = clampTo(drag.y + step.y, limitOf(placed.height, placed.needY) + hold)
+  moveTo(
+    photo,
+    placed,
+    settle(drag.x, edgeOf(placed.width, placed.needX)),
+    settle(drag.y, edgeOf(placed.height, placed.needY)),
+  )
 }
 
 /** 以画布上的一点为中心缩放 */
@@ -187,10 +288,32 @@ export function zoomPhoto(
   focusX = cell.x + cell.width / 2,
   focusY = cell.y + cell.height / 2,
 ) {
-  const { u, v } = canvasToPhoto(placePhoto(photo, cell), focusX, focusY)
-  photo.placement.zoom = Math.min(4, Math.max(1, photo.placement.zoom * factor))
+  const before = placePhoto(photo, cell)
+  const { u, v } = canvasToPhoto(before, focusX, focusY)
+  photo.placement.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, photo.placement.zoom * factor))
   const after = photoToCanvas(placePhoto(photo, cell), u, v)
-  panPhoto(photo, cell, focusX - after.x, focusY - after.y)
+  shiftInside(photo, cell, before, focusX - after.x, focusY - after.y)
+}
+
+/** 铺满格子，或缩小到整张都看得见 */
+export function fitPhoto(photo: WallpaperPhoto, cell: WallpaperRect, whole: boolean) {
+  const { placement } = photo
+  if (whole) {
+    placement.x = placement.y = 0
+    const { width, height, angle } = placePhoto(photo, cell)
+    const cos = Math.abs(Math.cos(angle))
+    const sin = Math.abs(Math.sin(angle))
+    const scale = Math.min(
+      cell.width / (width * cos + height * sin),
+      cell.height / (width * sin + height * cos),
+    )
+    placement.zoom = Math.max(MIN_ZOOM, placement.zoom * scale)
+  } else {
+    placement.zoom = Math.max(1, placement.zoom)
+    placement.x = clampTo(placement.x, 1)
+    placement.y = clampTo(placement.y, 1)
+  }
+  placement.touched = true
 }
 
 /** 识别到人物后自动构图：头部和上半身放在格子中间偏上，斜切的格子按实际形状取中间 */

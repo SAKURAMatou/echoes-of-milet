@@ -112,9 +112,9 @@ export interface WallpaperSettings {
 }
 
 export interface WallpaperPlacement {
-  /** 1 表示刚好铺满格子 */
+  /** 1 表示刚好铺满格子，小于 1 时四周会空出来 */
   zoom: number
-  /** -1–1，在可移动范围内的位置 */
+  /** -1–1 是仍然铺满格子的范围；超出的部分以半个格子为单位，照片会移出格子边缘 */
   x: number
   y: number
   /** 0、90、180、270 */
@@ -122,6 +122,8 @@ export interface WallpaperPlacement {
   /** -45–45，在 quarter 基础上微调 */
   tilt: number
   flip: boolean
+  /** 照片没盖住的地方：用这张照片的模糊版补上，或露出背景。旧草稿没有这一项，按 blur 处理 */
+  spare: 'blur' | 'backdrop'
   /** 用户手动移动过之后，不再自动构图 */
   touched: boolean
 }
@@ -252,7 +254,7 @@ const FAST_FEATHER = 40
 const FINE_FEATHER = 90
 
 export function createPlacement(): WallpaperPlacement {
-  return { zoom: 1, x: 0, y: 0, quarter: 0, tilt: 0, flip: false, touched: false }
+  return { zoom: 1, x: 0, y: 0, quarter: 0, tilt: 0, flip: false, spare: 'blur', touched: false }
 }
 
 export function createEffect(): WallpaperEffect {
