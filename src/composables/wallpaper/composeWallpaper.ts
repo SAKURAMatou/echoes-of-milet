@@ -1,5 +1,5 @@
 import { popOutPath, resolveCells, type ResolvedCell } from './dividers'
-import { photoToCanvas, placePhoto, type PlacedPhoto } from './layouts'
+import { isExposed, photoToCanvas, placePhoto, type PlacedPhoto } from './layouts'
 import { averageTone, type PhotoEffectRenderer, type PhotoLayers } from './photoEffects'
 import { context2d, createCanvas } from './photoSource'
 import { drawLayer, renderLayerImage, type LayerImage } from './layerImage'
@@ -35,6 +35,8 @@ function getGrainTile() {
   return grainTile
 }
 
+type Canvas = HTMLCanvasElement
+
 function drawPlaced(
   context: CanvasRenderingContext2D,
   image: HTMLCanvasElement,
@@ -44,6 +46,145 @@ function drawPlaced(
   context.rotate(placed.angle)
   if (placed.flip) context.scale(-1, 1)
   context.drawImage(image, -placed.width / 2, -placed.height / 2, placed.width, placed.height)
+}
+
+/** 一个方向上依次是：前面空出的一段、照片本身、后面空出的一段；from 和 share 是取照片的哪一部分 */
+function spans(start: number, size: number, cellStart: number, cellSize: number) {
+  const before = start - cellStart
+  const after = cellStart + cellSize - start - size
+  const band = (gap: number) => Math.min(gap / size, 0.12)
+  return [
+    { middle: start - before / 2, length: before, from: 0, share: band(before), mirror: true },
+    { middle: start + size / 2, length: size, from: 0, share: 1, mirror: false },
+    {
+      middle: start + size + after / 2,
+      length: after,
+      from: 1 - band(after),
+      share: band(after),
+      mirror: true,
+    },
+  ].filter(({ length }) => length > 0)
+}
+
+/** 照片露出的边缘不透明、往里渐渐透明的一张遮罩，铺满照片使用 */
+function fadeMask(drawn: PlacedPhoto) {
+  const { width, height, needX, needY, offsetY } = drawn
+  const offsetX = drawn.flip ? -drawn.offsetX : drawn.offsetX
+  const canvas = createCanvas(256, 256)
+  const mask = context2d(canvas)
+  const most = Math.min(needX, needY) * 0.1
+  const fade = (gap: number, size: number, from: [number, number], to: [number, number]) => {
+    // 刚露出一点时只淡出一点，拖动过程中不会突然变样
+    const reach = Math.min(most, gap, size * 0.3) / size
+    if (gap <= 0.5) return
+    const gradient = mask.createLinearGradient(
+      from[0] * 256,
+      from[1] * 256,
+      (from[0] + (to[0] - from[0]) * reach) * 256,
+      (from[1] + (to[1] - from[1]) * reach) * 256,
+    )
+    gradient.addColorStop(0, 'rgba(0, 0, 0, 1)')
+    gradient.addColorStop(0.5, 'rgba(0, 0, 0, 0.45)')
+    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    mask.fillStyle = gradient
+    mask.fillRect(0, 0, 256, 256)
+  }
+  const gapX = (needX - width) / 2
+  const gapY = (needY - height) / 2
+  fade(gapX + offsetX, width, [0, 0], [1, 0])
+  fade(gapX - offsetX, width, [1, 0], [0, 0])
+  fade(gapY + offsetY, height, [0, 0], [0, 1])
+  fade(gapY - offsetY, height, [0, 1], [0, 0])
+  return canvas
+}
+
+/** 出框的人物在照片边缘处本来是切断的，露出来时让它淡出 */
+function fadeOut(layer: Canvas, drawn: PlacedPhoto) {
+  const canvas = createCanvas(layer.width, layer.height)
+  const context = context2d(canvas)
+  context.drawImage(layer, 0, 0)
+  const mask = fadeMask(drawn)
+  context.globalCompositeOperation = 'destination-out'
+  context.drawImage(mask, 0, 0, canvas.width, canvas.height)
+  mask.width = mask.height = 0
+  return canvas
+}
+
+/**
+ * 照片没盖住格子时垫在下面的一层，范围正好是格子（照片坐标系，已旋转）。
+ * 照片背景换成了纯色或渐变就直接延伸颜色，其余从照片边缘往外延伸再模糊。
+ */
+function spareOf(photo: WallpaperPhoto, drawn: PlacedPhoto, input: ComposeInput, base: Canvas) {
+  const { background, color, color2 } = photo.effect
+  const { width, height, needX, needY, offsetY } = drawn
+  // 翻转后的画面左右相反
+  const offsetX = drawn.flip ? -drawn.offsetX : drawn.offsetX
+  const left = -needX / 2 - offsetX
+  const top = -needY / 2 - offsetY
+  const replaced = photo.mask && (background === 'color' || background === 'gradient')
+  const scale = 240 / Math.max(needX, needY)
+  const plate = createCanvas(
+    Math.max(2, Math.round(needX * scale)),
+    Math.max(2, Math.round(needY * scale)),
+  )
+  const paint = context2d(plate)
+  paint.scale(plate.width / needX, plate.height / needY)
+  paint.translate(-left, -top)
+  if (replaced) {
+    const gradient = paint.createLinearGradient(0, -height / 2, 0, height / 2)
+    gradient.addColorStop(0, color)
+    gradient.addColorStop(1, background === 'gradient' ? color2 : color)
+    paint.fillStyle = gradient
+    paint.fillRect(left, top, needX, needY)
+  } else {
+    // 最靠边的一条镜像后拉伸出去：颜色和照片边缘接得上，又不会再出现一个人
+    const image = input.softOf(base)
+    for (const y of spans(-height / 2, height, top, needY)) {
+      for (const x of spans(-width / 2, width, left, needX)) {
+        paint.save()
+        paint.translate(x.middle, y.middle)
+        paint.scale(x.mirror ? -1 : 1, y.mirror ? -1 : 1)
+        paint.drawImage(
+          image,
+          x.from * image.width,
+          y.from * image.height,
+          x.share * image.width,
+          y.share * image.height,
+          // 多画一点，避免相邻两块之间露出细缝
+          -x.length / 2 - 1 / scale,
+          -y.length / 2 - 1 / scale,
+          x.length + 2 / scale,
+          y.length + 2 / scale,
+        )
+        paint.restore()
+      }
+    }
+  }
+  const soft = replaced ? plate : input.blur(plate)
+  if (soft !== plate) plate.width = plate.height = 0
+
+  const edge = () => {
+    const canvas = createCanvas(256, 256)
+    const context = context2d(canvas)
+    const [unitX, unitY] = [soft.width / needX, soft.height / needY]
+    context.drawImage(
+      soft,
+      (-width / 2 - left) * unitX,
+      (-height / 2 - top) * unitY,
+      width * unitX,
+      height * unitY,
+      0,
+      0,
+      256,
+      256,
+    )
+    const keep = fadeMask(drawn)
+    context.globalCompositeOperation = 'destination-in'
+    context.drawImage(keep, 0, 0)
+    keep.width = keep.height = 0
+    return canvas
+  }
+  return { soft, left, top, edge }
 }
 
 function backdropGradient(
@@ -105,6 +246,12 @@ export interface ComposeInput {
   watermark?: boolean
   layersOf: (photo: WallpaperPhoto, drawnEdge: number) => PhotoLayers
   imageOf: (sticker: WallpaperSticker, drawnEdge: number) => LayerImage
+  /** 处理好的照片的模糊版，照片没盖住格子时用；由调用方缓存和释放 */
+  softOf: (base: HTMLCanvasElement) => HTMLCanvasElement
+  /** 强模糊一张小图，返回新的画布 */
+  blur: (source: HTMLCanvasElement) => HTMLCanvasElement
+  /** 正在拖动的照片：格子外的部分画成半透明，方便找要显示的内容 */
+  dragging?: WallpaperPhoto | null
 }
 
 /** 预览和导出共用同一套绘制逻辑，只是画布尺寸不同 */
@@ -152,7 +299,34 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
     if (photo) {
       const drawn = placePhoto(photo, cell)
       const layers = layersOf(photo, Math.max(drawn.width, drawn.height))
+      const spare =
+        photo.placement.spare !== 'backdrop' && isExposed(drawn)
+          ? spareOf(photo, drawn, input, layers.base)
+          : null
+      if (spare) {
+        context.save()
+        context.translate(drawn.centerX, drawn.centerY)
+        context.rotate(drawn.angle)
+        if (drawn.flip) context.scale(-1, 1)
+        // 多画一像素，盖住格子边缘的半透明过渡
+        context.drawImage(
+          spare.soft,
+          spare.left - 1,
+          spare.top - 1,
+          drawn.needX + 2,
+          drawn.needY + 2,
+        )
+        context.restore()
+      }
+      context.save()
       drawPlaced(context, layers.base, drawn)
+      context.restore()
+      if (spare) {
+        const edge = spare.edge()
+        drawPlaced(context, edge, drawn)
+        edge.width = edge.height = 0
+        spare.soft.width = spare.soft.height = 0
+      }
       if (layers.subject) floating.push({ layer: layers.subject, photo, cell })
     } else if (input.placeholder) {
       context.fillStyle = 'rgba(96, 113, 122, 0.16)'
@@ -160,6 +334,19 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
     }
     context.restore()
   })
+
+  const held = photos.findIndex((photo) => photo.id === input.dragging?.id)
+  if (cells[held]) {
+    const drawn = placePhoto(photos[held], cells[held])
+    const outside = new Path2D()
+    outside.rect(0, 0, width, height)
+    outside.addPath(new Path2D(cells[held].path))
+    context.save()
+    context.clip(outside, 'evenodd')
+    context.globalAlpha = 0.35
+    drawPlaced(context, layersOf(photos[held], Math.max(drawn.width, drawn.height)).base, drawn)
+    context.restore()
+  }
 
   // 所有格子画完后再画出框人物，才能压在相邻照片上面；下沿仍然收在自己的格子里
   for (const { layer, photo, cell } of floating) {
@@ -178,8 +365,11 @@ export function composeWallpaper(canvas: HTMLCanvasElement, input: ComposeInput)
     context.translate(anchorX, anchorY)
     context.scale(scale, scale)
     context.translate(-anchorX, -anchorY)
-    drawPlaced(context, layer, drawn)
+    const faded = photo.placement.spare !== 'backdrop' && isExposed(drawn)
+    const figure = faded ? fadeOut(layer, drawn) : layer
+    drawPlaced(context, figure, drawn)
     context.restore()
+    if (faded) figure.width = figure.height = 0
   }
 
   for (const sticker of stickers) {
@@ -228,7 +418,10 @@ export type WallpaperFormat = 'image/png' | 'image/jpeg'
 
 export async function exportWallpaper(
   renderer: PhotoEffectRenderer,
-  input: Omit<ComposeInput, 'layersOf' | 'imageOf' | 'backdrop' | 'texture' | 'watermark'> & {
+  input: Omit<
+    ComposeInput,
+    'layersOf' | 'imageOf' | 'softOf' | 'blur' | 'dragging' | 'backdrop' | 'texture' | 'watermark'
+  > & {
     tiles: WallpaperTile[]
     textureImage: WallpaperTile | null
   },
@@ -237,6 +430,7 @@ export async function exportWallpaper(
   await loadWatermarkFonts()
   const canvas = createCanvas(input.width, input.height)
   const temporary: PhotoLayers[] = []
+  const softened = new Map<HTMLCanvasElement, HTMLCanvasElement>()
   let current: { source: HTMLCanvasElement; image: LayerImage } | null = null
   const release = () => {
     if (current && current.image.canvas !== current.source) {
@@ -268,6 +462,12 @@ export async function exportWallpaper(
         temporary.push(layers)
         return layers
       },
+      blur: (source) => renderer.blurImage(source, 100),
+      softOf: (base) => {
+        let soft = softened.get(base)
+        if (!soft) softened.set(base, (soft = renderer.soften(base)))
+        return soft
+      },
       imageOf: (sticker, drawnEdge) => {
         // 逐层生成并在画完后立即释放，十几层大图不会同时占用内存
         release()
@@ -284,6 +484,7 @@ export async function exportWallpaper(
     release()
     if (backdrop) backdrop.width = backdrop.height = 0
     if (texture) texture.width = texture.height = 0
+    for (const soft of softened.values()) soft.width = soft.height = 0
     for (const { base, subject } of temporary) {
       base.width = base.height = 0
       if (subject) subject.width = subject.height = 0

@@ -340,9 +340,26 @@ export class PhotoEffectRenderer {
 
   /** 整张照片的模糊版，用来填满壁纸的空白处 */
   blurredBackdrop(photo: WallpaperPhoto, strength: number) {
+    return this.blurImage(photo.preview, strength)
+  }
+
+  /** 已经调好色的照片的模糊版，用来补上格子里空出的地方。先缩小，预览和导出的结果才一致 */
+  soften(base: HTMLCanvasElement) {
+    const scale = Math.min(1, 480 / Math.max(base.width, base.height))
+    const small = createCanvas(
+      Math.max(1, Math.round(base.width * scale)),
+      Math.max(1, Math.round(base.height * scale)),
+    )
+    small.getContext('2d')?.drawImage(base, 0, 0, small.width, small.height)
+    const output = this.blurImage(small, 60)
+    small.width = small.height = 0
+    return output
+  }
+
+  blurImage(source: HTMLCanvasElement, strength: number) {
     const { gl, canvas } = this
-    this.upload(0, this.photoTexture, photo.preview)
-    const { width, height } = this.blurPhoto(photo.preview, blurSigma(strength), false)
+    this.upload(0, this.photoTexture, source)
+    const { width, height } = this.blurPhoto(source, blurSigma(strength), false)
     canvas.width = width
     canvas.height = height
     const uniform = this.use('copy')
