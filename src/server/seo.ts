@@ -68,6 +68,7 @@ function collectionMeta(
   jaTitle: string,
   zhDescription: string,
   jaDescription: string,
+  ogImg?: string,
 ): SeoMeta {
   return {
     content: {
@@ -84,7 +85,7 @@ function collectionMeta(
         imageAlt: jaTitle,
       },
     },
-    image: '/echoes-of-milet-OG.webp',
+    image: ogImg || '/background/eom-og-2.webp',
     canonicalPath: path,
     schemaType: 'CollectionPage',
   }
@@ -131,6 +132,7 @@ const seoMap: Record<SeoKey, SeoMeta> = {
     'milet 活動年表',
     '沿时间线浏览 milet 的作品发布、演出与活动记录，回顾不同阶段的重要节点，并通过相关内容了解每段音乐旅程。',
     'milet の作品リリース、公演、活動の記録を時系列でたどる年表です。それぞれの時期の出来事と関連情報を通して、音楽の歩みを振り返ることができます。',
+    '/background/eom-og-2.webp',
   ),
   gallery: {
     content: {
@@ -163,7 +165,7 @@ const seoMap: Record<SeoKey, SeoMeta> = {
         imageAlt: 'Echoes of milet Photo Albums',
       },
     },
-    image: '/background/milet-gallery-og.jpg',
+    image: '/background/milet-gallery-og.webp',
     canonicalPath: '/milet/galleryList',
     type: 'website',
     schemaType: 'CollectionPage',
@@ -183,7 +185,7 @@ const seoMap: Record<SeoKey, SeoMeta> = {
         imageAlt: 'Echoes of milet live event',
       },
     },
-    image: '/echoes-of-milet-OG.webp',
+    image: '/background/eom-og-1.webp',
     canonicalPath: '/milet/live',
     type: 'article',
     schemaType: 'Article',
@@ -206,7 +208,7 @@ const seoMap: Record<SeoKey, SeoMeta> = {
         imageAlt: 'Echoes of milet Live Archive',
       },
     },
-    image: '/echoes-of-milet-OG.webp',
+    image: '/background/eom-og-1.webp',
     canonicalPath: '/milet/live',
     type: 'website',
     schemaType: 'CollectionPage',
@@ -219,7 +221,7 @@ const seoMap: Record<SeoKey, SeoMeta> = {
       '阅读关于 milet 的公开文章，重温音乐、现场与一路走来的珍贵记忆。',
       'milet の音楽やライブ、歩んできた日々の記憶を綴る記事アーカイブ。',
     ),
-    image: '/background/article-hero-bg.png',
+    image: '/background/article-hero-bg.webp',
   },
   article: {
     content: {
@@ -273,7 +275,7 @@ const seoMap: Record<SeoKey, SeoMeta> = {
         imageAlt: 'Echoes of milet サイトカバー',
       },
     },
-    image: '/echoes-of-milet-OG.webp',
+    image: '/background/eom-og-3.webp',
     canonicalPath: '/',
     type: 'website',
     schemaType: 'WebPage',
@@ -318,7 +320,7 @@ const seoMap: Record<SeoKey, SeoMeta> = {
         imageAlt: 'Echoes of milet の milet ホームプレビュー',
       },
     },
-    image: '/echoes-of-milet-OG.webp',
+    image: '/background/eom-og-3.webp',
     canonicalPath: '/milet',
     type: 'website',
     schemaType: 'WebPage',
@@ -366,7 +368,7 @@ const seoMap: Record<SeoKey, SeoMeta> = {
         imageAlt: 'Echoes of milet milet 聖地巡礼マップのプレビュー',
       },
     },
-    image: '/pilgrimageOMG.webp',
+    image: '/background/pilgrimageOMG.webp',
     canonicalPath: '/milet/pilgrimage',
     type: 'website',
     schemaType: 'CollectionPage',

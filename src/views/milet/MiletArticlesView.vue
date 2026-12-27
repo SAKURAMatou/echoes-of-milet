@@ -6,7 +6,7 @@
       class="relative isolate overflow-hidden border-b border-sky-100 bg-[radial-gradient(circle_at_78%_5%,rgba(186,230,253,0.6),transparent_30%),linear-gradient(135deg,rgba(255,255,255,0.95),rgba(240,249,255,0.5))] px-4 py-9 sm:px-8 sm:py-12"
     >
       <img
-        src="/background/article-hero-bg.png"
+        src="/background/article-hero-bg.webp"
         alt=""
         aria-hidden="true"
         fetchpriority="high"
