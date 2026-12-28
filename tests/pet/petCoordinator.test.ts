@@ -2,7 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { createPetCoordinator } from '../../src/composables/pet/createPetCoordinator.ts'
-import { PET_SPEECH_DURATION_MS } from '../../src/config/pet.ts'
+import {
+  PET_ASSET_WAIT_MS,
+  PET_RANDOM_PRELOAD_LEAD_MS,
+  PET_SPEECH_DURATION_MS,
+  PET_STATIC_POSE_MS,
+} from '../../src/config/pet.ts'
 import type { PetRouteSnapshot } from '../../src/composables/pet/petTypes.ts'
 
 class FakePetScheduler {
@@ -212,6 +217,7 @@ test('reduced motion settles postures without priority locks or random timers', 
   pet.completeAnimation(happyGeneration)
   assert.equal(pet.state.animation.action, 'sit')
 
+  pet.noteActivity()
   pet.syncEnvironment(true, true)
   assert.equal(pet.state.animation.action, 'idle')
 })
@@ -222,11 +228,12 @@ test('quiet routes play a random non-idle action after the idle delay', () => {
   pet.syncEnvironment(true, true)
   pet.setRoute(route('home', '/zh'))
   pet.setAssetStatus('idle', { static: 'ready' })
+  pet.setAssetStatus('play', { sheet: 'ready', static: 'ready' })
   pet.setStaticReady(true)
   pet.connect()
 
   scheduler.runUntil(scheduler.time + 32_000)
-  assert.equal(pet.state.animation.action, 'sleep')
+  assert.equal(pet.state.animation.action, 'play')
   assert.equal(pet.state.animation.priority, 1)
   assert.notEqual(pet.state.animation.action, 'idle')
 })
@@ -242,7 +249,7 @@ test('random speech uses the idle cycle, auto-hides and yields to the menu', () 
 
   scheduler.runUntil(scheduler.time + 29_980)
   assert.equal(pet.state.speech.visible, true)
-  assert.equal(pet.state.speech.messageKey, 'nearbyPresence')
+  assert.deepEqual({ ...pet.state.speech.message }, { kind: 'line', key: 'nearbyPresence' })
   assert.equal(pet.state.animation.action, 'idle')
   const firstGeneration = pet.state.speech.generation
 
@@ -252,9 +259,11 @@ test('random speech uses the idle cycle, auto-hides and yields to the menu', () 
   assert.equal(pet.state.speech.visible, false)
   assert.equal(scheduler.pendingCount, 1)
 
+  // Someone is still around, so Jean does not go to rest.
+  pet.noteActivity()
   scheduler.runUntil(scheduler.time + 29_980)
   assert.equal(pet.state.speech.visible, true)
-  assert.equal(pet.state.speech.messageKey, 'cozySpot')
+  assert.deepEqual({ ...pet.state.speech.message }, { kind: 'line', key: 'cozySpot' })
   assert.ok(pet.state.speech.generation > firstGeneration)
 
   pet.openMenu()
@@ -504,4 +513,151 @@ test('a failed attention asset clears the attention state and returns to idle', 
   assert.equal(pet.state.animation.action, 'idle')
   assert.equal(pet.state.attention.phase, 'inactive')
   assert.equal(pet.state.attention.direction, null)
+})
+
+test('a failed sheet holds the still pose briefly instead of locking the pet', () => {
+  const { pet, scheduler } = readyPet()
+  pet.setRoute(route('miletNews', '/zh/milet/news'))
+  assert.equal(pet.state.animation.action, 'sit')
+  pet.setAssetStatus('sit', { sheet: 'loading', static: 'loading' })
+  pet.setAssetStatus('sit', { static: 'ready' })
+  pet.setAssetStatus('sit', { sheet: 'error' })
+
+  scheduler.runUntil(scheduler.time + PET_STATIC_POSE_MS - 1)
+  assert.equal(pet.state.animation.action, 'sit')
+  scheduler.runUntil(scheduler.time + 1)
+  assert.equal(pet.state.animation.action, 'idle')
+
+  // Same when the sheet had already failed before the action was requested.
+  scheduler.runUntil(scheduler.time + 2_000)
+  pet.react('news.enter')
+  assert.equal(pet.state.animation.action, 'sit')
+  scheduler.runUntil(scheduler.time + PET_STATIC_POSE_MS)
+  assert.equal(pet.state.animation.action, 'idle')
+  scheduler.runUntil(scheduler.time + 2_000)
+  assert.equal(scheduler.pendingCount, 1, 'only the random wait is left')
+})
+
+test('an action is dropped when its sheet does not arrive in time', () => {
+  const { pet, scheduler } = readyPet()
+  pet.react('news.enter')
+  pet.setAssetStatus('sit', { sheet: 'loading', static: 'loading' })
+  scheduler.runUntil(scheduler.time + 1_000)
+  pet.setAssetStatus('sit', { static: 'ready' })
+  scheduler.runUntil(scheduler.time + PET_ASSET_WAIT_MS - 1_001)
+  assert.equal(pet.state.animation.action, 'sit')
+  scheduler.runUntil(scheduler.time + 1)
+  assert.equal(pet.state.animation.action, 'idle')
+})
+
+test('a sheet that loads in time plays until the frame player reports completion', () => {
+  const { pet, scheduler } = readyPet()
+  pet.react('news.enter')
+  pet.setAssetStatus('sit', { sheet: 'loading' })
+  scheduler.runUntil(scheduler.time + 1_000)
+  pet.setAssetStatus('sit', { sheet: 'ready' })
+  scheduler.runUntil(scheduler.time + 9_000)
+  assert.equal(pet.state.animation.action, 'sit')
+  pet.completeAnimation(pet.state.animation.generation)
+  assert.equal(pet.state.animation.action, 'idle')
+})
+
+test('reduced motion shows the still pose, then returns to idle without timers left', () => {
+  const { pet, scheduler } = readyPet()
+  pet.setAssetStatus('happy', { static: 'ready' })
+  pet.syncEnvironment(false, true)
+  pet.playDirectReaction('single')
+  assert.equal(pet.state.animation.action, 'happy')
+  scheduler.runUntil(scheduler.time + PET_STATIC_POSE_MS)
+  assert.equal(pet.state.animation.action, 'idle')
+  assert.equal(scheduler.pendingCount, 0)
+})
+
+test('a drag pose is never released by the fallback timer', () => {
+  const { pet, scheduler } = readyPet()
+  pet.setAssetStatus('drag', { sheet: 'error', static: 'ready' })
+  pet.beginDrag({ x: 10, y: 20 })
+  scheduler.runUntil(scheduler.time + 60_000)
+  assert.equal(pet.state.animation.action, 'drag')
+  assert.equal(pet.state.dragging, true)
+})
+
+test('the next random action is announced early and survives an interrupted wait', () => {
+  const scheduler = new FakePetScheduler()
+  // delay, pick (sit), delay after the menu, then a value that would pick speech
+  const values = [0, 0, 0, 0.99]
+  const pet = createPetCoordinator({ scheduler, random: () => values.shift() ?? 0 })
+  pet.syncEnvironment(true, true)
+  pet.setRoute(route('home', '/zh'))
+  pet.setAssetStatus('idle', { static: 'ready' })
+  pet.setStaticReady(true)
+  pet.connect()
+
+  scheduler.runUntil(scheduler.time + 10_000 - PET_RANDOM_PRELOAD_LEAD_MS - 1)
+  assert.equal(pet.state.upcomingAction, null)
+  scheduler.runUntil(scheduler.time + 1)
+  assert.equal(pet.state.upcomingAction, 'sit')
+
+  // Opening the menu cancels the wait, but the preloaded choice is kept.
+  pet.openMenu()
+  pet.closeMenu()
+  assert.equal(pet.state.upcomingAction, 'sit')
+  scheduler.runUntil(scheduler.time + 10_000)
+  assert.equal(pet.state.animation.action, 'sit')
+  assert.equal(pet.state.upcomingAction, null)
+})
+
+test('temporary moves keep the anchor while dragging replaces it', () => {
+  const { pet } = readyPet()
+  pet.setPosition({ x: 200, y: 500 })
+  pet.shiftPosition({ x: 200, y: 90 })
+  assert.deepEqual({ ...pet.state.position }, { x: 200, y: 90 })
+  assert.deepEqual({ ...pet.state.anchor }, { x: 200, y: 500 })
+
+  pet.beginDrag({ x: 180, y: 120 })
+  pet.updateDragPosition({ x: 40, y: 300 })
+  pet.endDrag(true)
+  assert.deepEqual({ ...pet.state.anchor }, { x: 40, y: 300 })
+  assert.deepEqual({ ...pet.state.position }, { x: 40, y: 300 })
+})
+
+test('filters and anchors on the same page keep the menu, the action and the generation', () => {
+  const { pet } = readyPet()
+  pet.setRoute(route('miletNews', '/zh/milet/news'))
+  const { generation } = pet.state.route
+  pet.playDirectReaction('single')
+  pet.openMenu()
+
+  pet.setRoute(route('miletNews', '/zh/milet/news?view=topic#latest'))
+  assert.equal(pet.state.menuOpen, true)
+  assert.equal(pet.state.animation.action, 'happy')
+  assert.equal(pet.state.route.generation, generation)
+  assert.equal(pet.state.route.fullPath, '/zh/milet/news?view=topic#latest')
+
+  pet.setRoute(route('miletNews', '/ja/milet/news?view=topic'))
+  assert.equal(pet.state.menuOpen, false)
+  assert.equal(pet.state.route.generation, generation + 1)
+})
+
+test('a double click that draws happy again lets the running happy play on', () => {
+  const scheduler = new FakePetScheduler()
+  let roll = 0
+  const pet = createPetCoordinator({ scheduler, random: () => roll })
+  pet.syncEnvironment(true, true)
+  pet.setRoute(route('home', '/zh'))
+  pet.setAssetStatus('idle', { static: 'ready' })
+  pet.setStaticReady(true)
+  pet.connect()
+
+  pet.playDirectReaction('single')
+  const { generation } = pet.state.animation
+  pet.playDirectReaction('double')
+  assert.equal(pet.state.animation.action, 'happy')
+  assert.equal(pet.state.animation.generation, generation)
+
+  roll = 0.99
+  pet.playDirectReaction('single')
+  pet.playDirectReaction('double')
+  assert.equal(pet.state.animation.action, 'excited')
+  assert.ok(pet.state.animation.generation > generation)
 })

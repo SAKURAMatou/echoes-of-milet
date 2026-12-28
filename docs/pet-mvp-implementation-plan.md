@@ -9,8 +9,8 @@
 可直接基于现有 Vue 3、TypeScript、Tailwind 实现，无需新增游戏引擎、状态管理框架、后端 API 或数据库。宠物是 App 级客户端辅助交互，使用独立工厂和 provide/inject，页面发送业务事件，不直接选择动画。
 
 - 保留需求的六模块反应、四项导航、点击/拖拽、10–30 秒无操作随机行为，并把 Jean 的气泡说话纳入同一个无操作行为周期。
-- “当前页面生命周期”解释为本次浏览器文档生命周期：SPA 路由切换保留位置，刷新恢复默认；不写入 AppState、Cookie、LocalStorage 或服务端。
-- 已把动画示例中的十四组动作转为 WebP 图集、静态降级图和 manifest，并完成事件、直接交互、弹层暂停及 SSR 隔离。
+- 位置和收起状态存在本机的 LocalStorage，刷新后保留（最初的方案是刷新恢复默认，后来按需求改了）；SPA 路由切换也保留。不写入 AppState、Cookie 或服务端。
+- 已把动画示例中的十五组动作转为 WebP 图集、静态降级图和 manifest，并完成事件、直接交互、弹层暂停及 SSR 隔离。
 - 未新增运行时依赖、后端 API、数据库或持久化配置。
 
 ## 2. 代码依据与必要调整
@@ -48,7 +48,8 @@
 src/components/pet/
   PetHost.vue                 # 客户端挂载、显示策略、组合与资源就绪
   PetAvatar.vue               # 动画/静态渲染、语义按钮，不处理页面数据
-  PetQuickMenu.vue            # 四项导航、均匀定位、键盘和关闭行为
+  PetQuickMenu.vue            # 四项导航加收起按钮、均匀定位、键盘和关闭行为
+  PetDockButton.vue           # 收起后停在屏幕边上的小头像
   PetSpeechBubble.vue         # Jean 气泡文案、视觉与进出过渡
   mountPetHost.ts             # hydration 完成后创建和卸载独立客户端根
 src/composables/pet/
@@ -56,6 +57,10 @@ src/composables/pet/
   petTypes.ts                 # 事件、动作注册表、状态、注入 API
   petInjection.ts             # InjectionKey、usePet
   petSchedulingCore.ts        # 显式动作/说话行为池、权重、随机延时与可调度条件
+  petRestCore.ts              # 久无操作时坐下、睡着和起身的播放步骤
+  petPreferences.ts           # 收起状态和位置的本机存储
+  petSpeechCore.ts            # 气泡选句：活动提醒、栏目文案、通用文案
+  petAssetPolicy.ts           # 按需下载与省流量规则
   petGeometryCore.ts          # 拖拽约束、菜单和气泡边界几何
   petLookGeometryCore.ts      # 虚拟椭圆、五方向、死区和迟滞
   petFramePlayer.ts           # 图集播放、循环语义和完成回调
@@ -66,7 +71,7 @@ src/composables/pet/
   index.ts
 src/config/pet.ts             # 路由策略、菜单记录、事件映射、阈值
 src/composables/lang/pet.ts   # zh/jp 稳定键文案
-src/assets/pet/               # 十四组图集、静态降级图、manifest 与入口
+src/assets/pet/               # 十五组图集、静态降级图、manifest 与入口
 tests/pet/                    # 协调器、调度、几何、指针、弹层和配置测试
 ```
 
@@ -100,7 +105,7 @@ interface PetCoordinator {
 
 ## 4. SSR、初始化和加载
 
-1. createApp 内创建纯内存实例并 provide；SSR 不读 DOM、不建计时器、不随机选动作或文案。气泡初始状态固定为 `visible=false`、`messageKey=null`，不会产生 hydration 差异。
+1. createApp 内创建纯内存实例并 provide；SSR 不读 DOM、不建计时器、不随机选动作或文案。气泡初始状态固定为 `visible=false`、`message=null`，不会产生 hydration 差异。
 2. HTML 模板保留空的 `#pet-host-root`；主应用 hydration 完成后再异步启动独立 PetHost，SSR 不导入宠物视图与动画资源。
 3. onMounted 连接协调器，读取视口、现有 interaction 状态，准备静态图后显示。动画资源不作为正文或首屏 SSR 前置依赖。
 4. 独立异步加载宠物 UI；静态降级图先到，idle/drag/happy 按需预热，其余延后。预热未完成也不能阻止点击导航。
@@ -121,7 +126,7 @@ interface PetCoordinator {
 | News | miletNews | news.enter → sit |
 | Album | miletPicAlbum、galleryDetail | album.enter → curious |
 
-按归一化 moduleKey 去重，不按 fullPath 每次变化触发。切换 query/hash/语言不重复 enter；gallery 列表到详情同属 album。不从 URL 字符串模糊猜模块。
+按归一化 moduleKey 去重，不按 fullPath 每次变化触发。切换 query/hash/语言不重复 enter；路径不变、只改 query 或 hash 时，菜单、当前动作、计时器和路由代数都保持不变；gallery 列表到详情同属 album。不从 URL 字符串模糊猜模块。
 
 默认六模块、公开 Live 详情和文章页启用；欢迎页、关于页、周年沉浸页可只显示安静 idle 与导航；猜歌实际答题页和 Live 预览页默认隐藏。上述非六模块策略集中配置，属于本方案建议，不是现有需求强制。答题结束页可恢复。移动与桌面采用相同功能覆盖。
 
@@ -147,24 +152,55 @@ Live 详情是内容事件：在 `MiletLiveDetailView.vue` 的有效 payload 对
 
 - 高优先级立即中断低优先级；相同优先级采用最新有效事件替换，重复 contentId 合并。不维护无界动画队列。
 - page 事件冷却建议 2 秒；冷却窗口内最多保留一条最新事件，TTL 2 秒。拖动与菜单期间的普通 page 事件直接丢弃，避免用户结束交互后突然补播。
-- 触屏和键盘的单击回应立即开始；桌面鼠标先经过 240ms 双击仲裁，确认单击后菜单再延后 24ms 展开，不能等整个 happy 动画结束才可导航。
+- 所有单击的动作回应都立即开始；桌面鼠标只有菜单要等 240ms 双击仲裁，确认单击后再延后 24ms 展开，不能等整个 happy 动画结束才可导航。
 - 每次播放生成 animationGeneration；完成回调检查代数，已被中断的动作不能把 drag 或新动作改回 idle。
 - pointerup 正常结束拖拽：happy 一次再 idle。pointercancel/lostpointercapture：清理并 idle，不执行点击、不假装用户完成拖动。
 - 动画失败或资源缺失退回静态 idle，导航保持可用；开发环境可记录问题，生产不污染业务通知。
+- 一次性动作由逐帧播放器通知结束；播放器跑不起来时由协调器的收尾计时器兜底，保证总能回到 idle：动图失败或减少动画时静态姿势停留 `PET_STATIC_POSE_MS`（1.5 秒），动图超过 `PET_ASSET_WAIT_MS`（3 秒）仍未加载完则放弃这次动作。拖拽和 Hover 注视不受此计时器影响。
+- 动图下载期间画面不定格：手上的一次性动作先播完，再接 idle，加载完就切换（`resolvePetDisplayedAnimation`）。失败的图片 30 秒后可在下次用到时重试。
 
 ### 无操作行为
 
 只在客户端 mounted、页面可见、无暂停、菜单关闭、非拖动、资源 ready 时安排单个 `window.setTimeout`，间隔随机 10–30 秒。服务端不会创建计时器，SSR 首屏也不渲染宠物宿主。点击宠物或真实拖拽会重新开始等待；普通页面点击、滚动和键盘操作不改变宠物待机计时。
 
-待机动画候选池显式配置为 sit、happy、curious、excited、sniff、look、sleep；无操作行为池在这七项之外显式追加 `speech`。`idle` 只作为默认循环，`drag` 只由真实拖拽触发，五个方向动作只由桌面 Hover 触发。动作完成或气泡消失后重新抽取延时；不使用 setInterval 或 requestIdleCallback 堆积任务。
+待机动画候选池显式配置为 sit、happy、curious、excited、sniff、look、play；无操作行为池在这七项之外显式追加 `speech`。`idle` 只作为默认循环，`drag` 只由真实拖拽触发，五个方向动作只由桌面 Hover 触发。随机动作在播放前 6 秒选定并写入 `state.upcomingAction`，宿主据此预加载；等待被打断时保留已选动作，避免频繁切页下载多组图。动作完成或气泡消失后重新抽取延时；不使用 setInterval 或 requestIdleCallback 堆积任务。
 
 隐藏标签页：清除定时器并停帧；返回后从 idle 重计时，不补播离开期间事件。prefers-reduced-motion：停止随机和循环动画，用静态姿势切换，菜单仍可开关、宠物仍可拖动。复用现有 interaction.state，不能只隐藏 CSS 而继续运行计时器。
 
+### 久无操作时休息
+
+访客 60 秒没有任何操作（`PET_REST_SIT_MS`）时 Jean 坐下等着，偶尔眨眼；满 120 秒（`PET_REST_SLEEP_MS`）趴下睡着，慢慢呼吸。鼠标、键盘、滚轮或触摸有任何动静就起身。睡觉不再参加随机抽取，只在这里出现。
+
+- 用现成的 sit 和 sleep 图集，只改播放方式（`petRestCore.ts`）：`rest` 播到停住的部分后循环，`rise` 从眼前的姿势站起来。sleep 第 11 格和 sit 第 13 格画面相同，所以坐着直接接着趴下；`scripts/test_jean_motion_assets.py` 会检查这一点，重做素材时两组要保持一致。
+- 休息时收到的点击、换页等反应，等起身后再做（`actionAfterRise`）；拖拽要立刻跟手，不等。弹窗打开时 Jean 本来就看不见，直接复位。
+- `PetHost` 只在有操作时调用 `noteActivity()`。不监听 scroll，页面自己的轮播也会触发它。坐标没变的 pointermove 不算操作。
+- 鼠标停在 Jean 旁边不动时，60 秒后先收回目光再坐下。
+- 图集下载不了（含省流量模式）时放弃休息，下次有操作后再试。
+
+### 收起和位置
+
+- 快捷菜单最后一项是“收起 Jean”。收起后停在更近的左侧或右侧边缘，只留 48px 小头像（`PetDockButton.vue`，从待机静态图截取），点一下就回来。收起时不下载其他图片，也不说话。
+- 收起等于一次 `suspend('collapsed')`。`suspensionCount` 大于 1 说明还有弹窗、全屏等别的暂停，小头像也一起让开。
+- 收起状态和拖放位置存在本机的 `localStorage`（键 `eom:pet`，见 `petPreferences.ts`），不上传。位置按可放置范围的比例保存，换屏幕尺寸后仍在差不多的地方；手机端的自动避让不会改写它。没拖过时用默认位置。
+
 ### Jean 气泡说话
 
-自动说话与七个待机动画共用同一个 10–30 秒随机计时器和 random 优先级，不另建 interval。抽中 `speech` 时 Jean 保持默认待机画面，从稳定文案键中随机选择一句；连续两次说话会排除上次文案。气泡展示 5.2 秒后自动收起，再开始下一轮等待。点击、Hover 注视、页面反应、菜单、拖拽、弹层暂停、路由切换、标签页隐藏和卸载都会清除气泡及其计时器。
+自动说话与七个待机动画共用同一个 10–30 秒随机计时器和 random 优先级，不另建 interval。说话时 Jean 保持默认待机画面。固定文案展示 5.2 秒，活动提醒带标题、展示 7.2 秒，收起后再开始下一轮等待。点击、Hover 注视、页面反应、菜单、拖拽、弹层暂停、路由切换、标签页隐藏和卸载都会清除气泡及其计时器。
 
-文案以 Jean 的感受描述交互线索，避免直接写成“点击打开菜单”一类操作命令。中文和日文共享稳定键：
+**什么时候说。** 说话在随机行为里只占 1/9，多数访客等不到，所以进入页面后的第一次随机行为优先说话：有没提醒过的近期日程，或这个栏目还没开过口。每次进入页面最多优先一次，之后恢复原来的概率。没有专属文案、也没有近期日程的页面不优先。已经选定的随机动作留到下一轮，不浪费下载。
+
+**说什么。** `petSpeechCore.ts` 按顺序挑选：
+
+1. 刚打开的内容：在巡礼地图点开一个圣地，或打开一场演出后，动作播完 2.5 秒就提到它的名字。每个内容只提一次，离上一句话不到 30 秒时不主动说。页面通过 `pet.react` 的 `title` 传入标题。如果这场演出 7 天内就到，改说下一条的提醒。
+2. 活动提醒：公告栏日程里 7 天内（含当天）的活动。正在看的演出详情页优先，其余取最近的；同一次巡演共用详情页，只提醒一次。
+3. 栏目的第一句：六个栏目、演出详情和周年页各有三句专属文案（`PET_SCENE_SPEECH_KEYS`），每个栏目每次打开网站保证说一次。
+4. 其余时候七成说本页的，三成说通用的（`PET_COMMON_SPEECH_KEYS`），避开最近说过的 3 句。
+
+气泡露面不到 1.5 秒就被打断的不算说过，下次再说。记录只留在内存里，重新打开网站后重新开始。
+
+**日程从哪来。** `PetHost` 只读 `useMiletBulletin` 已经加载的数据，不发请求。首页、文章、演出详情和周年页没有公告栏，直接打开时可能没有日程，就不提醒。剩余天数在开口时按访客当地日期计算。日程里有演出、音乐节和电视放送，提醒的措辞要都说得通。标题超过 48 个半角字符时截短。
+
+文案以 Jean 的感受描述交互线索，避免直接写成“点击打开菜单”一类操作命令。每句只写 Jean 自己的感受，不替 milet 说话，也不写无法核实的内容。中文和日文共享稳定键，通用文案如下，栏目文案和活动提醒见 `src/composables/lang/pet.ts`：
 
 | 文案键 | 中文 | 日文 |
 | --- | --- | --- |
@@ -174,7 +210,7 @@ Live 详情是内容事件：在 `MiletLiveDetailView.vue` 的有效 payload 对
 | `cozySpot` | 这里风有点大，带我换个舒服的位置吧。 | 風が強いね。居心地のいい場所へ連れていって。 |
 | `nearbyPresence` | 你靠近时，我的耳朵总会先知道。 | 近づく気配は、耳が先に気づくよ。 |
 
-视觉使用与站点海蓝、青绿、纸白、浅金一致的半透明暖纸气泡，包含轻微高光、描边、投影和指向 Jean 的尾角。默认右下角位置向左上方展开；靠近其他边缘时自动翻转，并按 visualViewport 与 safe-area 完整约束在屏幕内。气泡不接收指针事件，也不抢占键盘焦点；自动出现的装饰文字使用 `aria-hidden`，避免屏幕阅读器在用户未操作时被动播报。
+视觉使用与站点海蓝、青绿、纸白、浅金一致的半透明暖纸气泡，包含轻微高光、描边、投影和指向 Jean 的尾角。默认右下角位置向左上方展开；靠近其他边缘时自动翻转，并按 visualViewport 与 safe-area 完整约束在屏幕内。气泡按文字的实际高度定位，行数变多时向远离 Jean 的方向长高。气泡不接收指针事件，也不抢占键盘焦点；自动出现的装饰文字使用 `aria-hidden`，避免屏幕阅读器在用户未操作时被动播报。
 
 ## 7. 点击、拖拽、菜单与位置
 
@@ -189,9 +225,17 @@ Live 详情是内容事件：在 `MiletLiveDetailView.vue` 的有效 payload 对
 
 ### 视口与返回顶部
 
-PC 宠物容器 160px，移动 120px；默认 right=32/16px，bottom=88px + safe-area（预留返回顶部 48px、间距和边缘）。素材同时在容器内放大 1.25 倍并按透明边距微调，提高角色主体占比；拖拽边界和菜单定位按放大后的容器计算。
+PC 宠物容器 160px，移动 96px；默认 right=32/16px，bottom=88px + safe-area（预留返回顶部 48px、间距和边缘）。素材同时在容器内放大 1.25 倍并按透明边距微调，提高角色主体占比；拖拽边界和菜单定位按放大后的容器计算。
 
-坐标统一按同一个 fixed 容器计算；移动端读取 visualViewport 的尺寸和偏移，把软键盘/缩放后可见区域转换到该坐标系后 clamp。安全区、角色完整画布和边距都在计算内。屏幕旋转仅把越界位置约束到最近有效点，不吸附、不自动回默认。
+坐标统一按同一个 fixed 容器计算；移动端读取 visualViewport 的尺寸和偏移，把软键盘/缩放后可见区域转换到该坐标系后 clamp。安全区、角色完整画布和边距都在计算内。屏幕旋转仅把越界位置约束到最近有效点，不吸附、不自动回默认；视口恢复后回到用户放置的位置。
+
+位置分为两份：`state.anchor` 是用户放置（或默认）的位置，只由 `setPosition` 和拖拽更新；`state.position` 是当前显示位置，视口收缩和手机端避让通过 `shiftPosition` 临时改动它。
+
+手机端由 `usePetContentAvoidance` 避让内容，在滚动或页面变化停止约 160ms 后计算一次：
+
+- 优先回到 anchor；被挡时留在当前可用位置；当前位置也被挡时移到离 anchor 最近的空位，用 320ms 平滑移动。
+- 表单、按钮和地图控件（含 `data-pet-avoid`）绝不遮挡，没有空位时隐藏。`h1` 标题尽量避开，放不下时允许轻微重叠，不会因标题而隐藏。
+- 拖拽边界与避让边界共用 `clampInsets()`，顶部预留 `PET_MOBILE_TOP_RESERVED_PX`（80px）给导航栏，松手后不会再被挪走。
 
 保留 LayoutApp 与 MiletArticleView 原返回顶部位置。无此按钮的页面仍保留统一默认宠物位置，避免跨路由上下跳动。菜单定位可避让预留角落，但不引入全页面元素碰撞探测。
 
@@ -203,6 +247,8 @@ PC 宠物容器 160px，移动 120px；默认 right=32/16px，bottom=88px + safe
 | Music Releases / 音乐作品 / 音楽作品 | miletRelease | violet |
 | Live / 演出记录 / ライブ | miletLiveArchive | sky |
 | Pilgrimage / 朝圣之旅 / 巡礼の旅 | miletPilgrimage | amber |
+
+已经在上表某一页时，那一项原位换成“返回主页”（`PET_HOME_MENU_ROUTE`，房子图标），其他项位置不变。最后一项固定是“收起”，它是按钮，不是链接。
 
 使用 RouterLink + withLangParam；入口保留完整可访问名称。胶囊入口从宠物中心向视口内侧沿四分之一椭圆展开，按宠物所在象限自动翻转方向，并逐项约束在安全区内；桌面与移动端均保持环绕关系，不再使用列表弹窗。
 
@@ -231,9 +277,25 @@ Pet 层级建议 40，低于 Header/TrackModal 等 50 层；它位于 App 根级
 
 ## 9. 动画资源
 
-`designs/jean-motion` 是动画效果静态示例。实现已把 idle、sit、happy、curious、excited、sniff、look、drag、sleep 及五个方向注视动作共十四组资源转移到 `src/assets/pet`：每组包含逐帧 WebP 图集和静态降级图，`manifest.json` 保存帧数、帧宽、帧高、帧时长和循环声明。
+`designs/jean-motion` 是动画效果静态示例。实现已把 idle、sit、happy、curious、excited、sniff、look、drag、sleep、play 及五个方向注视动作共十五组资源转移到 `src/assets/pet`：每组包含逐帧 WebP 图集和静态降级图，`manifest.json` 保存帧数、帧宽、帧高、帧时长和循环声明。
 
 素材在 160px/120px 容器内按 1.25 倍显示并微调透明边距，扩大角色主体但不改变拖拽命中容器。`drag` 只在真实拖拽期间循环，不进入待机随机池；其他一次性动作由播放器完成回调回到 idle，避免任何循环声明永久占用随机状态。
+
+### 加载与省电
+
+- 首次只下载待机的静态图和图集。单击、拖拽用的 `PET_TOUCH_ACTIONS` 在页面加载完且浏览器空闲时下载；手指或鼠标先碰到 Jean 就立刻下载。其余动作用到时再取。
+- 能播放动画时只下载图集；静态图留给减少动画、图集失败和拖拽（`petAssetKinds`）。
+- 浏览器开启省流量模式时，不做任何提前下载，页面事件、随机动作和注视也不下载新图，只下载用户直接触发的动作（`shouldFetchPetAction`）。没有下载的动作按 idle 显示。
+- 播放器按每帧时长定时醒来（`PetFrameResult.remainingMs`），画面不变时不占用 requestAnimationFrame。
+- Jean 出现和消失时整层淡入淡出 200ms（`pet-presence`）；淡出期间设为 `inert`，不挡点击。
+
+### 动作衔接
+
+- 切换动作时，`PetAvatar` 把上一次显示的画面留作旧层，与新动作首帧交叉淡化 `PET_ACTION_BLEND_MS`（120ms）。两层用 `plus-lighter` 叠加，重叠处不会变透明。只在两边都接近站姿时淡化（`isNeutralPetFrame`：待机、开心、一次性动作的首末帧、注视首帧）；拖拽、动作中途被打断等姿势差异大的切换直接换图，否则会出现重影。减少动画时不淡化。动作本身立即开始，不等待淡化结束。
+- 所有一次性动作（坐、开心、好奇、兴奋、嗅、张望、睡觉、玩耍）由 `scripts/build_jean_smooth_actions.py` 生成：以 `designs/jean-motion/keyframes` 里的手绘姿势为准，首尾换成待机首帧，中间用光流补帧（`scripts/jean_tween.py`，RIFE v4 权重，运行方法见脚本开头），按移动距离均匀取帧并缓入缓出。低头趴下时前腿单独成层，睡着时的呼吸由一张图变形得到。
+- 玩耍没有单独的手绘图：姿势取自“左侧”“兴奋”“张望”“开心”，摇尾由“左侧”末帧变形得到，小球由 `scripts/jean_ball.py` 绘制并按简单抛物线运动，直接合成在图集里。球不能画到每格 x = 31 以左，否则宠物停在屏幕左边缘时会被裁掉。
+- `manifest.json` 的 `cells`（可选）是播放顺序：每个播放帧对应图集里的第几格，`frameCount`、`durations` 都按播放帧计。起身直接倒放躺下的格子，所以图集不会翻倍。
+- 不做“等待机播到某一帧再切换”：实测待机各帧到动作首帧的差距只相差 1–6 个百分点，却会拖慢响应。
 
 ## 10. 扩展约定
 
@@ -251,9 +313,10 @@ Pet 层级建议 40，低于 Header/TrackModal 等 50 层；它位于 App 根级
 
 ### 新增气泡文案或说话行为
 
-1. 在 `PET_SPEECH_KEYS` 增加稳定文案键，并在 `src/composables/lang/pet.ts` 的 zh/jp `speech` Record 同时补齐文字；类型检查会阻止任一语言遗漏。
-2. 展示时长由 `PET_SPEECH_DURATION_MS` 统一配置；布局尺寸和样式留在 `PetSpeechBubble.vue`，屏幕边界计算留在纯函数 `resolvePetSpeechBubbleLayout`。
-3. `speech` 只在 `PET_RANDOM_BEHAVIORS` 注册一次。若以后需要独立频率，应把行为记录扩展为显式权重配置，不复制定时器，也不把说话加入 `PET_ACTIONS` 动画注册表。
+1. 通用文案键加到 `PET_COMMON_SPEECH_KEYS`，栏目文案键加到 `PET_SCENE_SPEECH_KEYS`，并在 `src/composables/lang/pet.ts` 的 zh/jp `speech` Record 同时补齐文字；类型检查会阻止任一语言遗漏。
+2. 给新页面配专属文案：在 `PetSpeechScene` 增加场景，并在 `PET_EXTRA_SPEECH_SCENES` 把路由名对应过去；六个栏目直接沿用 `PET_MODULE_ROUTES`。
+3. 展示时长由 `PET_SPEECH_DURATION_MS` 和 `PET_SPEECH_EVENT_DURATION_MS` 配置；布局尺寸和样式留在 `PetSpeechBubble.vue`，屏幕边界计算留在纯函数 `resolvePetSpeechBubbleLayout`。
+4. `speech` 只在 `PET_RANDOM_BEHAVIORS` 注册一次。若以后需要独立频率，应把行为记录扩展为显式权重配置，不复制定时器，也不把说话加入 `PET_ACTIONS` 动画注册表。
 
 ### 新增业务反应或弹层
 
@@ -268,7 +331,7 @@ Pet 层级建议 40，低于 Header/TrackModal 等 50 层；它位于 App 根级
 | P0 前期准备 | 代码映射、方案、动作与资产规格 | 已完成 |
 | P1 交互骨架 | app 注入、Host、静态角色、四项导航、指针逻辑 | 已完成；PC/Mobile 可点可拖 |
 | P2 调度与页面事件 | 优先级、route/content 接线、待机计时、暂停令牌 | 已完成；竞态、清理、菜单/弹层互斥有单测 |
-| P3 动画制作接入 | 十四动作图集、静态图、manifest 与逐帧播放器 | 已完成；静态降级和资源错误路径可用 |
+| P3 动画制作接入 | 十五动作图集、静态图、manifest 与逐帧播放器 | 已完成；静态降级和资源错误路径可用 |
 | P4 集成验收 | 桌面/移动/中文/日文/SSR 回归 | 已完成宠物范围验收；本地 SSR 页面无 hydration 警告且仅挂载一个宠物实例 |
 
 主要改动：`index.html`、`src/app.ts`、`src/entry-client.ts`、新增 pet 目录和配置、内容事件页面、上述 overlay 组件，以及本地 SSR 验证脚本。路由判断集中在 route.name 映射，无需为没有新页面的宠物更改 SEO/render.config。
@@ -294,6 +357,7 @@ Pet 层级建议 40，低于 Header/TrackModal 等 50 层；它位于 App 根级
 | 打开照片→多次翻图→关闭 | 仅一次 photo.open，关闭后的 look 遵循 TTL/路由规则 |
 | 标签页隐藏后返回、减少动画 | 不积压；静态导航与拖动可用 |
 | 随机抽中说话、连续两次说话、说话中打开菜单 | idle 画面配气泡；文案不立即重复；菜单优先并清除气泡计时器 |
+| 首次进入栏目、7 天内有活动、弹窗打开 | 第一次随机行为说本栏目的话或活动提醒，每个栏目、每个活动每次访问各一次；弹窗打开时不说 |
 | 宠物位于四角、窄屏与安全区 | 气泡向屏幕内侧翻转，完整可见且不拦截页面点击 |
 | 动作资源 404/慢网/加载中点击 | 静态降级，主要导航保持可用 |
 | 卸载后推进计时/动画完成回调 | 没有过期状态写入、悬空监听与资源增长 |

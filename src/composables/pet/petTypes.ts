@@ -15,6 +15,7 @@ export const PET_ACTIONS = [
   'look',
   'drag',
   'sleep',
+  'play',
   'lookLeft',
   'lookLeftUp',
   'lookUp',
@@ -25,12 +26,17 @@ export const PET_ACTIONS = [
 export type PetAction = (typeof PET_ACTIONS)[number]
 
 export type PetAnimationPriority = 0 | 1 | 2 | 3 | 4 | 5
-export type PetPlayback = 'loop' | 'once' | 'forwardHold' | 'reverseOnce'
+/** rest 播到休息姿势后一直停着，rise 从当前姿势起身；只用于 sit 和 sleep */
+export type PetPlayback = 'loop' | 'once' | 'forwardHold' | 'reverseOnce' | 'rest' | 'rise'
 export type PetLookDirection = 'left' | 'leftUp' | 'up' | 'rightUp' | 'right'
 export type PetDirectReaction = 'single' | 'double' | 'longPress'
 export type PetAttentionPhase = 'inactive' | 'entering' | 'holding' | 'leaving'
 
-export const PET_SPEECH_KEYS = [
+/** 有专属气泡文案的页面：六个栏目，加上演出详情和周年页 */
+export type PetSpeechScene = PetModuleKey | 'liveDetail' | 'anniversary'
+
+/** 任何页面都能说的话 */
+export const PET_COMMON_SPEECH_KEYS = [
   'gentleTouch',
   'doubleWag',
   'stayClose',
@@ -38,7 +44,54 @@ export const PET_SPEECH_KEYS = [
   'nearbyPresence',
 ] as const
 
-export type PetSpeechKey = (typeof PET_SPEECH_KEYS)[number]
+/** 只在对应页面说的话 */
+export const PET_SCENE_SPEECH_KEYS = {
+  timeline: ['timelineSniff', 'timelineStroll', 'timelineRemember'],
+  release: ['releaseCovers', 'releaseEars', 'releaseBeside'],
+  live: ['liveWhichOne', 'livePickOne', 'liveBeenThere'],
+  pilgrimage: ['pilgrimageLeash', 'pilgrimageNose', 'pilgrimageWater'],
+  news: ['newsFetch', 'newsEars', 'newsSit'],
+  album: ['albumPaws', 'albumLinger', 'albumPose'],
+  liveDetail: ['liveDetailTell', 'liveDetailSeat', 'liveDetailQuiet'],
+  anniversary: ['anniversaryCount', 'anniversaryCake', 'anniversaryLively'],
+} as const satisfies Record<PetSpeechScene, readonly string[]>
+
+export type PetSpeechKey =
+  | (typeof PET_COMMON_SPEECH_KEYS)[number]
+  | (typeof PET_SCENE_SPEECH_KEYS)[PetSpeechScene][number]
+
+/** 提到正在看的内容时用的句子，带标题 */
+export const PET_TOPIC_SPEECH_KEYS = {
+  location: ['locationScent', 'locationTakeMe', 'locationWind'],
+  live: ['liveNameWag', 'livePagesTogether', 'liveSitStill'],
+} as const
+
+export type PetSpeechTopicKind = keyof typeof PET_TOPIC_SPEECH_KEYS
+export type PetTopicSpeechKey = (typeof PET_TOPIC_SPEECH_KEYS)[PetSpeechTopicKind][number]
+
+/** 公告栏日程里用得到的部分 */
+export interface PetSpeechEvent {
+  id: string
+  /** YYYY-MM-DD */
+  date: string
+  /** 当前语言的标题 */
+  title: string
+  /** 演出详情页的 slug；其他活动为空 */
+  liveSlug: string
+}
+
+/** 正在说的话：一句固定文案，提到正在看的内容，或一条活动提醒 */
+export type PetSpeechMessage =
+  | { kind: 'line'; key: PetSpeechKey }
+  | { kind: 'topic'; key: PetTopicSpeechKey; title: string }
+  | {
+      kind: 'event'
+      title: string
+      /** 0 为今天 */
+      inDays: number
+      /** 正在看的就是这场演出的详情页 */
+      onThisPage: boolean
+    }
 
 export type PetEvent =
   | 'timeline.enter'
@@ -54,6 +107,8 @@ export type PetEvent =
 
 export interface PetEventContext {
   contentId?: string
+  /** 当前语言的标题，Jean 说话时会提到 */
+  title?: string
   routeGeneration?: number
   routeFullPath?: string
   origin?: string
@@ -87,7 +142,7 @@ export interface PetAttentionState {
 
 export interface PetSpeechState {
   visible: boolean
-  messageKey: PetSpeechKey | null
+  message: PetSpeechMessage | null
   generation: number
 }
 
@@ -116,7 +171,12 @@ export interface PetState {
   attention: PetAttentionState
   speech: PetSpeechState
   route: PetRouteState
+  /** 用户放置（或默认）的位置；自动避让和视口收缩都不会改写它 */
+  anchor: PetPositionState
+  /** 当前显示的位置；临时避让时会偏离 anchor */
   position: PetPositionState
+  /** 已选定、即将播放的随机动作，供宿主提前加载素材 */
+  upcomingAction: PetAction | null
   assets: PetAssetStatuses
   environment: {
     motionEnabled: boolean
@@ -146,6 +206,10 @@ export interface PetHostApi extends PetBusinessApi {
   syncEnvironment(motionEnabled: boolean, documentVisible: boolean): void
   setStaticReady(ready: boolean): void
   setAssetStatus(action: PetAction, status: Partial<PetAssetStatus>): void
+  /** 访客动了鼠标、键盘或屏幕；久无操作时 Jean 会休息，动一下就起身 */
+  noteActivity(): void
+  /** 公告栏加载到的近期日程，按日期排序；没有数据时为空 */
+  setUpcomingEvents(events: readonly PetSpeechEvent[]): void
   playUserHappy(): void
   playDirectReaction(trigger: PetDirectReaction): void
   beginAttention(direction: PetLookDirection): void
@@ -153,7 +217,10 @@ export interface PetHostApi extends PetBusinessApi {
   endAttention(): void
   openMenu(): void
   closeMenu(): void
+  /** 放置宠物：同时更新 anchor 和显示位置 */
   setPosition(position: PetPositionState): void
+  /** 临时挪开宠物：只改显示位置，保留 anchor 以便之后归位 */
+  shiftPosition(position: PetPositionState): void
   beginDrag(position: PetPositionState): void
   updateDragPosition(position: PetPositionState): void
   endDrag(commit: boolean): void

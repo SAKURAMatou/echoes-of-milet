@@ -3,6 +3,7 @@
     <div
       v-if="visible && message"
       :key="generation"
+      ref="bubbleRef"
       data-pet-speech
       aria-hidden="true"
       class="pet-speech pointer-events-none absolute"
@@ -19,7 +20,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, type CSSProperties } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, type CSSProperties } from 'vue'
 
 import {
   resolvePetSpeechBubbleLayout,
@@ -42,7 +43,32 @@ const props = defineProps<{
 }>()
 
 const bubbleWidth = computed(() => (props.isMobile ? 190 : 224))
-const bubbleHeight = computed(() => (props.isMobile ? 82 : 86))
+const minBubbleHeight = computed(() => (props.isMobile ? 82 : 86))
+// 文字行数不固定，手写字体也可能晚到：按实际高度定位，气泡才不会盖住 Jean
+const bubbleRef = ref<HTMLElement | null>(null)
+const measuredHeight = ref(0)
+const bubbleHeight = computed(() => Math.max(minBubbleHeight.value, measuredHeight.value))
+let resizeObserver: ResizeObserver | null = null
+
+watch(
+  bubbleRef,
+  (element) => {
+    resizeObserver?.disconnect()
+    resizeObserver = null
+    if (!element) return
+    const measure = () => {
+      measuredHeight.value = element.offsetHeight
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    resizeObserver = new ResizeObserver(measure)
+    resizeObserver.observe(element)
+  },
+  { flush: 'post' },
+)
+
+onBeforeUnmount(() => resizeObserver?.disconnect())
+
 const layout = computed(() =>
   resolvePetSpeechBubbleLayout({
     viewport: props.viewport,
@@ -58,7 +84,7 @@ const bubbleStyle = computed<CSSProperties>(() => ({
   left: `${layout.value.left}px`,
   top: `${layout.value.top}px`,
   width: `${bubbleWidth.value}px`,
-  minHeight: `${bubbleHeight.value}px`,
+  minHeight: `${minBubbleHeight.value}px`,
 }))
 </script>
 
@@ -80,6 +106,10 @@ const bubbleStyle = computed<CSSProperties>(() => ({
   color: rgb(28 70 69);
   backdrop-filter: blur(14px) saturate(1.08);
   transform-origin: var(--pet-speech-origin, 80% 100%);
+  /* Jean 避让移动时气泡一起平移，时长与 PetHost 的 is-gliding 一致 */
+  transition:
+    left 320ms var(--echo-ease-out),
+    top 320ms var(--echo-ease-out);
 }
 
 .pet-speech[data-horizontal='right'] {
@@ -104,6 +134,7 @@ const bubbleStyle = computed<CSSProperties>(() => ({
   font-weight: 400;
   line-height: 1.65;
   letter-spacing: 0.035em;
+  overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 
@@ -185,6 +216,10 @@ const bubbleStyle = computed<CSSProperties>(() => ({
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pet-speech {
+    transition: none;
+  }
+
   .pet-speech-enter-active,
   .pet-speech-leave-active {
     transition: opacity 100ms linear;

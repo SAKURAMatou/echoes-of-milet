@@ -3,6 +3,10 @@
 Place temporary source PNG/WebP files in designs/jean-motion/assets/source while
 building. The cleaned demo keeps only sheet/static WebP outputs and manifests.
 Requires Pillow and numpy. No network or model calls.
+
+sit, excited, sniff and sleep are finished by build_jean_smooth_actions.py, which
+adds in-between frames to the drawn poses kept in designs/jean-motion/keyframes.
+After redrawing one of them here, copy its sheet to keyframes and rerun that script.
 """
 from collections import deque
 from pathlib import Path

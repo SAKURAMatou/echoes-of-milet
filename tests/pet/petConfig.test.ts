@@ -9,7 +9,11 @@ import {
   PET_SPEECH_DURATION_MS,
 } from '../../src/config/pet.ts'
 import { PET_TEXT } from '../../src/composables/lang/pet.ts'
-import { PET_ACTIONS, PET_SPEECH_KEYS } from '../../src/composables/pet/petTypes.ts'
+import {
+  PET_ACTIONS,
+  PET_COMMON_SPEECH_KEYS,
+  PET_SCENE_SPEECH_KEYS,
+} from '../../src/composables/pet/petTypes.ts'
 
 test('quick-menu keys stay aligned with reactive route modules and locale copy', () => {
   const keys = new Set<string>()
@@ -39,9 +43,11 @@ test('direct-interaction action pools remain explicit and registered', () => {
 
 test('speech copy remains complete across both supported languages', () => {
   assert.equal(PET_SPEECH_DURATION_MS, 5200)
-  assert.deepEqual(Object.keys(PET_TEXT.zh.speech), [...PET_SPEECH_KEYS])
-  assert.deepEqual(Object.keys(PET_TEXT.jp.speech), [...PET_SPEECH_KEYS])
-  for (const key of PET_SPEECH_KEYS) {
+  const keys = [...PET_COMMON_SPEECH_KEYS, ...Object.values(PET_SCENE_SPEECH_KEYS).flat()]
+  assert.equal(new Set(keys).size, keys.length)
+  assert.deepEqual(Object.keys(PET_TEXT.zh.speech), keys)
+  assert.deepEqual(Object.keys(PET_TEXT.jp.speech), keys)
+  for (const key of keys) {
     assert.ok(PET_TEXT.zh.speech[key].length > 0)
     assert.ok(PET_TEXT.jp.speech[key].length > 0)
   }

@@ -259,6 +259,7 @@ import { useRoute } from 'vue-router'
 import SiteBulletinBody from './SiteBulletinBody.vue'
 import { hasUnreadNotice, recordNoticeIds, shouldPeekNotices } from '@/composables/bulletinContent'
 import { useMiletBulletin } from '@/composables/useMiletBulletin'
+import { usePetOverlay } from '@/composables/pet'
 import type { StageAvoidRect } from '@/components/stage/types'
 
 type BulletinMode = 'float' | 'trigger' | 'sheet'
@@ -645,6 +646,7 @@ function onGripKeydown(event: KeyboardEvent) {
 
 /* ---------- 手机底部弹出 ---------- */
 const sheetOpen = ref(false)
+usePetOverlay(() => sheetOpen.value, 'site-bulletin')
 const sheetOffset = ref(0)
 let restoreOverflow: string | null = null
 

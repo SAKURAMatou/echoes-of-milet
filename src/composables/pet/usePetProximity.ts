@@ -43,6 +43,7 @@ export function createPetProximityController(
   let reentryAfter = 0
   const preloaded = new Set<PetLookDirection>()
   let capability: MediaQueryList | null = null
+  let leaveTarget: HTMLElement | null = null
 
   function scheduleAfter(delayMs: number) {
     if (suppressTimer) window.clearTimeout(suppressTimer)
@@ -169,7 +170,9 @@ export function createPetProximityController(
     attached = true
     capability = window.matchMedia('(hover: hover) and (pointer: fine)')
     window.addEventListener('pointermove', onPointerMove, { passive: true })
-    window.addEventListener('pointerleave', onPointerLeave)
+    // pointerleave 不冒泡，window 收不到；鼠标离开页面时浏览器派发给根元素
+    leaveTarget = document.documentElement
+    leaveTarget.addEventListener('pointerleave', onPointerLeave)
     capability.addEventListener('change', onCapabilityChange)
   }
 
@@ -181,7 +184,8 @@ export function createPetProximityController(
     frame = 0
     suppressTimer = 0
     window.removeEventListener('pointermove', onPointerMove)
-    window.removeEventListener('pointerleave', onPointerLeave)
+    leaveTarget?.removeEventListener('pointerleave', onPointerLeave)
+    leaveTarget = null
     capability?.removeEventListener('change', onCapabilityChange)
     capability = null
     latestPoint = null

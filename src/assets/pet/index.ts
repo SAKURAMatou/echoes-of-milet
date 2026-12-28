@@ -23,6 +23,8 @@ import lookRightUpSheet from './look-right-up.sheet.webp'
 import lookRightUpStatic from './look-right-up.static.webp'
 import lookUpSheet from './look-up.sheet.webp'
 import lookUpStatic from './look-up.static.webp'
+import playSheet from './play.sheet.webp'
+import playStatic from './play.static.webp'
 import sitSheet from './sit.sheet.webp'
 import sitStatic from './sit.static.webp'
 import sleepSheet from './sleep.sheet.webp'
@@ -43,6 +45,7 @@ const imageUrls: Record<
   look: { sheet: lookSheet, static: lookStatic },
   drag: { sheet: dragSheet, static: dragStatic },
   sleep: { sheet: sleepSheet, static: sleepStatic },
+  play: { sheet: playSheet, static: playStatic },
   lookLeft: { sheet: lookLeftSheet, static: lookLeftStatic },
   lookLeftUp: { sheet: lookLeftUpSheet, static: lookLeftUpStatic },
   lookUp: { sheet: lookUpSheet, static: lookUpStatic },
@@ -58,7 +61,10 @@ export interface ResolvedPetAnimationAsset {
   frameHeight: number
   columns: number
   rows: number
+  /** 播放的总帧数，与 durations 一一对应 */
   frameCount: number
+  /** 每个播放帧对应图集里的第几格；同一格可重复使用（如起身倒放）。缺省为按顺序播放 */
+  cells: number[] | null
   fps: number
   durations: number[]
   loop: boolean
@@ -82,6 +88,7 @@ for (const id of PET_ACTIONS) {
     columns: meta.columns,
     rows: meta.rows,
     frameCount: meta.frameCount,
+    cells: 'cells' in meta ? meta.cells : null,
     fps: meta.fps,
     durations: meta.durations,
     loop: meta.loop,

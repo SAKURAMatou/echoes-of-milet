@@ -139,6 +139,7 @@ function controllerWithLogs() {
   const log = {
     downs: [] as Array<{ x: number; y: number }>,
     singles: [] as string[],
+    settled: [] as string[],
     doubles: 0,
     longPresses: 0,
     dragStarts: [] as Array<{ x: number; y: number }>,
@@ -151,6 +152,9 @@ function controllerWithLogs() {
     },
     onSingleActivate(input) {
       log.singles.push(input)
+    },
+    onSingleSettled(input) {
+      log.settled.push(input)
     },
     onDoubleActivate() {
       log.doubles += 1
@@ -276,7 +280,7 @@ test('detach and cancel finish an in-progress drag without commit', () => {
   assert.deepEqual(log.dragEnds, [false, false])
 })
 
-test('micro move pointerup settles one delayed mouse activation and suppresses click', () => {
+test('a mouse click reacts at once and settles after the double-click window', () => {
   setupGlobalDom()
   const element = new FakeElement()
   const { controller, log, timers } = controllerWithLogs()
@@ -286,11 +290,12 @@ test('micro move pointerup settles one delayed mouse activation and suppresses c
   element.dispatch('pointermove', pointerEvent({ pointerId: 1, clientX: 104, clientY: 103 }))
   element.dispatch('pointerup', pointerEvent({ pointerId: 1, clientX: 104, clientY: 103 }))
   assert.equal(log.dragStarts.length, 0)
-  assert.equal(log.singles.length, 0)
-  timers.advance(239)
-  assert.equal(log.singles.length, 0)
-  timers.advance(1)
   assert.deepEqual(log.singles, ['mouse'])
+  assert.deepEqual(log.settled, [])
+  timers.advance(239)
+  assert.deepEqual(log.settled, [])
+  timers.advance(1)
+  assert.deepEqual(log.settled, ['mouse'])
 
   const click = mouseEvent(1)
   element.dispatch('click', click)
@@ -298,7 +303,7 @@ test('micro move pointerup settles one delayed mouse activation and suppresses c
   assert.deepEqual(log.singles, ['mouse'])
 })
 
-test('two nearby mouse activations within 240ms produce only one double reaction', () => {
+test('a second nearby click within 240ms turns into one double reaction and never settles', () => {
   setupGlobalDom()
   const element = new FakeElement()
   const { controller, log, timers } = controllerWithLogs()
@@ -311,12 +316,13 @@ test('two nearby mouse activations within 240ms produce only one double reaction
   element.dispatch('pointerup', pointerEvent({ pointerType: 'mouse', clientX: 48, clientY: 55 }))
 
   assert.equal(log.doubles, 1)
-  assert.deepEqual(log.singles, [])
+  assert.deepEqual(log.singles, ['mouse'])
   timers.advance(300)
-  assert.deepEqual(log.singles, [])
+  assert.deepEqual(log.singles, ['mouse'])
+  assert.deepEqual(log.settled, [])
 })
 
-test('a distant second mouse activation settles two independent singles', () => {
+test('a distant second click reacts again and only the last one settles', () => {
   setupGlobalDom()
   const element = new FakeElement()
   const { controller, log, timers } = controllerWithLogs()
@@ -328,9 +334,10 @@ test('a distant second mouse activation settles two independent singles', () => 
   element.dispatch('pointerdown', pointerEvent({ pointerType: 'mouse', clientX: 30, clientY: 0 }))
   element.dispatch('pointerup', pointerEvent({ pointerType: 'mouse', clientX: 30, clientY: 0 }))
 
-  assert.deepEqual(log.singles, ['mouse'])
-  timers.advance(240)
   assert.deepEqual(log.singles, ['mouse', 'mouse'])
+  assert.deepEqual(log.settled, [])
+  timers.advance(240)
+  assert.deepEqual(log.settled, ['mouse'])
   assert.equal(log.doubles, 0)
 })
 
@@ -344,6 +351,7 @@ test('touch short press is immediate while a 550ms long press fires once', () =>
   timers.advance(200)
   element.dispatch('pointerup', pointerEvent({ pointerType: 'touch' }))
   assert.deepEqual(log.singles, ['touch'])
+  assert.deepEqual(log.settled, ['touch'])
 
   element.dispatch('pointerdown', pointerEvent({ pointerType: 'touch', pointerId: 2 }))
   timers.advance(550)

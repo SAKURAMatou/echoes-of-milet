@@ -14,7 +14,10 @@ export type PetActivationInput = 'mouse' | 'touch' | 'keyboard'
 
 export interface PetPointerHandlers {
   onPointerDown?(point: PetPointerClientPoint): void
+  /** A click or tap landed. Fires at once, before a possible second click is known. */
   onSingleActivate(input: PetActivationInput): void
+  /** The click above turned out not to be the first half of a double click. */
+  onSingleSettled(input: PetActivationInput): void
   onDoubleActivate(): void
   onLongPress(): void
   onDragStart(point: PetPointerClientPoint): void
@@ -138,19 +141,25 @@ export function createPetPointerController(
     })
   }
 
+  function activateNow(input: PetActivationInput) {
+    handlers.onSingleActivate(input)
+    handlers.onSingleSettled(input)
+  }
+
   function armMouseClick(point: PetPointerClientPoint) {
     const timer = timers.schedule(() => {
       if (pendingMouseClick?.timer !== timer) return
       pendingMouseClick = null
-      handlers.onSingleActivate('mouse')
+      handlers.onSingleSettled('mouse')
     }, doubleClickMs)
     pendingMouseClick = { point, timer }
+    handlers.onSingleActivate('mouse')
   }
 
   function handleMouseActivation(point: PetPointerClientPoint) {
     if (!doubleClickEnabled()) {
       clearPendingMouseClick()
-      handlers.onSingleActivate('mouse')
+      activateNow('mouse')
       return
     }
     const first = pendingMouseClick
@@ -165,7 +174,6 @@ export function createPetPointerController(
       handlers.onDoubleActivate()
       return
     }
-    handlers.onSingleActivate('mouse')
     armMouseClick(point)
   }
 
@@ -231,7 +239,7 @@ export function createPetPointerController(
     } else if (!wasLongPressed && completedPointerType === 'mouse') {
       handleMouseActivation(point)
     } else if (!wasLongPressed) {
-      handlers.onSingleActivate('touch')
+      activateNow('touch')
     }
     suppressNextClick = true
   }
@@ -265,7 +273,7 @@ export function createPetPointerController(
     if (event.detail === 0) {
       suppressNextClick = false
       clearPendingMouseClick()
-      handlers.onSingleActivate('keyboard')
+      activateNow('keyboard')
       return
     }
     if (suppressNextClick) {
