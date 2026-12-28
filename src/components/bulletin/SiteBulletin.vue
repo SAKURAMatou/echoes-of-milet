@@ -50,6 +50,11 @@
         :style="floatStyle"
         :aria-labelledby="CARD_TITLE_ID"
         @keydown.esc.prevent="collapse(true)"
+        @pointerenter="hovering = expanded"
+        @pointerleave="hovering = false"
+        @pointerdown="engaged = true"
+        @focusin="onCardFocusIn"
+        @focusout="focusInside = false"
       >
         <div class="bulletin-card__head">
           <div class="bulletin-handle" @pointerdown="onDragStart">
@@ -252,13 +257,18 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRoute } from 'vue-router'
 
 import SiteBulletinBody from './SiteBulletinBody.vue'
-import { hasUnreadNotice, markNoticesRead } from '@/composables/bulletinContent'
+import { hasUnreadNotice, recordNoticeIds, shouldPeekNotices } from '@/composables/bulletinContent'
 import { useMiletBulletin } from '@/composables/useMiletBulletin'
 import type { StageAvoidRect } from '@/components/stage/types'
 
 type BulletinMode = 'float' | 'trigger' | 'sheet'
 type FloatPosition = { right: number; top: number }
-type BulletinPrefs = { collapsed?: boolean; pos?: FloatPosition; read?: number[] }
+type BulletinPrefs = {
+  collapsed?: boolean
+  pos?: FloatPosition
+  read?: number[]
+  shown?: number[]
+}
 
 const emit = defineEmits<{ rect: [rect: StageAvoidRect | null] }>()
 
@@ -273,11 +283,15 @@ const LG_MIN_WIDTH = 1024
 const CARD_WIDTH = 344
 /** 内容区右侧至少这么宽才放得下收起的胶囊（1440 宽时约 214px） */
 const PILL_FIT_GAP = 212
-/** 内容区右侧放得下展开的卡片时默认展开 */
-const CARD_FIT_GAP = CARD_WIDTH + 48
 const HEADER_SAFE_TOP = 72
 const VIEWPORT_EDGE = 8
 const DEFAULT_POSITION: FloatPosition = { right: 20, top: HEADER_SAFE_TOP }
+/** 展开的卡片不会遮住内容时默认展开 */
+const CARD_FIT_GAP = CARD_WIDTH + DEFAULT_POSITION.right
+/** 有新公告时自动展开多久 */
+const PEEK_MS = 10_000
+/** 鼠标在卡片上停留这么久才算看过，只是经过不算 */
+const HOVER_READ_MS = 1_000
 const KEYBOARD_STEP = 16
 const SHEET_CLOSE_DISTANCE = 90
 
@@ -333,7 +347,7 @@ const pillOpenRef = ref<HTMLButtonElement | null>(null)
 const sheetRef = ref<HTMLElement | null>(null)
 const sheetCloseRef = ref<HTMLButtonElement | null>(null)
 
-/* ---------- 偏好：收起状态、拖动位置与已读公告，只存在本机 ---------- */
+/* ---------- 偏好：收起状态、拖动位置、已读和自动展开过的公告，只存在本机 ---------- */
 let prefs: BulletinPrefs = {}
 
 function readPrefs(): BulletinPrefs {
@@ -348,17 +362,20 @@ function readPrefs(): BulletinPrefs {
           ? { right: Number(pos.right), top: Number(pos.top) }
           : undefined,
       read: Array.isArray(parsed?.read) ? parsed.read.filter(Number.isInteger) : [],
+      shown: Array.isArray(parsed?.shown) ? parsed.shown.filter(Number.isInteger) : [],
     }
   } catch {
     return {}
   }
 }
 
-function writePrefs() {
+function writePrefs(next = prefs) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs))
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    return true
   } catch {
     // 隐私模式等无法写入时只在本次访问内生效
+    return false
   }
 }
 
@@ -369,13 +386,16 @@ let userToggled = false
 let pendingFocus: 'card' | 'pill' | null = null
 
 function applyDefaultExpanded() {
-  if (userToggled) return
+  if (userToggled || (peeking.value && peekAllowed.value)) return
+  peeking.value = false
   expanded.value = mode.value === 'float' && !prefs.collapsed && cardFits.value
 }
 
 function expand(byUser: boolean) {
+  peeking.value = false
   if (byUser) {
     userToggled = true
+    engaged.value = true
     if (mode.value === 'float') {
       prefs.collapsed = false
       writePrefs()
@@ -386,6 +406,7 @@ function expand(byUser: boolean) {
 }
 
 function collapse(byUser: boolean) {
+  peeking.value = false
   if (byUser) {
     userToggled = true
     if (mode.value === 'float') {
@@ -417,17 +438,69 @@ function onFloatEntered() {
   emitRect()
 }
 
-/* ---------- 未读公告：公告栏打开着就算看过，收起时用提示点提醒新公告 ---------- */
+/* ---------- 有新公告时自动展开一次 ----------
+ * 只用在平时收成胶囊、展开后只遮住内容一小条边的普通页面；宽页面、更窄的屏幕和手机只显示提示点。 */
+const peeking = ref(false)
+const peekAllowed = computed(
+  () => mode.value === 'float' && !cardFits.value && route.meta.widePage !== true,
+)
+const pageVisible = ref(true)
+const hovering = ref(false)
+const focusInside = ref(false)
+const peekPaused = computed(
+  () => hovering.value || focusInside.value || dragging.value || !pageVisible.value,
+)
+let peekTimer: ReturnType<typeof setTimeout> | undefined
+
+function startPeek() {
+  if (userToggled || expanded.value || !peekAllowed.value || !pageVisible.value) return
+  // 其他标签页可能已经展开过，以本机最新记录为准
+  const latest = readPrefs()
+  if (!shouldPeekNotices(notices.value, latest)) return
+  latest.shown = recordNoticeIds(latest.shown ?? [], notices.value, content.value.notices)
+  // 记不下来就不展开，否则每次打开页面都会弹出
+  if (!writePrefs(latest)) return
+  prefs = latest
+  readIds.value = latest.read ?? []
+  peeking.value = true
+  expanded.value = true
+}
+
+function onVisibilityChange() {
+  pageVisible.value = !document.hidden
+}
+
+/* ---------- 未读公告：访客打开或操作过公告栏才算看过，收起时用提示点提醒 ---------- */
 const readIds = ref<number[]>([])
 const hasUnread = computed(() => hasUnreadNotice(notices.value, readIds.value))
+/** 访客手动打开、点击、聚焦过卡片，或鼠标在上面停留过；自动展开本身不算 */
+const engaged = ref(false)
+let hoverTimer: ReturnType<typeof setTimeout> | undefined
+
+function onCardFocusIn() {
+  focusInside.value = true
+  engaged.value = true
+}
+
+watch(hovering, (over) => {
+  clearTimeout(hoverTimer)
+  if (over) hoverTimer = setTimeout(() => (engaged.value = true), HOVER_READ_MS)
+})
+
+watch(expanded, (open) => {
+  if (open) return
+  hovering.value = false
+  focusInside.value = false
+  engaged.value = false
+})
 
 /** 在 onMounted 读取本机记录之后才开始，避免用空记录覆盖它 */
-function watchRead() {
+function watchNotices() {
   watch(
-    () => (expanded.value || sheetOpen.value) && notices.value,
-    (shown) => {
-      if (!shown) return
-      const read = markNoticesRead(readIds.value, shown, content.value.notices)
+    () => ((expanded.value && engaged.value) || sheetOpen.value) && notices.value,
+    (seen) => {
+      if (!seen) return
+      const read = recordNoticeIds(readIds.value, seen, content.value.notices)
       if (read === readIds.value) return
       readIds.value = read
       prefs.read = read
@@ -435,6 +508,19 @@ function watchRead() {
     },
     { immediate: true },
   )
+  // 默认展开时已经展示过的公告，窗口缩小后不再自动展开
+  watch(
+    () => expanded.value && notices.value,
+    (visible) => {
+      if (!visible) return
+      const shown = recordNoticeIds(prefs.shown ?? [], visible, content.value.notices)
+      if (shown === prefs.shown) return
+      prefs.shown = shown
+      writePrefs()
+    },
+    { immediate: true },
+  )
+  watch([notices, peekAllowed, pageVisible], startPeek, { immediate: true })
 }
 
 /* ---------- 位置与拖动 ---------- */
@@ -456,6 +542,11 @@ function clampPosition(target: FloatPosition, size?: { width: number; height: nu
 }
 
 function savePosition() {
+  // 自动展开时访客移动了卡片，说明想留着它，不再自动收起
+  if (peeking.value) {
+    peeking.value = false
+    userToggled = true
+  }
   hasCustomPos.value = true
   prefs.pos = { ...pos.value }
   writePrefs()
@@ -668,7 +759,12 @@ function scheduleMeasure() {
   })
 }
 
-watch([mode, cardFits], applyDefaultExpanded)
+watch([mode, cardFits, peekAllowed], applyDefaultExpanded)
+
+watch([peeking, peekPaused], ([active, paused]) => {
+  clearTimeout(peekTimer)
+  if (active && !paused) peekTimer = setTimeout(() => collapse(false), PEEK_MS)
+})
 
 watch(mode, (value) => {
   if (value !== 'sheet') closeSheet(false)
@@ -678,6 +774,8 @@ watch(
   () => route.fullPath,
   () => {
     closeSheet(false)
+    // 从自动展开的卡片里点了链接：已经达到目的，不跟到新页面
+    if (peeking.value && focusInside.value) collapse(false)
     nextTick(scheduleMeasure)
   },
 )
@@ -701,8 +799,10 @@ onMounted(() => {
   pos.value = clampPosition(pos.value)
   applyDefaultExpanded()
   readIds.value = prefs.read ?? []
-  watchRead()
+  onVisibilityChange()
+  watchNotices()
   mounted.value = true
+  document.addEventListener('visibilitychange', onVisibilityChange)
 
   window.addEventListener('resize', scheduleMeasure, { passive: true })
   const main = document.getElementById('main-content')
@@ -722,6 +822,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', scheduleMeasure)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  clearTimeout(peekTimer)
+  clearTimeout(hoverTimer)
   resizeObserver?.disconnect()
   cancelAnimationFrame(measureFrame)
   if (idleHandle !== null && 'cancelIdleCallback' in window) window.cancelIdleCallback(idleHandle)
