@@ -25,6 +25,11 @@ function resolveFileOrDirectory(requested) {
 }
 
 export async function resolve(specifier, context, nextResolve) {
+  // 这个包没有写 exports，Node 会取到 CommonJS 版本；和 Vite 一样改用 ESM 版本
+  if (specifier === 'gifenc') {
+    const file = join(repoRoot, 'node_modules/gifenc/dist/gifenc.esm.js')
+    return { shortCircuit: true, format: 'module', url: pathToFileURL(file).href }
+  }
   if (specifier.startsWith('@/')) {
     const requested = resolvePath(join(repoRoot, 'src'), specifier.slice(2))
     const resolved = resolveFileOrDirectory(requested)

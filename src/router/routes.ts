@@ -245,6 +245,17 @@ export const routes: RouteRecordRaw[] = [
             component: () => import('@/views/milet/interactive/WallpaperStudioView.vue'),
           },
           {
+            path: 'interactive/sticker',
+            name: 'miletSticker',
+            meta: {
+              renderMode: 'csr',
+              widePage: true,
+              interactionPreset: 'quiet',
+              showEchoProgress: false,
+            },
+            component: () => import('@/views/milet/interactive/StickerMakerView.vue'),
+          },
+          {
             path: 'pilgrimage',
             name: 'miletPilgrimage',
             meta: {
