@@ -1,0 +1,246 @@
+import { computed, markRaw, reactive, ref, shallowRef } from 'vue'
+
+import { unionRect } from './framing'
+import { sampleTimes } from './timeline'
+import {
+  createPlacement,
+  VIDEO_DEFAULT_SECONDS,
+  VIDEO_FPS,
+  VIDEO_MAX_SECONDS,
+  VIDEO_MIN_SECONDS,
+  type StickerPicture,
+} from './types'
+import {
+  captureFrames,
+  openVideo,
+  releasePictures,
+  seekVideo,
+  steadyMasks,
+  VideoError,
+  type VideoErrorCode,
+} from './videoClip'
+import type { WallpaperRect } from '@/composables/wallpaper/types'
+
+export type VideoIssue = VideoErrorCode | 'no-person' | 'cutout'
+export type VideoStatus = 'empty' | 'opening' | 'reading' | 'cutting' | 'ready'
+
+const isAbort = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
+
+/** 视频素材：选一段 → 逐帧取画面 → 需要时逐帧抠图。只在本机处理 */
+export function useStickerVideo() {
+  const element = ref<HTMLVideoElement | null>(null)
+  const status = ref<VideoStatus>('empty')
+  const issue = ref<VideoIssue | null>(null)
+  /** 0 到 1，读取和抠图各自从头算 */
+  const progress = ref(0)
+  const duration = ref(0)
+  const start = ref(0)
+  const length = ref(VIDEO_DEFAULT_SECONDS)
+  const pictures = shallowRef<StickerPicture[]>([])
+  const subject = shallowRef<WallpaperRect | null>(null)
+  const cutout = ref(false)
+  const boomerang = ref(false)
+  const speed = ref<'1' | '1.5' | '2'>('1')
+  const placement = reactive(createPlacement())
+
+  const maxLength = computed(() => Math.min(VIDEO_MAX_SECONDS, duration.value || VIDEO_MAX_SECONDS))
+  const minLength = computed(() => Math.min(VIDEO_MIN_SECONDS, maxLength.value))
+  const maxStart = computed(() => Math.max(0, duration.value - length.value))
+  const busy = computed(() => ['opening', 'reading', 'cutting'].includes(status.value))
+
+  let url = ''
+  let task: AbortController | null = null
+  let settleTimer = 0
+  let previewing = false
+
+  function clearPictures() {
+    releasePictures(pictures.value)
+    pictures.value = []
+    subject.value = null
+  }
+
+  function stop() {
+    window.clearTimeout(settleTimer)
+    task?.abort()
+    task = null
+  }
+
+  async function open(file: File) {
+    const video = element.value
+    if (!video) return
+    stop()
+    clearPictures()
+    issue.value = null
+    status.value = 'opening'
+    if (url) URL.revokeObjectURL(url)
+    url = URL.createObjectURL(file)
+    const current = (task = new AbortController())
+    try {
+      const total = await openVideo(video, url)
+      if (current.signal.aborted) return
+      duration.value = total
+      length.value = Math.min(VIDEO_DEFAULT_SECONDS, total)
+      start.value = 0
+      Object.assign(placement, createPlacement())
+    } catch (error) {
+      if (current.signal.aborted) return
+      status.value = 'empty'
+      duration.value = 0
+      issue.value = error instanceof VideoError ? error.code : 'read'
+      return
+    }
+    await read()
+  }
+
+  /** 重新取这一段的画面 */
+  async function read() {
+    const video = element.value
+    if (!video || !duration.value) return
+    stop()
+    const current = (task = new AbortController())
+    issue.value = null
+    status.value = 'reading'
+    progress.value = 0
+    try {
+      const times = sampleTimes(start.value, length.value, VIDEO_FPS, duration.value)
+      const next = await captureFrames(video, times, current.signal, (done) => {
+        progress.value = done / times.length
+      })
+      clearPictures()
+      pictures.value = next.map((picture) => markRaw(picture))
+      if (cutout.value) await cut(current)
+      else status.value = 'ready'
+    } catch (error) {
+      if (isAbort(error) || current.signal.aborted) return
+      console.error('sticker video read failed', error)
+      status.value = pictures.value.length ? 'ready' : 'empty'
+      issue.value = 'read'
+    }
+  }
+
+  async function cut(current: AbortController) {
+    status.value = 'cutting'
+    progress.value = 0
+    const masks: HTMLCanvasElement[] = []
+    const rects: (WallpaperRect | null)[] = []
+    const drop = () => masks.forEach((mask) => (mask.width = mask.height = 0))
+    try {
+      const { extractSubject } = await import('@/composables/wallpaper/subjectMask')
+      for (const picture of pictures.value) {
+        // 每帧之间让出主线程，进度和按钮才有反应
+        await new Promise((resolve) => window.setTimeout(resolve))
+        if (current.signal.aborted) return drop()
+        const result = await extractSubject(picture.source as HTMLCanvasElement)
+        if (current.signal.aborted) {
+          masks.push(result.mask)
+          return drop()
+        }
+        masks.push(result.mask)
+        rects.push(result.subject)
+        progress.value = masks.length / pictures.value.length
+      }
+      const found = unionRect(rects)
+      if (found) {
+        const steady = steadyMasks(masks)
+        subject.value = found
+        pictures.value = pictures.value.map((picture, index) =>
+          markRaw({ ...picture, mask: steady[index] }),
+        )
+      } else {
+        drop()
+        cutout.value = false
+        issue.value = 'no-person'
+      }
+    } catch (error) {
+      drop()
+      if (current.signal.aborted) return
+      console.error('sticker video cutout failed', error)
+      cutout.value = false
+      issue.value = 'cutout'
+    }
+    status.value = 'ready'
+  }
+
+  async function setCutout(on: boolean) {
+    cutout.value = on
+    issue.value = null
+    Object.assign(placement, createPlacement())
+    if (!on) {
+      // 正在抠图时关掉：画面已经取好，直接可用
+      if (status.value === 'cutting') {
+        stop()
+        status.value = 'ready'
+      }
+      return
+    }
+    if (status.value !== 'ready' || pictures.value[0]?.mask) return
+    await cut((task = new AbortController()))
+  }
+
+  /** 拖动滑杆时先显示对应的画面，停下来再重新截取 */
+  function changeRange() {
+    if (!duration.value) return
+    start.value = Math.min(start.value, maxStart.value)
+    stop()
+    status.value = 'reading'
+    progress.value = 0
+    void preview()
+    settleTimer = window.setTimeout(() => void read(), 450)
+  }
+
+  async function preview() {
+    const video = element.value
+    if (!video || previewing) return
+    previewing = true
+    try {
+      // 跳转期间又拖动了的话，再跳到最新的位置
+      for (let shown = -1; shown !== start.value; ) {
+        shown = start.value
+        await seekVideo(video, shown)
+      }
+    } catch {
+      // 预览失败不影响正式截取
+    } finally {
+      previewing = false
+    }
+  }
+
+  function dispose() {
+    stop()
+    clearPictures()
+    const video = element.value
+    if (video) {
+      video.removeAttribute('src')
+      video.load()
+    }
+    if (url) URL.revokeObjectURL(url)
+    url = ''
+  }
+
+  return {
+    element,
+    status,
+    issue,
+    progress,
+    duration,
+    start,
+    length,
+    pictures,
+    subject,
+    cutout,
+    boomerang,
+    speed,
+    placement,
+    maxLength,
+    minLength,
+    maxStart,
+    busy,
+    open,
+    read,
+    setCutout,
+    changeRange,
+    dispose,
+  }
+}
+
+export type StickerVideo = ReturnType<typeof useStickerVideo>

@@ -6,7 +6,8 @@ import { context2d, createCanvas } from './photoSource'
 import { createSticker } from './stickers'
 import type { WallpaperSticker, WallpaperStickerFont } from './types'
 
-const TEXT_SIZE = 200
+/** resolveFont 返回的字号 */
+export const TEXT_SIZE = 200
 
 /** 花体字只有拉丁字母，选用时才下载；其他文字自动用衬线字体补上 */
 const SCRIPT_FONTS: Partial<Record<WallpaperStickerFont, { family: string; url: string }>> = {
@@ -26,12 +27,13 @@ function loadScriptFont({ family, url }: { family: string; url: string }) {
   return loading
 }
 
-async function resolveFont(font: WallpaperStickerFont, content: string) {
+/** 加载这段文字用到的字体，返回画布用的字体写法 */
+export async function resolveFont(font: WallpaperStickerFont, content: string, bold = false) {
   const script = SCRIPT_FONTS[font]
   const token = script ? 'display' : font
   const styles = getComputedStyle(document.documentElement)
   const base = styles.getPropertyValue(`--font-${token}`).trim() || 'sans-serif'
-  const weight = script ? 400 : font === 'sans' ? 700 : 500
+  const weight = script ? 400 : bold || font === 'sans' ? 700 : 500
   const style = `${weight} ${TEXT_SIZE}px ${script ? `'${script.family}', ` : ''}${base}`
   try {
     if (script) await loadScriptFont(script)

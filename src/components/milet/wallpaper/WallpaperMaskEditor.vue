@@ -69,7 +69,7 @@ import WallpaperSlider from './WallpaperSlider.vue'
 
 const MAX_HISTORY = 12
 
-const props = defineProps<{ photo: WallpaperPhoto }>()
+const props = defineProps<{ photo: Pick<WallpaperPhoto, 'preview' | 'mask'> }>()
 const emit = defineEmits<{ close: []; save: [mask: HTMLCanvasElement] }>()
 
 const text = useWallpaperText()
