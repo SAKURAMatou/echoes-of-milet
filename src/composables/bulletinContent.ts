@@ -132,18 +132,26 @@ export function hasUnreadNotice(notices: BulletinNotice[], readIds: number[]) {
   return notices.some((notice) => !readIds.includes(notice.id))
 }
 
+/** 公告栏平时收着时，只为没看过、也没自动展开过的公告自动展开；访客手动收起过就不再打扰 */
+export function shouldPeekNotices(
+  notices: BulletinNotice[],
+  prefs: { collapsed?: boolean; read?: number[]; shown?: number[] },
+) {
+  return (
+    !prefs.collapsed && hasUnreadNotice(notices, [...(prefs.read ?? []), ...(prefs.shown ?? [])])
+  )
+}
+
 /**
- * 把正在显示的公告记为已读。只保留还在展示的编号（含另一种语言的），记录不会越积越多。
+ * 把公告编号加入已读或已展示的记录。只保留还在展示的编号（含另一种语言的），记录不会越积越多。
  * 没有变化时返回原数组。
  */
-export function markNoticesRead(
-  readIds: number[],
-  shown: BulletinNotice[],
+export function recordNoticeIds(
+  ids: number[],
+  added: BulletinNotice[],
   payload: BulletinPayload['notices'],
 ) {
-  if (!hasUnreadNotice(shown, readIds)) return readIds
+  if (!hasUnreadNotice(added, ids)) return ids
   const active = new Set((payload ?? []).map((notice) => notice.id))
-  return [...new Set([...readIds, ...shown.map((notice) => notice.id)])].filter((id) =>
-    active.has(id),
-  )
+  return [...new Set([...ids, ...added.map((notice) => notice.id)])].filter((id) => active.has(id))
 }

@@ -5,10 +5,11 @@ import {
   cleanNews,
   dateLabel,
   hasUnreadNotice,
-  markNoticesRead,
   pickNotices,
   pickRecentNews,
   pickUpcoming,
+  recordNoticeIds,
+  shouldPeekNotices,
 } from '../../src/composables/bulletinContent'
 
 const notice = (id: number, patch = {}) => ({
@@ -114,9 +115,18 @@ test('read notices are remembered until they stop being shown', () => {
   const payload = [notice(7), notice(5)]
   const shown = pickNotices(payload, 'zh')
   assert.equal(hasUnreadNotice(shown, []), true)
-  const read = markNoticesRead([1, 5], shown, payload)
+  const read = recordNoticeIds([1, 5], shown, payload)
   assert.deepEqual(read, [5, 7])
   assert.equal(hasUnreadNotice(shown, read), false)
-  assert.equal(markNoticesRead(read, shown, payload), read)
+  assert.equal(recordNoticeIds(read, shown, payload), read)
   assert.equal(hasUnreadNotice(pickNotices([notice(8), ...payload], 'zh'), read), true)
+})
+
+test('只为没看过、没自动展开过的公告自动展开', () => {
+  const notices = [notice(7), notice(5)]
+  assert.equal(shouldPeekNotices(notices, {}), true)
+  assert.equal(shouldPeekNotices(notices, { read: [5], shown: [7] }), false)
+  assert.equal(shouldPeekNotices([notice(8), ...notices], { read: [5], shown: [7] }), true)
+  assert.equal(shouldPeekNotices(notices, { collapsed: true }), false)
+  assert.equal(shouldPeekNotices([], {}), false)
 })
