@@ -1,5 +1,6 @@
 import { computed, markRaw, reactive, ref, shallowRef } from 'vue'
 
+import { fitClip, type Clip, type ClipLimits } from './clipRange'
 import { unionRect } from './framing'
 import { sampleTimes } from './timeline'
 import {
@@ -51,6 +52,11 @@ export function useStickerVideo() {
 
   const maxLength = computed(() => Math.min(VIDEO_MAX_SECONDS, duration.value || VIDEO_MAX_SECONDS))
   const minLength = computed(() => Math.min(VIDEO_MIN_SECONDS, maxLength.value))
+  const limits = computed<ClipLimits>(() => ({
+    duration: duration.value,
+    min: VIDEO_MIN_SECONDS,
+    max: VIDEO_MAX_SECONDS,
+  }))
   const maxStart = computed(() => Math.max(0, duration.value - length.value))
   const busy = computed(() => ['opening', 'reading', 'cutting'].includes(status.value))
 
@@ -195,6 +201,16 @@ export function useStickerVideo() {
     settleTimer = window.setTimeout(() => void read(), 450)
   }
 
+  /** 在选片段窗口里选好了一段 */
+  function setClip(clip: Clip) {
+    if (!duration.value) return
+    const next = fitClip(clip, limits.value)
+    if (next.start === start.value && next.length === length.value) return
+    start.value = next.start
+    length.value = next.length
+    void read()
+  }
+
   /** 换了框就重新截取；旧画面和新框对不上，先清掉 */
   function setCrop(next: WallpaperRect | null) {
     if (!duration.value) return
@@ -237,11 +253,13 @@ export function useStickerVideo() {
     maxLength,
     minLength,
     maxStart,
+    limits,
     busy,
     open,
     read,
     setCutout,
     setCrop,
+    setClip,
     changeRange,
     dispose,
   }

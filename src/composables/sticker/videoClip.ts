@@ -79,6 +79,31 @@ export async function seekVideo(video: HTMLVideoElement, time: number) {
   await Promise.race([painted, new Promise((resolve) => window.setTimeout(resolve, 60))])
 }
 
+/** 播一小会儿，量出一帧多少秒；浏览器不支持时按每秒 30 帧算 */
+export async function measureFrameTime(video: HTMLVideoElement) {
+  const fallback = 1 / 30
+  if (typeof video.requestVideoFrameCallback !== 'function') return fallback
+  const stamps: number[] = []
+  await new Promise<void>((resolve) => {
+    const timer = window.setTimeout(resolve, 600)
+    const onFrame = (_: number, { mediaTime }: VideoFrameCallbackMetadata) => {
+      stamps.push(mediaTime)
+      if (stamps.length < 8) video.requestVideoFrameCallback(onFrame)
+      else {
+        window.clearTimeout(timer)
+        resolve()
+      }
+    }
+    video.requestVideoFrameCallback(onFrame)
+    video.play().catch(() => resolve())
+  })
+  video.pause()
+  // 播放时可能跳过几帧，最小的间隔才是一帧
+  const gaps = stamps.slice(1).map((stamp, index) => stamp - stamps[index])
+  const shortest = Math.min(...gaps.filter((gap) => gap > 0.004))
+  return shortest < 0.2 ? shortest : fallback
+}
+
 /** 连续要求跳转时，跳完一次直接去最新的位置，不排队 */
 export function createSeeker(element: () => HTMLVideoElement | null) {
   let wanted = 0

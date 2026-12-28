@@ -23,7 +23,7 @@
           class="pointer-events-none h-full w-full"
           aria-hidden="true"
           tabindex="-1"
-          @ended="loop"
+          @ended="onEnded"
         ></video>
         <template v-if="box">
           <div class="pointer-events-none absolute inset-0 overflow-hidden">
@@ -56,17 +56,11 @@
     </div>
     <footer class="grid shrink-0 gap-3 border-t border-echo-line-soft px-4 py-3 sm:px-5">
       <div class="flex items-center gap-2">
-        <button
-          type="button"
-          class="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full border border-echo-line-soft bg-white text-echo-teal-deep hover:border-echo-teal disabled:opacity-40"
-          :aria-label="playing ? text.stage.pause : text.stage.play"
+        <StickerPlayButton
+          :playing="mode === 'loop'"
           :disabled="status !== 'ready'"
-          @click="toggle"
-        >
-          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="currentColor" aria-hidden="true">
-            <path :d="playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5v14l11-7z'" />
-          </svg>
-        </button>
+          @click="mode === 'loop' ? pause() : play('loop')"
+        />
         <input
           type="range"
           class="h-11 min-w-0 flex-1 cursor-pointer accent-echo-teal"
@@ -76,7 +70,7 @@
           :value="time"
           :disabled="status !== 'ready'"
           :aria-label="text.crop.time"
-          @input="scrub"
+          @input="show(Number(($event.target as HTMLInputElement).value))"
         />
         <output class="shrink-0 font-accent text-[0.78rem] tabular-nums text-echo-muted">
           {{ pixels.width }} × {{ pixels.height }}
@@ -97,7 +91,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 
 import EchoButton from '@/components/interaction/EchoButton.vue'
 import WallpaperDialog from '@/components/milet/wallpaper/WallpaperDialog.vue'
@@ -113,9 +107,10 @@ import {
   type CropHandle,
 } from '@/composables/sticker/cropBox'
 import { GIF_SIZE } from '@/composables/sticker/types'
-import { createSeeker, openVideo } from '@/composables/sticker/videoClip'
+import { useClipPlayer } from '@/composables/sticker/useClipPlayer'
 import type { WallpaperRect } from '@/composables/wallpaper/types'
 import StickerChip from './StickerChip.vue'
+import StickerPlayButton from './StickerPlayButton.vue'
 
 /** 框最小的边长，屏幕像素；再小手指就按不准了 */
 const MIN_SIDE = 28
@@ -276,76 +271,20 @@ function save() {
 
 /* ---------- 播放选中的这一段 ---------- */
 
-const videoRef = ref<HTMLVideoElement | null>(null)
-const status = ref<'opening' | 'ready' | 'failed'>('opening')
-const playing = ref(false)
-const time = ref(props.start)
 const end = computed(() => props.start + props.length)
-const note = computed(() =>
-  status.value === 'opening'
-    ? text.value.video.statuses.opening
-    : status.value === 'failed'
-      ? text.value.video.issues.read
-      : '',
-)
-const seek = createSeeker(() => videoRef.value)
-let request = 0
-
-function tick() {
-  request = 0
-  const video = videoRef.value
-  if (!video || !playing.value) return
-  if (video.currentTime >= end.value && !video.seeking) video.currentTime = props.start
-  time.value = Math.min(end.value, Math.max(props.start, video.currentTime))
-  request = requestAnimationFrame(tick)
-}
-
-/** 选中的一段到视频末尾时，浏览器会自己停下，从头接着播 */
-function loop() {
-  if (!playing.value) return
-  videoRef.value!.currentTime = props.start
-  void play()
-}
-
-async function play() {
-  try {
-    await videoRef.value?.play()
-  } catch {
-    playing.value = false
-  }
-}
-
-function toggle() {
-  playing.value = !playing.value
-  if (!playing.value) return videoRef.value?.pause()
-  void play()
-  if (!request) request = requestAnimationFrame(tick)
-}
-
-function scrub(event: Event) {
-  playing.value = false
-  videoRef.value?.pause()
-  time.value = Number((event.target as HTMLInputElement).value)
-  void seek(time.value)
-}
-
-onMounted(async () => {
-  const video = videoRef.value!
-  try {
-    await openVideo(video, props.url)
-    await seek(props.start)
-    status.value = 'ready'
-  } catch {
-    status.value = 'failed'
-  }
-})
-
-onBeforeUnmount(() => {
-  cancelAnimationFrame(request)
-  playing.value = false
-  const video = videoRef.value
-  video?.removeAttribute('src')
-  video?.load()
+const {
+  element: videoRef,
+  status,
+  mode,
+  time,
+  play,
+  pause,
+  show,
+  onEnded,
+} = useClipPlayer(props.url, () => ({ start: props.start, end: end.value }))
+const note = computed(() => {
+  if (status.value === 'opening') return text.value.video.statuses.opening
+  return status.value === 'failed' ? text.value.video.issues.read : ''
 })
 </script>
 

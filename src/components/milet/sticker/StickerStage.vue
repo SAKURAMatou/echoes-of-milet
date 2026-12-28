@@ -23,16 +23,7 @@
       <slot />
     </div>
     <div v-if="frames.length > 1" class="mt-2 flex items-center gap-2">
-      <button
-        type="button"
-        class="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full border border-echo-line-soft bg-white text-echo-teal-deep hover:border-echo-teal"
-        :aria-label="playing ? text.stage.pause : text.stage.play"
-        @click="toggle"
-      >
-        <svg viewBox="0 0 24 24" class="h-5 w-5" fill="currentColor" aria-hidden="true">
-          <path :d="playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5v14l11-7z'" />
-        </svg>
-      </button>
+      <StickerPlayButton :playing="playing" @click="toggle" />
       <input
         type="range"
         class="h-11 min-w-0 flex-1 cursor-pointer accent-echo-teal"
@@ -55,6 +46,7 @@ import { StickerRenderer } from '@/composables/sticker/renderSticker'
 import { stepAt } from '@/composables/sticker/timeline'
 import type { StickerFrame, StickerLook } from '@/composables/sticker/types'
 import { context2d } from '@/composables/wallpaper/photoSource'
+import StickerPlayButton from './StickerPlayButton.vue'
 
 /** 预览按两倍成品尺寸画，高分屏上也清楚 */
 const PREVIEW_SIZE = 480

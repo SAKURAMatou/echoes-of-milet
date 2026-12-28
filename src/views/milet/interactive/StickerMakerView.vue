@@ -89,6 +89,7 @@
             v-show="mode === 'video'"
             :source="video"
             @choose="videoInput?.click()"
+            @clip="trimming = true"
             @crop="cropping = true"
           />
         </section>
@@ -116,6 +117,14 @@
       :photo="repairing"
       @close="repairing = null"
       @save="onMaskSaved"
+    />
+    <StickerClipEditor
+      v-if="trimming"
+      :url="video.url.value"
+      :initial="{ start: video.start.value, length: video.length.value }"
+      :limits="video.limits.value"
+      @close="trimming = false"
+      @save="onClipSaved"
     />
     <StickerCropEditor
       v-if="cropping"
@@ -156,6 +165,7 @@ import WallpaperSegmented from '@/components/milet/wallpaper/WallpaperSegmented.
 import { useStickerText } from '@/composables/lang/sticker'
 import { fillText } from '@/composables/lang/wallpaper'
 import { captionBox, layoutCaption, type CaptionLayout } from '@/composables/sticker/caption'
+import type { Clip } from '@/composables/sticker/clipRange'
 import { exportGif, exportPng } from '@/composables/sticker/exportSticker'
 import { movePlacement, zoomPlacement } from '@/composables/sticker/framing'
 import { jeanBounds, loadJeanFrames, type JeanAction } from '@/composables/sticker/jeanFrames'
@@ -177,6 +187,9 @@ const WallpaperMaskEditor = defineAsyncComponent(
   () => import('@/components/milet/wallpaper/WallpaperMaskEditor.vue'),
 )
 
+const StickerClipEditor = defineAsyncComponent(
+  () => import('@/components/milet/sticker/StickerClipEditor.vue'),
+)
 const StickerCropEditor = defineAsyncComponent(
   () => import('@/components/milet/sticker/StickerCropEditor.vue'),
 )
@@ -254,7 +267,13 @@ function onMaskSaved(mask: HTMLCanvasElement) {
   repairing.value = null
 }
 
+const trimming = ref(false)
 const cropping = ref(false)
+
+function onClipSaved(clip: Clip) {
+  trimming.value = false
+  video.setClip(clip)
+}
 
 function onCropSaved(crop: WallpaperRect | null) {
   cropping.value = false

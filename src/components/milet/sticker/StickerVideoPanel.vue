@@ -27,13 +27,14 @@
         </div>
       </div>
       <div class="flex flex-wrap gap-2" :class="opened && 'mt-3'">
-        <EchoButton
-          v-if="opened"
-          :disabled="source.status.value === 'opening'"
-          @click="$emit('crop')"
-        >
-          {{ text.crop.title }}
-        </EchoButton>
+        <template v-if="opened">
+          <EchoButton :disabled="source.status.value === 'opening'" @click="$emit('clip')">
+            {{ text.clip.title }}
+          </EchoButton>
+          <EchoButton :disabled="source.status.value === 'opening'" @click="$emit('crop')">
+            {{ text.crop.title }}
+          </EchoButton>
+        </template>
         <EchoButton variant="outline" @click="$emit('choose')">
           {{ opened ? text.video.replace : text.video.add }}
         </EchoButton>
@@ -48,8 +49,9 @@
     </div>
 
     <template v-if="opened">
+      <p class="text-[0.86rem] tabular-nums">{{ range }}</p>
       <WallpaperSlider
-        v-if="source.maxStart.value > 0.05"
+        v-if="source.maxStart.value > 0.05 && source.maxStart.value <= SLIDER_SECONDS"
         :model-value="source.start.value"
         :label="text.video.start"
         :max="Math.floor(source.maxStart.value * 10) / 10"
@@ -107,14 +109,25 @@ import EchoButton from '@/components/interaction/EchoButton.vue'
 import WallpaperSegmented from '@/components/milet/wallpaper/WallpaperSegmented.vue'
 import WallpaperSlider from '@/components/milet/wallpaper/WallpaperSlider.vue'
 import { useStickerText } from '@/composables/lang/sticker'
+import { fillText } from '@/composables/lang/wallpaper'
+import { formatTime } from '@/composables/sticker/clipRange'
 import type { StickerVideo } from '@/composables/sticker/useStickerVideo'
 import StickerChip from './StickerChip.vue'
 import StickerCutoutToggle from './StickerCutoutToggle.vue'
 
 const props = defineProps<{ source: StickerVideo }>()
-defineEmits<{ choose: []; crop: [] }>()
+defineEmits<{ choose: []; clip: []; crop: [] }>()
+
+/** 视频比这更长时滑杆对不准，只用选片段窗口 */
+const SLIDER_SECONDS = 30
 
 const text = useStickerText()
+const range = computed(() =>
+  fillText(text.value.clip.range, {
+    start: formatTime(props.source.start.value),
+    end: formatTime(props.source.start.value + props.source.length.value),
+  }),
+)
 const opened = computed(() => props.source.duration.value > 0)
 /** 播放器按画面比例定大小，框的百分比位置才能对上；最高 11rem */
 const videoStyle = computed(() => {
