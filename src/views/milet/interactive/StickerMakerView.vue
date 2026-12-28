@@ -136,7 +136,13 @@
       @close="cropping = false"
       @save="onCropSaved"
     />
-    <StickerResult v-if="result" :result="result" @close="result = null" />
+    <StickerResult
+      v-if="result"
+      :result="result"
+      :text="text.result"
+      :size="240"
+      @close="result = null"
+    />
   </article>
 </template>
 

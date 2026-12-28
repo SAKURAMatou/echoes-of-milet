@@ -2,7 +2,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
 interface EchoRoomEntry {
-  key: 'wallpaper' | 'sticker' | 'song-guess'
+  key: 'wallpaper' | 'sticker' | 'pop-card' | 'song-guess'
   routeName: string
   title: string
   description: string
@@ -19,7 +19,7 @@ interface EchoRoomText {
 
 const zh: EchoRoomText = {
   title: 'Echo Room',
-  lead: '和 milet 有关的互动小房间：做一张自己的壁纸、做几个聊天表情，或听一段音频猜歌。',
+  lead: '和 milet 有关的互动小房间：做壁纸、做聊天表情、把照片做成能转动的立体卡，或听一段音频猜歌。',
   entries: [
     {
       key: 'wallpaper',
@@ -39,6 +39,15 @@ const zh: EchoRoomText = {
       cta: '做一个表情',
     },
     {
+      key: 'pop-card',
+      routeName: 'miletPopCard',
+      title: '立体卡与立牌',
+      description:
+        '把照片装进画框，人物会从里面探出来。花纹和颜色由照片、名字、日期决定，每张都不一样。',
+      meta: '照片不上传 / 可以保存成动图',
+      cta: '做一张立体卡',
+    },
+    {
       key: 'song-guess',
       routeName: 'miletSongGuess',
       title: '听歌挑战',
@@ -51,7 +60,7 @@ const zh: EchoRoomText = {
 
 const ja: EchoRoomText = {
   title: 'Echo Room',
-  lead: 'milet で遊べる小さな部屋。自分だけの壁紙やチャット用のスタンプを作ったり、曲の一部を聴いてタイトルを当てたりできます。',
+  lead: 'milet で遊べる小さな部屋。自分だけの壁紙やチャット用のスタンプ、くるくる回せる立体カードを作ったり、曲の一部を聴いてタイトルを当てたりできます。',
   entries: [
     {
       key: 'wallpaper',
@@ -70,6 +79,15 @@ const ja: EchoRoomText = {
         'Jean の動きや手持ちの画像、短い動画にひとことを添えて、チャット用の動くスタンプを作れます。',
       meta: 'ファイルは送信されません / スマホでも',
       cta: 'スタンプを作る',
+    },
+    {
+      key: 'pop-card',
+      routeName: 'miletPopCard',
+      title: '立体カード＆アクスタ',
+      description:
+        '写真を額に入れると、人物が飛び出して見えます。模様と色は写真・名前・日付から決まり、一枚ずつ違います。',
+      meta: '写真は送信されません / GIF で保存',
+      cta: '立体カードを作る',
     },
     {
       key: 'song-guess',

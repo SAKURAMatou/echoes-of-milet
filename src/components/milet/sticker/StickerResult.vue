@@ -2,15 +2,15 @@
   <dialog
     ref="dialogRef"
     class="m-auto max-h-[92dvh] w-[min(420px,94vw)] overflow-y-auto rounded-lg bg-white p-0 text-echo-text"
-    :aria-label="text.result.title"
+    :aria-label="text.title"
     @cancel.prevent="$emit('close')"
   >
     <header class="flex items-center justify-between gap-4 px-5 pt-3">
-      <h2 class="font-serif text-xl text-echo-text-strong">{{ text.result.title }}</h2>
+      <h2 class="font-serif text-xl text-echo-text-strong">{{ text.title }}</h2>
       <button
         type="button"
         class="-mr-2 grid h-11 w-11 cursor-pointer place-items-center rounded-full text-2xl text-echo-muted hover:bg-echo-mist"
-        :aria-label="text.result.close"
+        :aria-label="text.close"
         @click="$emit('close')"
       >
         ×
@@ -22,33 +22,33 @@
     >
       <img
         :src="result.url"
-        :alt="text.result.title"
-        width="240"
-        height="240"
-        class="h-60 w-60 [-webkit-touch-callout:default]"
+        :alt="text.title"
+        :width="size"
+        :height="size"
+        class="h-auto max-w-[86%] [-webkit-touch-callout:default]"
       />
     </div>
     <div class="grid gap-3 px-5 pb-5 pt-4">
       <div class="flex flex-wrap items-center gap-3">
-        <EchoButton v-if="canShare" track="sky" @click="share">{{ text.result.share }}</EchoButton>
+        <EchoButton v-if="canShare" track="sky" @click="share">{{ text.share }}</EchoButton>
         <a
           :href="result.url"
           :download="result.file.name"
           class="echo-btn echo-btn--md"
           :class="canShare ? 'echo-btn--outline' : 'echo-btn--primary'"
         >
-          {{ text.result.download }}
+          {{ text.download }}
         </a>
-        <span class="font-accent text-[0.76rem] text-echo-muted">{{ size }} KB</span>
+        <span class="font-accent text-[0.76rem] text-echo-muted">{{ kilobytes }} KB</span>
       </div>
       <p v-if="result.oversize" class="text-[0.82rem] font-bold text-echo-rose">
-        {{ fillText(text.result.oversize, { size }) }}
+        {{ fillText(text.oversize, { size: kilobytes }) }}
       </p>
       <p v-else-if="result.reduced" class="text-[0.82rem] text-echo-muted">
-        {{ text.result.reduced }}
+        {{ text.reduced }}
       </p>
       <p class="text-[0.82rem] leading-relaxed text-echo-muted">
-        {{ text.result.hint }}<br />{{ text.result.app }}
+        {{ text.hint }}<br />{{ text.app }}
       </p>
     </div>
   </dialog>
@@ -62,21 +62,31 @@ export interface StickerOutput {
   oversize: boolean
   reduced: boolean
 }
+
+export interface ResultText {
+  title: string
+  close: string
+  share: string
+  download: string
+  hint: string
+  app: string
+  oversize: string
+  reduced: string
+}
 </script>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import EchoButton from '@/components/interaction/EchoButton.vue'
-import { useStickerText } from '@/composables/lang/sticker'
 import { fillText } from '@/composables/lang/wallpaper'
 
-const props = defineProps<{ result: StickerOutput }>()
+/** size 是预览的边长 */
+const props = defineProps<{ result: StickerOutput; text: ResultText; size: number }>()
 defineEmits<{ close: [] }>()
 
-const text = useStickerText()
 const dialogRef = ref<HTMLDialogElement | null>(null)
-const size = computed(() => Math.ceil(props.result.file.size / 1024))
+const kilobytes = computed(() => Math.ceil(props.result.file.size / 1024))
 const canShare =
   window.matchMedia('(pointer: coarse)').matches &&
   Boolean(navigator.canShare?.({ files: [props.result.file] }))

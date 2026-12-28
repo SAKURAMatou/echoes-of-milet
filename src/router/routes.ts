@@ -256,6 +256,17 @@ export const routes: RouteRecordRaw[] = [
             component: () => import('@/views/milet/interactive/StickerMakerView.vue'),
           },
           {
+            path: 'interactive/pop-card',
+            name: 'miletPopCard',
+            meta: {
+              renderMode: 'csr',
+              widePage: true,
+              interactionPreset: 'quiet',
+              showEchoProgress: false,
+            },
+            component: () => import('@/views/milet/interactive/PopCardView.vue'),
+          },
+          {
             path: 'pilgrimage',
             name: 'miletPilgrimage',
             meta: {

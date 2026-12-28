@@ -6,7 +6,7 @@ import { StickerRenderer } from './renderSticker'
 import { GIF_MAX_BYTES, GIF_SIZE, PNG_SIZE, type StickerFrame, type StickerLook } from './types'
 
 /** 编码放在后台线程，手机上也不会卡住页面 */
-function encodeInWorker(request: GifRequest) {
+export function encodeInWorker(request: GifRequest) {
   const worker = new Worker(new URL('../../workers/stickerGif.worker.ts', import.meta.url), {
     type: 'module',
   })
@@ -16,10 +16,8 @@ function encodeInWorker(request: GifRequest) {
       else reject(new Error(data.error))
     }
     worker.onerror = () => reject(new Error('GIF_WORKER_FAILED'))
-    worker.postMessage(
-      request,
-      request.frames.map(({ pixels }) => pixels.buffer),
-    )
+    // 来回播放时同一帧会出现两次，每块内存只能移交一次
+    worker.postMessage(request, [...new Set(request.frames.map(({ pixels }) => pixels.buffer))])
   }).finally(() => worker.terminate())
 }
 
