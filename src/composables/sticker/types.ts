@@ -26,6 +26,8 @@ export interface StickerPicture {
   height: number
   /** 抠图遮罩，覆盖整个画面；没抠图时为 null */
   mask: HTMLCanvasElement | null
+  /** 框选过的视频才有：框外多留一圈的小图，抠图时用来认出人物 */
+  surroundings?: { view: HTMLCanvasElement; inner: WallpaperRect }
 }
 
 /** 位置以画面边长为单位，0 是原位；zoom 1 是自动取景的大小 */

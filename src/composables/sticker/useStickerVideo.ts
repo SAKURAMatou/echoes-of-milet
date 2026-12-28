@@ -12,9 +12,9 @@ import {
 } from './types'
 import {
   captureFrames,
+  createSeeker,
   openVideo,
   releasePictures,
-  seekVideo,
   steadyMasks,
   VideoError,
   type VideoErrorCode,
@@ -42,16 +42,21 @@ export function useStickerVideo() {
   const boomerang = ref(false)
   const speed = ref<'1' | '1.5' | '2'>('1')
   const placement = reactive(createPlacement())
+  /** 本机文件的临时地址，框选窗口用它另开一个播放器 */
+  const url = ref('')
+  /** 视频原画的尺寸 */
+  const frame = shallowRef({ width: 1, height: 1 })
+  /** 只取画面里的这一块；null 为整个画面 */
+  const crop = shallowRef<WallpaperRect | null>(null)
 
   const maxLength = computed(() => Math.min(VIDEO_MAX_SECONDS, duration.value || VIDEO_MAX_SECONDS))
   const minLength = computed(() => Math.min(VIDEO_MIN_SECONDS, maxLength.value))
   const maxStart = computed(() => Math.max(0, duration.value - length.value))
   const busy = computed(() => ['opening', 'reading', 'cutting'].includes(status.value))
 
-  let url = ''
+  const showAt = createSeeker(() => element.value)
   let task: AbortController | null = null
   let settleTimer = 0
-  let previewing = false
 
   function clearPictures() {
     releasePictures(pictures.value)
@@ -72,13 +77,15 @@ export function useStickerVideo() {
     clearPictures()
     issue.value = null
     status.value = 'opening'
-    if (url) URL.revokeObjectURL(url)
-    url = URL.createObjectURL(file)
+    if (url.value) URL.revokeObjectURL(url.value)
+    url.value = URL.createObjectURL(file)
     const current = (task = new AbortController())
     try {
-      const total = await openVideo(video, url)
+      const total = await openVideo(video, url.value)
       if (current.signal.aborted) return
       duration.value = total
+      frame.value = { width: video.videoWidth, height: video.videoHeight }
+      crop.value = null
       length.value = Math.min(VIDEO_DEFAULT_SECONDS, total)
       start.value = 0
       Object.assign(placement, createPlacement())
@@ -103,7 +110,7 @@ export function useStickerVideo() {
     progress.value = 0
     try {
       const times = sampleTimes(start.value, length.value, VIDEO_FPS, duration.value)
-      const next = await captureFrames(video, times, current.signal, (done) => {
+      const next = await captureFrames(video, times, crop.value, current.signal, (done) => {
         progress.value = done / times.length
       })
       clearPictures()
@@ -125,12 +132,12 @@ export function useStickerVideo() {
     const rects: (WallpaperRect | null)[] = []
     const drop = () => masks.forEach((mask) => (mask.width = mask.height = 0))
     try {
-      const { extractSubject } = await import('@/composables/wallpaper/subjectMask')
+      const { cutPicture } = await import('./cutPicture')
       for (const picture of pictures.value) {
         // 每帧之间让出主线程，进度和按钮才有反应
         await new Promise((resolve) => window.setTimeout(resolve))
         if (current.signal.aborted) return drop()
-        const result = await extractSubject(picture.source as HTMLCanvasElement)
+        const result = await cutPicture(picture)
         if (current.signal.aborted) {
           masks.push(result.mask)
           return drop()
@@ -184,25 +191,18 @@ export function useStickerVideo() {
     stop()
     status.value = 'reading'
     progress.value = 0
-    void preview()
+    void showAt(start.value)
     settleTimer = window.setTimeout(() => void read(), 450)
   }
 
-  async function preview() {
-    const video = element.value
-    if (!video || previewing) return
-    previewing = true
-    try {
-      // 跳转期间又拖动了的话，再跳到最新的位置
-      for (let shown = -1; shown !== start.value; ) {
-        shown = start.value
-        await seekVideo(video, shown)
-      }
-    } catch {
-      // 预览失败不影响正式截取
-    } finally {
-      previewing = false
-    }
+  /** 换了框就重新截取；旧画面和新框对不上，先清掉 */
+  function setCrop(next: WallpaperRect | null) {
+    if (!duration.value) return
+    stop()
+    crop.value = next
+    clearPictures()
+    Object.assign(placement, createPlacement())
+    void read()
   }
 
   function dispose() {
@@ -213,8 +213,8 @@ export function useStickerVideo() {
       video.removeAttribute('src')
       video.load()
     }
-    if (url) URL.revokeObjectURL(url)
-    url = ''
+    if (url.value) URL.revokeObjectURL(url.value)
+    url.value = ''
   }
 
   return {
@@ -231,6 +231,9 @@ export function useStickerVideo() {
     boomerang,
     speed,
     placement,
+    url,
+    frame,
+    crop,
     maxLength,
     minLength,
     maxStart,
@@ -238,6 +241,7 @@ export function useStickerVideo() {
     open,
     read,
     setCutout,
+    setCrop,
     changeRange,
     dispose,
   }

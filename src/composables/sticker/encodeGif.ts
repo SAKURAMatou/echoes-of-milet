@@ -55,11 +55,22 @@ function buildPalette(frames: GifFrame[], colors: number): GifPalette {
   return quantize(samples.slice(0, size), colors, { format: 'rgb565' })
 }
 
+/** 有没有透明的地方，以及透明的地方会不会变 */
+function inspectHoles(frames: GifFrame[]) {
+  const first = frames[0].pixels
+  let [hasHoles, moving] = [false, false]
+  for (const { pixels } of frames) {
+    for (let i = 3; i < pixels.length && !moving; i += 4) {
+      const hole = pixels[i] < 128
+      if (hole) hasHoles = true
+      if (hole !== first[i] < 128) moving = true
+    }
+  }
+  return { hasHoles, moving }
+}
+
 export function encodeGif(frames: GifFrame[], size: number, colors: number) {
-  const hasHoles = frames.some(({ pixels }) => {
-    for (let i = 3; i < pixels.length; i += 4) if (pixels[i] < 128) return true
-    return false
-  })
+  const { hasHoles, moving } = inspectHoles(frames)
   const palette = buildPalette(frames, colors)
   const hole = palette.length
   const table = [...palette, [0, 0, 0]]
@@ -71,8 +82,9 @@ export function encodeGif(frames: GifFrame[], size: number, colors: number) {
     let output = index
     if (hasHoles) {
       for (let i = 0; i < index.length; i += 1) if (pixels[i * 4 + 3] < 128) index[i] = hole
-    } else if (previous) {
-      // 没有透明区域时，只记录和上一帧不同的像素，静止的背景几乎不占体积
+    }
+    if (previous && !moving) {
+      // 透明的地方不变时，只记录和上一帧不同的像素，静止的背景几乎不占体积
       output = new Uint8Array(index.length)
       for (let i = 0; i < index.length; i += 1)
         output[i] = index[i] === previous[i] ? hole : index[i]
@@ -82,7 +94,7 @@ export function encodeGif(frames: GifFrame[], size: number, colors: number) {
       delay: delays[position],
       transparent: hasHoles || position > 0,
       transparentIndex: hole,
-      dispose: hasHoles ? 2 : 1,
+      dispose: moving ? 2 : 1,
       repeat: 0,
     })
     previous = index

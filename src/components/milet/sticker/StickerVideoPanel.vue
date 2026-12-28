@@ -2,19 +2,45 @@
   <div class="grid gap-4">
     <div>
       <!-- 截取画面用的就是这个播放器，必须一直在页面上，iPhone 才肯解码 -->
-      <video
-        :ref="bindVideo"
-        muted
-        playsinline
-        preload="auto"
-        class="max-h-44 w-full rounded-control bg-echo-night-water-deep object-contain"
-        :class="opened ? '' : 'sr-only'"
-        aria-hidden="true"
-        tabindex="-1"
-      ></video>
-      <EchoButton variant="outline" :class="opened && 'mt-3'" @click="$emit('choose')">
-        {{ opened ? text.video.replace : text.video.add }}
-      </EchoButton>
+      <div
+        :class="
+          opened
+            ? 'grid justify-items-center overflow-hidden rounded-control bg-echo-night-water-deep'
+            : 'sr-only'
+        "
+      >
+        <div class="relative overflow-hidden" :style="videoStyle">
+          <video
+            :ref="bindVideo"
+            muted
+            playsinline
+            preload="auto"
+            class="h-full w-full"
+            aria-hidden="true"
+            tabindex="-1"
+          ></video>
+          <div
+            v-if="cropStyle"
+            class="absolute border-2 border-white shadow-[0_0_0_4000px_rgb(5_12_28/0.6)]"
+            :style="cropStyle"
+          ></div>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2" :class="opened && 'mt-3'">
+        <EchoButton
+          v-if="opened"
+          :disabled="source.status.value === 'opening'"
+          @click="$emit('crop')"
+        >
+          {{ text.crop.title }}
+        </EchoButton>
+        <EchoButton variant="outline" @click="$emit('choose')">
+          {{ opened ? text.video.replace : text.video.add }}
+        </EchoButton>
+        <StickerChip v-if="opened && cropStyle" :active="false" @click="source.setCrop(null)">
+          {{ text.crop.clear }}
+        </StickerChip>
+      </div>
       <p class="mt-2 text-[0.8rem] text-echo-muted">{{ text.video.hint }}</p>
       <p v-if="videoIssue" role="alert" class="mt-1 text-[0.82rem] font-bold text-echo-rose">
         {{ text.video.issues[videoIssue] }}
@@ -82,13 +108,31 @@ import WallpaperSegmented from '@/components/milet/wallpaper/WallpaperSegmented.
 import WallpaperSlider from '@/components/milet/wallpaper/WallpaperSlider.vue'
 import { useStickerText } from '@/composables/lang/sticker'
 import type { StickerVideo } from '@/composables/sticker/useStickerVideo'
+import StickerChip from './StickerChip.vue'
 import StickerCutoutToggle from './StickerCutoutToggle.vue'
 
 const props = defineProps<{ source: StickerVideo }>()
-defineEmits<{ choose: [] }>()
+defineEmits<{ choose: []; crop: [] }>()
 
 const text = useStickerText()
 const opened = computed(() => props.source.duration.value > 0)
+/** 播放器按画面比例定大小，框的百分比位置才能对上；最高 11rem */
+const videoStyle = computed(() => {
+  const { width, height } = props.source.frame.value
+  const aspect = width / height
+  return { width: `min(100%, ${(11 * aspect).toFixed(3)}rem)`, aspectRatio: aspect }
+})
+const cropStyle = computed(() => {
+  const crop = props.source.crop.value
+  if (!crop) return null
+  const percent = (value: number) => `${value * 100}%`
+  return {
+    left: percent(crop.x),
+    top: percent(crop.y),
+    width: percent(crop.width),
+    height: percent(crop.height),
+  }
+})
 const cutoutIssue = computed(() => {
   const issue = props.source.issue.value
   return issue === 'no-person' || issue === 'cutout' ? issue : null

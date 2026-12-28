@@ -89,6 +89,7 @@
             v-show="mode === 'video'"
             :source="video"
             @choose="videoInput?.click()"
+            @crop="cropping = true"
           />
         </section>
         <section class="border-t border-echo-line-soft pt-6">
@@ -115,6 +116,16 @@
       :photo="repairing"
       @close="repairing = null"
       @save="onMaskSaved"
+    />
+    <StickerCropEditor
+      v-if="cropping"
+      :url="video.url.value"
+      :frame="video.frame.value"
+      :crop="video.crop.value"
+      :start="video.start.value"
+      :length="video.length.value"
+      @close="cropping = false"
+      @save="onCropSaved"
     />
     <StickerResult v-if="result" :result="result" @close="result = null" />
   </article>
@@ -164,6 +175,10 @@ import type { WallpaperRect } from '@/composables/wallpaper/types'
 
 const WallpaperMaskEditor = defineAsyncComponent(
   () => import('@/components/milet/wallpaper/WallpaperMaskEditor.vue'),
+)
+
+const StickerCropEditor = defineAsyncComponent(
+  () => import('@/components/milet/sticker/StickerCropEditor.vue'),
 )
 
 const HEADING = 'mb-3 font-serif text-[1.25rem] text-echo-text-strong'
@@ -239,6 +254,13 @@ function onMaskSaved(mask: HTMLCanvasElement) {
   repairing.value = null
 }
 
+const cropping = ref(false)
+
+function onCropSaved(crop: WallpaperRect | null) {
+  cropping.value = false
+  video.setCrop(crop)
+}
+
 /* ---------- 画面 ---------- */
 
 const look = reactive<StickerLook>({
@@ -302,11 +324,13 @@ const videoFrames = computed<StickerFrame[]>(() => {
   const list = video.pictures.value
   const cut = video.cutout.value && Boolean(list[0]?.mask)
   const delay = 1000 / VIDEO_FPS / Number(video.speed.value)
+  // 框选过的画面完整显示，不再自动裁成方形
+  const whole = video.crop.value ? ('contain' as const) : ('cover' as const)
   const steps = list.map((picture) => ({
     picture: cut ? picture : { ...picture, mask: null },
     delay,
     pose: STILL,
-    fit: cut ? ('subject' as const) : ('cover' as const),
+    fit: cut ? ('subject' as const) : whole,
     subject: video.subject.value,
     placement: video.placement,
   }))

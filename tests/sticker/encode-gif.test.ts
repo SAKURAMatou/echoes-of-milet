@@ -86,6 +86,18 @@ test('不透明的画面只记录变化，静止背景几乎不占体积', () =>
   assert.ok(gif.frames.slice(1).every((frame) => frame.transparent && frame.dispose === 1))
 })
 
+test('四周固定透明时也只记录变化，体积不会变大', () => {
+  const random = noise(11)
+  const banded = picture((_, y) =>
+    y < 12 || y >= 36 ? [0, 0, 0, 0] : [random(), random(), random(), 255],
+  )
+  const frames = Array.from({ length: 10 }, () => ({ pixels: banded, delay: 100 }))
+  const one = encodeGif(frames.slice(0, 1), SIZE, 128).length
+  const ten = encodeGif(frames, SIZE, 128)
+  assert.ok((ten.length - one) / 9 < one * 0.15)
+  assert.ok(inspect(ten).frames.every((frame) => frame.transparent && frame.dispose === 1))
+})
+
 test('全部透明的画面也能编码', () => {
   const pixels = picture(() => [0, 0, 0, 0])
   assert.equal(inspect(encodeGif([{ pixels, delay: 1000 }], SIZE, 255)).frames.length, 1)

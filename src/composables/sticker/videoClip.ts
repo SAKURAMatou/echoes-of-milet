@@ -1,9 +1,16 @@
 import { context2d, createCanvas } from '@/composables/wallpaper/photoSource'
+import type { WallpaperRect } from '@/composables/wallpaper/types'
+import { cropPixels, growBox } from './cropBox'
 import { tightenMask } from './tightenMask'
 import type { StickerPicture } from './types'
 
 /** 短边留到 360，放大取景后仍然够 240 的成品使用，又不会占太多内存 */
 const FRAME_SHORT_EDGE = 360
+/** 框得很扁或很窄时，长边不超过这么多 */
+const FRAME_LONG_EDGE = 960
+/** 抠图时连同框外一起看：只看半张脸的话，模型认不出人物，会把头发和脸抠缺 */
+const SURROUNDINGS = 2
+const SURROUNDINGS_EDGE = 640
 const LOAD_TIMEOUT = 15_000
 
 export type VideoErrorCode = 'unsupported' | 'too-short' | 'read'
@@ -72,15 +79,62 @@ export async function seekVideo(video: HTMLVideoElement, time: number) {
   await Promise.race([painted, new Promise((resolve) => window.setTimeout(resolve, 60))])
 }
 
-/** 逐个时间点取画面；signal 中止后立即停下 */
+/** 连续要求跳转时，跳完一次直接去最新的位置，不排队 */
+export function createSeeker(element: () => HTMLVideoElement | null) {
+  let wanted = 0
+  let running = false
+  return async (time: number) => {
+    wanted = time
+    const video = element()
+    if (!video || running) return
+    running = true
+    try {
+      for (let shown = -1; shown !== wanted; ) {
+        shown = wanted
+        await seekVideo(video, shown)
+      }
+    } catch {
+      // 只用于预览，失败不影响正式截取
+    } finally {
+      running = false
+    }
+  }
+}
+
+type Pixels = ReturnType<typeof cropPixels>
+
+function grab(video: HTMLVideoElement, region: Pixels, scale: number) {
+  const canvas = createCanvas(region.width * scale, region.height * scale)
+  const context = context2d(canvas)
+  context.imageSmoothingQuality = 'high'
+  const { width, height } = canvas
+  context.drawImage(video, region.x, region.y, region.width, region.height, 0, 0, width, height)
+  return canvas
+}
+
+/** 逐个时间点取画面，crop 不为空时只取框里的部分；signal 中止后立即停下 */
 export async function captureFrames(
   video: HTMLVideoElement,
   times: number[],
+  crop: WallpaperRect | null,
   signal: AbortSignal,
   onProgress: (done: number) => void,
 ): Promise<StickerPicture[]> {
-  const { videoWidth, videoHeight } = video
-  const scale = Math.min(1, FRAME_SHORT_EDGE / Math.min(videoWidth, videoHeight))
+  // 直接从原画取框里的部分，不先缩小整个画面，框得再小也保留原有的清晰度
+  const region = cropPixels(crop, video.videoWidth, video.videoHeight)
+  const scale = Math.min(
+    1,
+    FRAME_SHORT_EDGE / Math.min(region.width, region.height),
+    FRAME_LONG_EDGE / Math.max(region.width, region.height),
+  )
+  const around =
+    crop && cropPixels(growBox(crop, SURROUNDINGS), video.videoWidth, video.videoHeight)
+  const inner = around && {
+    x: (region.x - around.x) / around.width,
+    y: (region.y - around.y) / around.height,
+    width: region.width / around.width,
+    height: region.height / around.height,
+  }
   const pictures: StickerPicture[] = []
   for (const time of times) {
     await seekVideo(video, time)
@@ -88,10 +142,7 @@ export async function captureFrames(
       releasePictures(pictures)
       throw new DOMException('Aborted', 'AbortError')
     }
-    const canvas = createCanvas(videoWidth * scale, videoHeight * scale)
-    const context = context2d(canvas)
-    context.imageSmoothingQuality = 'high'
-    context.drawImage(video, 0, 0, canvas.width, canvas.height)
+    const canvas = grab(video, region, scale)
     pictures.push({
       source: canvas,
       x: 0,
@@ -99,6 +150,17 @@ export async function captureFrames(
       width: canvas.width,
       height: canvas.height,
       mask: null,
+      surroundings:
+        around && inner
+          ? {
+              view: grab(
+                video,
+                around,
+                Math.min(1, SURROUNDINGS_EDGE / Math.max(around.width, around.height)),
+              ),
+              inner,
+            }
+          : undefined,
     })
     onProgress(pictures.length)
   }
@@ -107,9 +169,10 @@ export async function captureFrames(
 
 /** Safari 不会及时回收大画布，用完主动释放 */
 export function releasePictures(pictures: StickerPicture[]) {
-  for (const { source, mask } of pictures) {
+  for (const { source, mask, surroundings } of pictures) {
     if (source instanceof HTMLCanvasElement) source.width = source.height = 0
     if (mask) mask.width = mask.height = 0
+    if (surroundings) surroundings.view.width = surroundings.view.height = 0
   }
 }
 

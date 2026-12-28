@@ -31,7 +31,8 @@ export class StickerRenderer {
       context.fillRect(0, 0, size, size)
     }
     this.drawSubject(frame)
-    const width = (look.outline / 1000) * size
+    // 框选的画面两边顶满方格，白边只会剩上下两条，所以不加
+    const width = frame.fit === 'contain' ? 0 : (look.outline / 1000) * size
     if (width > 0) {
       this.drawOutline(width, look.outlineColor)
       context.drawImage(this.outline, 0, 0)
