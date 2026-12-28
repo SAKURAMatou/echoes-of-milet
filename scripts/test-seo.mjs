@@ -642,13 +642,13 @@ try {
     assert.ok(result.headTags.includes('CollectionPage'))
     assert.ok(
       result.headTags.includes('property="og:image" content="') &&
-        result.headTags.includes('/background/article-hero-bg.png'),
+        result.headTags.includes('/background/article-hero-bg.webp'),
     )
     assert.ok(
       result.headTags.includes('name="twitter:image" content="') &&
-        result.headTags.includes('/background/article-hero-bg.png'),
+        result.headTags.includes('/background/article-hero-bg.webp'),
     )
-    assert.ok(result.appHtml.includes('/background/article-hero-bg.png'))
+    assert.ok(result.appHtml.includes('/background/article-hero-bg.webp'))
     const detail = await render('/' + lang + '/milet/articles/public-fixture')
     assert.ok(detail.appHtml.includes('SSR detail ' + lang))
     assert.equal(detail.initialState.miletArticleData.requestedLang, lang)

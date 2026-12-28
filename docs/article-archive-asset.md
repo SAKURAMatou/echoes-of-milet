@@ -1,6 +1,6 @@
 # Article archive background
 
-Asset: `public/background/article-hero-bg.png`
+Asset: `public/background/article-hero-bg.webp`
 
 Generated with the built-in imagegen tool. Used only by the article archive header and its Open Graph / Twitter image; article detail cover behavior is unchanged.
 
