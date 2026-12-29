@@ -42,3 +42,6 @@ test3.html
 /public/wallpaper/matting/
 # 构建前由 scripts/fetch-photo-models.mjs 准备
 /public/photo-lab/
+
+# Python 缓存
+__pycache__/
