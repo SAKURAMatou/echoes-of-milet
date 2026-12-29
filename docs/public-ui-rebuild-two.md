@@ -483,7 +483,7 @@ canvas 帧率上限：桌面 30fps，手机 20fps。动效等浏览器空闲时�
 - 官方入口用 /milet 的同一份数据：`officialViewSection(buildMiletHomeV2Data(appState.miletHomeData || {}, lang), lang)`。SSG 中 `miletHomeData` 为空，输出的是 `defaultMiletHomeV2.official` 的默认入口。
 - 页脚距视口 300px 以内时请求一次 `/api/milet/homedata`，结果写入 `appState.miletHomeData` 和 `miletHomeDataFetchedAt`，入口文字换成接口里的配置（例如中文默认“milet 官方网站”换成接口的“官方网站”）。5 分钟内已有数据时不再请求，之后进入 /milet 也直接使用这份数据。取数据的函数 `resolveMiletHomePayload` 从 `MiletHomeView.vue` 移到了 `miletHomeV2.ts`，两处共用。
 - Instagram、X 显示为 `@账号名`，取链接路径的第一段；官网和 FC 显示域名。
-- 首页顶栏没有语言菜单，所以页脚的本站链接里放了语言切换。点击时和 `LanguageSelect` 一样先 `$toggleLang`，再替换路由里的语言；不执行脚本时链接本身指向另一种语言的首页。
+- 首页顶栏没有语言菜单，所以页脚的本站链接里放了语言切换。点击时和 `LanguageSelect` 共用 `useSwitchLang`：记住选择，再替换路由里的语言，按钮和文案都跟着路由变（见 `LangPlugin.ts`）；不执行脚本时链接本身指向另一种语言的首页。
 - “曲目单”链接平滑滚到 `#tracklist`，不改地址栏。
 - 手机端页脚底部多留 72px，给右下角的 Jean 留位置。新内容都没有加 `data-pet-avoid`，Jean 的行为不变。
 

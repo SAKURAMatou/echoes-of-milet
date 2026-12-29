@@ -53,6 +53,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use(
     createLangPlugin({
       state,
+      router,
       requestHeaders: options.requestHeaders,
       currentPath: options.currentPath,
     }),

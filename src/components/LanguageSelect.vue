@@ -98,9 +98,7 @@
 
 <script setup lang="ts">
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { toUrlLang } from '@/composables/useLangRoute'
-import { useSiteInteraction } from '@/composables/site-interaction'
+import { useSwitchLang } from '@/composables/useSwitchLang'
 
 const props = defineProps({
   variant: {
@@ -140,9 +138,7 @@ const showLangSelect = ref(false)
 const menuWrapperLang = ref<HTMLElement | null>(null)
 const menuRef = ref<HTMLElement | null>(null)
 const activeIndex = ref(0)
-const route = useRoute()
-const router = useRouter()
-const interaction = useSiteInteraction()
+const switchLang = useSwitchLang()
 const uid = useId()
 const buttonId = `lang-toggle-${uid}`
 const menuId = `lang-menu-${uid}`
@@ -217,23 +213,7 @@ const selectLang = async (lang: SupportedLang) => {
   emit('beforeNavigate')
   await nextTick()
   await nextTick()
-  global.$toggleLang(lang)
-
-  if (!route.name) {
-    await router.replace(`/${toUrlLang(lang)}`)
-    return
-  }
-
-  await router.replace({
-    name: route.name,
-    params: {
-      ...route.params,
-      lang: toUrlLang(lang),
-    },
-    query: route.query,
-    hash: route.hash,
-  })
-  interaction.announce(lang === 'jp' ? '表示言語を日本語に切り替えました' : '显示语言已切换为中文')
+  await switchLang(lang)
 }
 
 const clickOutside = (event: MouseEvent) => {

@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import type { Router } from 'vue-router'
 
 import {
   parseAcceptLanguage,
@@ -14,6 +15,7 @@ interface LangState {
 
 interface CreateLangPluginOptions {
   state: LangState
+  router: Router
   requestHeaders?: Record<string, string | string[] | undefined>
   currentPath?: string
 }
@@ -21,7 +23,6 @@ interface CreateLangPluginOptions {
 declare module '@vue/runtime-core' {
   interface ComponentCustomProperties {
     $lang: LangState
-    $toggleLang: (key: SupportedLang) => void
   }
 }
 
@@ -98,27 +99,21 @@ export function createLangPlugin(options: CreateLangPluginOptions) {
 
       options.state.lang = langState.lang
 
-      function setLang(lang: SupportedLang) {
-        if (!selectedList.includes(lang)) {
-          return
-        }
+      // 语言只由网址决定：点链接、切换语言、浏览器前进后退，都在这里跟上。
+      // 不要在别处改 $lang，否则按钮显示的语言会和网址不一致
+      options.router.afterEach((to, _from, failure) => {
+        if (failure) return
+        const lang = resolveSupportedLang(String(to.params.lang || ''))
+        if (!lang) return
 
         langState.lang = lang
         options.state.lang = lang
-
         if (typeof document !== 'undefined') {
-          document.cookie = `lang=${lang}; Path=/; Max-Age=31536000; SameSite=Lax`
-          window.localStorage.setItem('lang', lang)
           document.documentElement.lang = toHtmlLang(lang)
         }
-      }
-
-      function toggleLang(key: SupportedLang) {
-        setLang(key)
-      }
+      })
 
       app.config.globalProperties.$lang = langState
-      app.config.globalProperties.$toggleLang = toggleLang
     },
   }
 }
