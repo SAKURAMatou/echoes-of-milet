@@ -221,6 +221,8 @@ SSR 阶段会请求首页数据并注入 initial state，客户端 hydrate 后�
 
 互动模块目前有壁纸制作、表情包制作、立体卡与立牌、猜歌四个功能。
 
+入口页的 hero 与 Timeline、Live Archive 等页同一套写法，背景图是 `public/background/echo-room-hero-bg.webp`（1983×793，左侧约 40% 留白）：水彩和灯光取自 `timeline-hero-bg.webp`，图案对应四个功能（手机、气泡、画框与 Jean 立牌、声波）。增减功能时图案不必跟着改；换图时保持尺寸和左侧留白即可。各工具页只用简洁标题，不加背景图。
+
 壁纸制作（`/:lang/milet/interactive/wallpaper`）：用自己的照片或站内相册拼接手机、电脑壁纸，图片处理都在浏览器里完成。用户可以上传不含照片和文字的“设计”，由管理端选出后公开展示。详见《wallpaper-studio.md》。
 
 表情包制作（`/:lang/milet/interactive/sticker`）：用 Jean 的动作、自己的图片或一小段视频生成 GIF、PNG 表情，全部在浏览器里处理，没有后端接口。详见《sticker-maker.md》。
