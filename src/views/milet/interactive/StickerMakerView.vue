@@ -6,16 +6,9 @@
     @drop.prevent="onDrop"
   >
     <header class="mb-6">
-      <div class="text-[0.76rem] font-bold uppercase tracking-[0.16em] text-echo-teal">
-        <RouterLink
-          :to="{ name: 'miletEchoRoom', params: { lang: route.params.lang || 'zh' } }"
-          class="hover:underline"
-          >echo room</RouterLink
-        >
-        / sticker
-      </div>
+      <EchoRoomBack section="sticker" />
       <h1
-        class="mt-1.5 font-serif text-[clamp(1.9rem,5vw,2.9rem)] leading-tight text-echo-text-strong"
+        class="mt-3 font-serif text-[clamp(1.9rem,5vw,2.9rem)] leading-tight text-echo-text-strong"
       >
         {{ text.title }}
       </h1>
@@ -157,9 +150,9 @@ import {
   shallowRef,
   watch,
 } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
 
 import EchoButton from '@/components/interaction/EchoButton.vue'
+import EchoRoomBack from '@/components/milet/interactive/EchoRoomBack.vue'
 import StickerCaptionPanel from '@/components/milet/sticker/StickerCaptionPanel.vue'
 import StickerImagePanel from '@/components/milet/sticker/StickerImagePanel.vue'
 import StickerJeanPanel from '@/components/milet/sticker/StickerJeanPanel.vue'
@@ -202,7 +195,6 @@ const StickerCropEditor = defineAsyncComponent(
 
 const HEADING = 'mb-3 font-serif text-[1.25rem] text-echo-text-strong'
 
-const route = useRoute()
 const text = useStickerText()
 
 /* ---------- 素材 ---------- */

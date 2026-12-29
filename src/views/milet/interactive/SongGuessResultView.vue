@@ -2,6 +2,8 @@
   <article
     class="min-h-screen bg-[linear-gradient(180deg,rgba(255,255,255,0.5),rgba(246,250,249,0.86)),radial-gradient(circle_at_90%_10%,rgba(155,216,210,0.28),transparent_34%)] px-6 py-9 text-echo-text max-md:px-[18px] max-md:py-[30px]"
   >
+    <EchoRoomBack section="song guess" class="mb-6" />
+
     <div v-if="loading" class="grid min-h-[360px] place-items-center font-bold text-echo-muted">
       {{ text.loadingResult }}
     </div>
@@ -90,6 +92,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import EchoButton from '@/components/interaction/EchoButton.vue'
+import EchoRoomBack from '@/components/milet/interactive/EchoRoomBack.vue'
 import { getSongGuessResult, type SongGuessResult } from '@/composables/interactive/songGuess'
 import { useSongGuessText } from '@/composables/interactive/songGuessText'
 import { apiRoutes, getSiteOrigin } from '@/config/api'

@@ -1,6 +1,5 @@
 export const SONG_GUESS_TEXT = {
   jp: {
-    introEyebrow: 'echo room',
     introTitle: 'Song Guess Challenge',
     introLead: 'miletの楽曲クリップを聴いて、カウントダウンが終わる前に正しい曲名を選びます。',
     introSub:
@@ -47,7 +46,6 @@ export const SONG_GUESS_TEXT = {
     replay: 'Replay the echoes',
   },
   zh: {
-    introEyebrow: 'echo room',
     introTitle: 'Song Guess Challenge',
     introLead: '听一段 milet 的歌曲片段，在倒计时结束前选择正确曲目。',
     introSub: '每个难度 10 题，提交后立刻反馈结果。每次挑战会从当前可用题库中随机抽取一套题库。',

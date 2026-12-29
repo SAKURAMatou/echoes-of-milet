@@ -6,16 +6,9 @@
     @drop.prevent="onDrop"
   >
     <header class="mb-6">
-      <div class="text-[0.76rem] font-bold uppercase tracking-[0.16em] text-echo-teal">
-        <RouterLink
-          :to="{ name: 'miletEchoRoom', params: { lang: route.params.lang || 'zh' } }"
-          class="hover:underline"
-          >echo room</RouterLink
-        >
-        / pop card
-      </div>
+      <EchoRoomBack section="pop card" />
       <h1
-        class="mt-1.5 font-serif text-[clamp(1.9rem,5vw,2.9rem)] leading-tight text-echo-text-strong"
+        class="mt-3 font-serif text-[clamp(1.9rem,5vw,2.9rem)] leading-tight text-echo-text-strong"
       >
         {{ text.title }}
       </h1>
@@ -174,9 +167,9 @@ import {
   shallowRef,
   watch,
 } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
 
 import EchoButton from '@/components/interaction/EchoButton.vue'
+import EchoRoomBack from '@/components/milet/interactive/EchoRoomBack.vue'
 import PopCardPhotoPanel from '@/components/milet/popCard/PopCardPhotoPanel.vue'
 import PopCardStage from '@/components/milet/popCard/PopCardStage.vue'
 import StickerChip from '@/components/milet/sticker/StickerChip.vue'
@@ -214,7 +207,6 @@ const FIELD =
 /** 打字时等停下来再重做，不用每个字都重画 */
 const REBUILD_DELAY = 220
 
-const route = useRoute()
 const text = usePopCardText()
 
 /* ---------- 照片 ---------- */

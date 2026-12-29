@@ -212,7 +212,13 @@ export const routes: RouteRecordRaw[] = [
           {
             path: 'interactive',
             name: 'miletEchoRoom',
-            meta: { renderMode: 'csr', interactionPreset: 'challenge', showEchoProgress: false },
+            meta: {
+              renderMode: 'csr',
+              // 从模块页返回时回到原来的位置
+              scrollPolicy: 'restore',
+              interactionPreset: 'challenge',
+              showEchoProgress: false,
+            },
             component: () => import('@/views/milet/interactive/EchoRoomView.vue'),
           },
           {
