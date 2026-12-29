@@ -245,6 +245,18 @@ export const routes: RouteRecordRaw[] = [
             component: () => import('@/views/milet/interactive/WallpaperStudioView.vue'),
           },
           {
+            // 照片修复测试页：没有入口，只能用网址打开；没有 seoKey，搜索引擎不收录
+            path: 'interactive/photo-lab',
+            name: 'miletPhotoLab',
+            meta: {
+              renderMode: 'csr',
+              widePage: true,
+              interactionPreset: 'quiet',
+              showEchoProgress: false,
+            },
+            component: () => import('@/views/milet/interactive/PhotoLabView.vue'),
+          },
+          {
             path: 'pilgrimage',
             name: 'miletPilgrimage',
             meta: {

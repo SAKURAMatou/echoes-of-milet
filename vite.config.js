@@ -134,6 +134,10 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
+        // 默认入口会把 28.7 MB 的运行库整个打包，超过 Pages 的单文件上限；这个入口由页面自己分段下载
+        'onnxruntime-web/webgpu': fileURLToPath(
+          new URL('./node_modules/onnxruntime-web/dist/ort.webgpu.min.mjs', import.meta.url),
+        ),
       },
     },
     css: {
@@ -150,7 +154,7 @@ export default defineConfig(({ mode }) => {
     },
     optimizeDeps: {
       // 壁纸抠图按需加载；不提前打包的话，开发时第一次点击会触发整页刷新，丢掉已放好的照片
-      include: ['onnxruntime-web/wasm', '@mediapipe/tasks-vision'],
+      include: ['onnxruntime-web/wasm', 'onnxruntime-web/webgpu', '@mediapipe/tasks-vision'],
       exclude: ['@jsquash/webp'],
     },
     worker: {

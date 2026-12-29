@@ -24,11 +24,18 @@ function resolveFileOrDirectory(requested) {
   return null
 }
 
+// Vite 可以直接 import JSON；Node 需要注明类型
+const found = (url) => ({
+  shortCircuit: true,
+  url: url.href,
+  ...(url.pathname.endsWith('.json') && { importAttributes: { type: 'json' } }),
+})
+
 export async function resolve(specifier, context, nextResolve) {
   if (specifier.startsWith('@/')) {
     const requested = resolvePath(join(repoRoot, 'src'), specifier.slice(2))
     const resolved = resolveFileOrDirectory(requested)
-    if (resolved) return { shortCircuit: true, url: resolved.href }
+    if (resolved) return found(resolved)
   }
   if (
     (specifier.startsWith('./') || specifier.startsWith('../')) &&
@@ -36,10 +43,10 @@ export async function resolve(specifier, context, nextResolve) {
   ) {
     const requested = resolvePath(dirname(fileURLToPath(context.parentURL)), specifier)
     if (existsSync(requested) && statSync(requested).isFile()) {
-      return { shortCircuit: true, url: pathToFileURL(requested).href }
+      return found(pathToFileURL(requested))
     }
     const resolved = resolveFileOrDirectory(requested)
-    if (resolved) return { shortCircuit: true, url: resolved.href }
+    if (resolved) return found(resolved)
   }
   return nextResolve(specifier, context)
 }

@@ -1,0 +1,22 @@
+{
+  "general": {
+    "size": 2426592,
+    "variants": {
+      "strong": "13d4125095db37003325373e4cbfd53900b749b8ec56bfb9113ebb96fba88cdb",
+      "normal": "f264dc89e296f89ce169cb1a4dd10def60e1540fbf5f0231b7bb110429973cf0",
+      "soft": "5c756a01c83b3c577915e5527af416d5936a85af55d0754821a318947207416c"
+    }
+  },
+  "nafnet": {
+    "size": 34223808,
+    "variants": {
+      "normal": "7e03c1c017def17fbee0899dd0984e5cb3b17664651a365f488eb20913ad6920"
+    }
+  },
+  "swin2sr": {
+    "size": 25549136,
+    "variants": {
+      "normal": "ae4e369aedabf1d34550517a3b195d6930515517c5d73a1d5434de64cfa69ae1"
+    }
+  }
+}

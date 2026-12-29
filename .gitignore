@@ -40,3 +40,5 @@ test3.html
 .wrangler/
 # 构建前由 scripts/fetch-matting-model.mjs 下载
 /public/wallpaper/matting/
+# 构建前由 scripts/fetch-photo-models.mjs 准备
+/public/photo-lab/
