@@ -45,6 +45,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { usePopCardText } from '@/composables/lang/popCard'
 import type { FaceSpec } from '@/composables/popCard/face'
 import type { PopStage } from '@/composables/popCard/stage'
+import type { StandOptions } from '@/composables/popCard/standArt'
 import type { PopAdjust, PopKind, PopPicture } from '@/composables/popCard/types'
 
 const BUTTON =
@@ -55,6 +56,7 @@ const props = defineProps<{
   picture: PopPicture | null
   spec: FaceSpec | null
   adjust: PopAdjust
+  stand: StandOptions
   /** 正在处理照片时的提示 */
   note: string
 }>()
@@ -76,7 +78,7 @@ let alive = true
 
 function show() {
   if (!stage.value || !props.picture || !props.spec) return
-  const shown = stage.value.show(props.kind, props.picture, props.spec, props.adjust)
+  const shown = stage.value.show(props.kind, props.picture, props.spec, props.adjust, props.stand)
   problem.value = shown ? null : 'noStand'
   emit('ready', shown)
 }
@@ -102,6 +104,10 @@ onBeforeUnmount(() => {
 })
 
 watch(() => [props.kind, props.picture, props.spec] as const, show)
+watch(
+  () => ({ ...props.stand }),
+  () => props.kind === 'stand' && show(),
+)
 watch(
   () => ({ ...props.adjust }),
   (adjust) => stage.value?.place(adjust),

@@ -100,19 +100,6 @@ export function softShadow(mask: HTMLCanvasElement, color: string) {
 /** 影子四周留空后，要按这个比例放大才和人物一样大 */
 export const SHADOW_SPREAD = 22 / 18
 
-/** 把照片按遮罩抠出来 */
-export function cutOut(image: HTMLCanvasElement, mask: HTMLCanvasElement) {
-  const canvas = document.createElement('canvas')
-  canvas.width = image.width
-  canvas.height = image.height
-  const context = canvas.getContext('2d')!
-  context.imageSmoothingQuality = 'high'
-  context.drawImage(mask, 0, 0, canvas.width, canvas.height)
-  context.globalCompositeOperation = 'source-in'
-  context.drawImage(image, 0, 0)
-  return canvas
-}
-
 /** 释放显存；keep 里的贴图由舞台统一管理 */
 export function disposeGroup(group: Group, keep: Texture[]) {
   group.traverse((object) => {

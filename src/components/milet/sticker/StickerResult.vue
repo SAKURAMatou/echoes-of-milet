@@ -21,7 +21,7 @@
       class="mx-5 mt-2 grid place-items-center rounded-lg bg-[linear-gradient(105deg,var(--color-echo-line-soft)_50%,var(--color-echo-night-sky-top)_50%)] py-6"
     >
       <img
-        :src="result.url"
+        :src="result.image ?? result.url"
         :alt="text.title"
         :width="size"
         :height="size"
@@ -39,7 +39,7 @@
         >
           {{ text.download }}
         </a>
-        <span class="font-accent text-[0.76rem] text-echo-muted">{{ kilobytes }} KB</span>
+        <span class="font-accent text-[0.76rem] text-echo-muted">{{ sizeLabel }}</span>
       </div>
       <p v-if="result.oversize" class="text-[0.82rem] font-bold text-echo-rose">
         {{ fillText(text.oversize, { size: kilobytes }) }}
@@ -58,6 +58,8 @@
 export interface StickerOutput {
   /** data: 地址；微信等应用内的浏览器长按 blob: 地址的图片无法保存 */
   url: string
+  /** 文件本身不是图片时（例如压缩包），用来展示的图 */
+  image?: string
   file: File
   oversize: boolean
   reduced: boolean
@@ -87,6 +89,9 @@ defineEmits<{ close: [] }>()
 
 const dialogRef = ref<HTMLDialogElement | null>(null)
 const kilobytes = computed(() => Math.ceil(props.result.file.size / 1024))
+const sizeLabel = computed(() =>
+  kilobytes.value < 1024 ? `${kilobytes.value} KB` : `${(kilobytes.value / 1024).toFixed(1)} MB`,
+)
 const canShare =
   window.matchMedia('(pointer: coarse)').matches &&
   Boolean(navigator.canShare?.({ files: [props.result.file] }))

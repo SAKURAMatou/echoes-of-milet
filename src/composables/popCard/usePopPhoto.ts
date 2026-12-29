@@ -13,7 +13,9 @@ import {
 } from '@/composables/wallpaper/photoSource'
 import { measureCut } from './layout'
 import { hashBytes, hashText } from './random'
-import type { PopPicture } from './types'
+import type { PopOriginal, PopPicture } from './types'
+
+type PhotoBase = Pick<PopPicture, 'image' | 'fingerprint' | 'original'>
 
 /** 导出最大 1200，留出放大的余地；再大手机显存吃不消 */
 const PICTURE_EDGE = 1400
@@ -37,18 +39,33 @@ function readTransparency(image: HTMLCanvasElement) {
   return mask
 }
 
+/** 打开原图；用完要 close，大图很占内存 */
+async function openImage(from: File | string) {
+  const url = typeof from === 'string' ? from : URL.createObjectURL(from)
+  try {
+    const image = await loadImage(url)
+    return {
+      image,
+      close: () => {
+        image.src = ''
+      },
+    }
+  } finally {
+    if (typeof from !== 'string') URL.revokeObjectURL(url)
+  }
+}
+
 /** 记下人物的范围和被截断的边；没有人物就不带遮罩 */
 async function describe(
-  image: HTMLCanvasElement,
+  { image, fingerprint, original }: PhotoBase,
   mask: HTMLCanvasElement,
-  fingerprint: string,
   kind: 'photo' | 'transparent',
 ): Promise<PopPicture> {
   const { measureSubject } = await import('@/composables/wallpaper/subjectMask')
   const subject = measureSubject(mask)
   if (!subject) {
     const cut = { left: false, right: false, bottom: false }
-    return { image, mask: null, subject, cut, fingerprint }
+    return { image, mask: null, ownAlpha: false, subject, cut, fingerprint, original }
   }
   const sample = createCanvas(CUT_GRID, CUT_GRID)
   const context = context2d(sample)
@@ -57,7 +74,8 @@ async function describe(
   const alpha = new Uint8ClampedArray(CUT_GRID * CUT_GRID)
   for (let i = 0; i < alpha.length; i += 1) alpha[i] = data[i * 4 + 3]
   const cut = measureCut(alpha, CUT_GRID, CUT_GRID, subject, kind)
-  return { image, mask: markRaw(mask), subject, cut, fingerprint }
+  const ownAlpha = kind === 'transparent'
+  return { image, mask: markRaw(mask), ownAlpha, subject, cut, fingerprint, original }
 }
 
 /** 当前这张照片：读取、抠图、修补 */
@@ -74,7 +92,8 @@ export function usePopPhoto() {
   /** 每换一张照片加一，过期的结果不再使用 */
   let ticket = 0
 
-  async function cut(image: HTMLCanvasElement, fingerprint: string, mine: number) {
+  async function cut(base: PhotoBase, mine: number) {
+    const { image } = base
     const measure = await import('@/composables/wallpaper/subjectMask')
     if (mine !== ticket) return
     let result: Awaited<ReturnType<typeof measure.extractSubject>> | null = null
@@ -102,37 +121,35 @@ export function usePopPhoto() {
       result = await measure.extractSubject(image)
       tightenMask(result.mask)
     }
-    const next = await describe(image, result.mask, fingerprint, 'photo')
+    const next = await describe(base, result.mask, 'photo')
     if (mine !== ticket) return
     if (!next.mask) issue.value = 'no-person'
     picture.value = next
   }
 
   async function open(
-    load: () => Promise<{ url: string; fingerprint: string; done?: () => void }>,
+    load: () => Promise<{ fingerprint: string; open: PopOriginal['open'] }>,
     chosen: PopSample | null,
   ) {
     const mine = (ticket += 1)
     status.value = 'opening'
     issue.value = null
     try {
-      const { url, fingerprint, done } = await load()
-      let image: HTMLCanvasElement
-      try {
-        const source = await loadImage(url)
-        image = markRaw(scaledCopy(source, source.naturalWidth, source.naturalHeight, PICTURE_EDGE))
-        source.src = ''
-      } finally {
-        done?.()
-      }
+      const { fingerprint, open: openOriginal } = await load()
+      const source = await openOriginal()
+      const { naturalWidth, naturalHeight } = source.image
+      const image = markRaw(scaledCopy(source.image, naturalWidth, naturalHeight, PICTURE_EDGE))
+      source.close()
+      const original = { scale: naturalWidth / image.width, open: openOriginal }
+      const base = { image, fingerprint, original }
       if (mine !== ticket) return
       sample.value = chosen
       const mask = readTransparency(image)
       transparent.value = Boolean(mask)
       if (mask) {
-        const next = await describe(image, mask, fingerprint, 'transparent')
+        const next = await describe(base, mask, 'transparent')
         if (mine === ticket) picture.value = next
-      } else await cut(image, fingerprint, mine)
+      } else await cut(base, mine)
     } catch (error) {
       if (mine !== ticket) return
       console.error('pop card photo failed', error)
@@ -146,15 +163,14 @@ export function usePopPhoto() {
     open(async () => {
       // 按文件内容认照片，换个浏览器打开同一个文件，花纹也一样
       const fingerprint = `file:${hashBytes(new Uint8Array(await file.arrayBuffer()))}`
-      const url = URL.createObjectURL(file)
-      return { url, fingerprint, done: () => URL.revokeObjectURL(url) }
+      return { fingerprint, open: () => openImage(file) }
     }, null)
 
   const openAlbum = (url: string) =>
-    open(async () => ({ url, fingerprint: `album:${hashText(url)}` }), null)
+    open(async () => ({ fingerprint: `album:${hashText(url)}`, open: () => openImage(url) }), null)
 
   const openSample = (id: PopSample) =>
-    open(async () => ({ url: POP_SAMPLES[id], fingerprint: `sample:${id}` }), id)
+    open(async () => ({ fingerprint: `sample:${id}`, open: () => openImage(POP_SAMPLES[id]) }), id)
 
   /** 切换精细抠图，马上用新的方式重新抠一次 */
   async function setFine(on: boolean) {
@@ -164,7 +180,7 @@ export function usePopPhoto() {
     const mine = (ticket += 1)
     issue.value = null
     try {
-      await cut(current.image, current.fingerprint, mine)
+      await cut(current, mine)
     } catch (error) {
       if (mine !== ticket) return
       console.error('pop card cutout failed', error)
@@ -177,7 +193,7 @@ export function usePopPhoto() {
   async function saveMask(mask: HTMLCanvasElement) {
     const current = picture.value
     if (!current) return
-    const next = await describe(current.image, mask, current.fingerprint, 'photo')
+    const next = await describe(current, mask, 'photo')
     if (picture.value !== current) return
     issue.value = next.mask ? null : 'no-person'
     picture.value = next

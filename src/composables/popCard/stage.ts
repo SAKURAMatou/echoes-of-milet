@@ -15,6 +15,7 @@ import { buildStand } from './buildStand'
 import type { FaceSpec } from './face'
 import { CardMotion, type PopMotion, StandMotion } from './motion'
 import type { PopModel } from './scene'
+import type { StandOptions } from './standArt'
 import type { PopAdjust, PopKind, PopPicture } from './types'
 
 const FOV = 30
@@ -111,11 +112,11 @@ export class PopStage {
   }
 
   /** 换成新的卡或立牌；同一种样式保持当前角度 */
-  show(kind: PopKind, picture: PopPicture, spec: FaceSpec, adjust: PopAdjust) {
+  show(kind: PopKind, picture: PopPicture, spec: FaceSpec, adjust: PopAdjust, stand: StandOptions) {
     const next =
       kind === 'card'
         ? buildCard(picture, spec, adjust, this.environment)
-        : buildStand(picture, spec, this.environment)
+        : buildStand(picture, spec, stand, this.environment)
     if (!next) return false
     if (this.model) {
       this.scene.remove(this.model.object)

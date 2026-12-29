@@ -3,16 +3,22 @@ export type Point = [x: number, y: number]
 export interface StandShape {
   /** 外轮廓，像素坐标，首尾不重复 */
   points: Point[]
-  /** 人物最低的一行，也是插进底座的位置 */
+  /** 人物最低的一行 */
   foot: number
-  /** 插进底座的一段 */
+  /** 底部补平的一段，插脚从这里伸出去 */
   tab: { left: number; right: number }
 }
 
 const SOLID = 110
+/** 比最低的脚高出多少以内，还算是站在地上的脚（占图高） */
+const RAISED = 0.16
+/** 没有脚的地方补多高，是透明边宽度的几倍 */
+const PROP = 2.7
+/** 内凹处圆角的半径，同样按透明边宽度算；比两倍半径还窄的缝会填上 */
+const ROUND = 0.67
 
 /** 每个像素到人物的距离 */
-function distanceField(alpha: Uint8ClampedArray, width: number, height: number) {
+export function distanceField(alpha: Uint8ClampedArray, width: number, height: number) {
   const field = new Float32Array(width * height)
   for (let i = 0; i < field.length; i += 1) field[i] = alpha[i] > SOLID ? 0 : 1e6
   const relax = (i: number, j: number, step: number) => {
@@ -41,6 +47,32 @@ function distanceField(alpha: Uint8ClampedArray, width: number, height: number) 
   return field
 }
 
+/** 白墨的范围：比画面往里缩一点，印刷有偏移时不会露出白边。返回每个像素要不要印 */
+export function insetSolid(
+  alpha: Uint8ClampedArray,
+  width: number,
+  height: number,
+  inset: number,
+): Uint8Array {
+  const outside = new Uint8ClampedArray(alpha.length)
+  for (let i = 0; i < alpha.length; i += 1) outside[i] = alpha[i] > SOLID ? 0 : 255
+  const field = distanceField(outside, width, height)
+  return Uint8Array.from(field, (distance, i) => {
+    const [x, y] = [i % width, Math.floor(i / width)]
+    // 画布外面也算没有画面
+    return Math.min(distance, x + 1, width - x, y + 1, height - y) > inset ? 1 : 0
+  })
+}
+
+/** 先外扩再收回：外形不变，尖锐的内凹变成圆角。亚克力脆，尖缝容易裂开 */
+function closeGaps(solid: Uint8ClampedArray, width: number, height: number, radius: number) {
+  const grown = distanceField(solid, width, height)
+  const outside = Uint8ClampedArray.from(grown, (distance) => (distance <= radius ? 0 : 255))
+  return distanceField(outside, width, height).map((distance) =>
+    Math.min(1, Math.max(0, (distance - radius) / 3 + 0.5)),
+  )
+}
+
 /** 抹平小锯齿和窄缝，切割出来的边才顺 */
 function smooth(plate: Float32Array, width: number, height: number, times: number) {
   for (let round = 0; round < times; round += 1) {
@@ -57,7 +89,7 @@ function smooth(plate: Float32Array, width: number, height: number, times: numbe
 }
 
 /** 找出连在一起的几块，返回每个像素属于哪一块，以及每块的面积 */
-function label(plate: Float32Array, width: number) {
+export function label(plate: Float32Array, width: number) {
   const labels = new Int32Array(plate.length)
   const areas = [0]
   const stack: number[] = []
@@ -150,13 +182,25 @@ export function standShape(
     right: Math.min(width - 4, Math.round(middle + half)),
   }
 
+  // 脚下补到底；两脚之间也补一段高度，立牌才不会只靠一条细边撑着
+  const props: number[] = []
+  for (let x = tab.left; x <= tab.right; x += 1) {
+    let lowest = foot
+    const limit = Math.max(0, foot - height * RAISED)
+    while (lowest > limit && field[lowest * width + x] !== 0) lowest -= 1
+    props.push(lowest > limit ? lowest : Math.max(0, Math.round(foot - margin * PROP)))
+  }
+
   for (const widen of [1, 1.7, 2.8, 4.5]) {
-    const plate = field.map((distance) =>
-      Math.min(1, Math.max(0, (margin * widen + 1.5 - distance) / 3)),
+    const rough = Uint8ClampedArray.from(field, (distance) =>
+      distance <= margin * widen ? 255 : 0,
     )
-    for (let y = Math.max(0, foot - 5); y < Math.min(height, foot + margin * 0.6); y += 1) {
-      plate.fill(1, y * width + tab.left, y * width + tab.right + 1)
-    }
+    props.forEach((top, index) => {
+      for (let y = top; y < Math.min(height, foot + margin); y += 1) {
+        rough[y * width + tab.left + index] = 255
+      }
+    })
+    const plate = closeGaps(rough, width, height, margin * ROUND)
     smooth(plate, width, height, 5)
     const { labels, areas } = label(plate, width)
     const main = areas.indexOf(Math.max(...areas))

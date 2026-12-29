@@ -44,6 +44,7 @@
     "@mediapipe/tasks-vision": "0.10.21",
     "@tailwindcss/vite": "^4.1.8",
     "axios": "^1.10.0",
+    "fflate": "0.8.4",
     "gifenc": "1.0.3",
     "leaflet": "1.9.4",
     "lxgw-wenkai-screen-webfont": "^1.7.0",

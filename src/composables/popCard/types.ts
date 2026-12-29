@@ -15,14 +15,24 @@ export interface PopCut {
   bottom: boolean
 }
 
+/** 原图；预览用的是缩小过的，印刷时再打开一次 */
+export interface PopOriginal {
+  /** 原图的边长是预览的几倍 */
+  scale: number
+  open(): Promise<{ image: HTMLImageElement; close(): void }>
+}
+
 export interface PopPicture {
   image: HTMLCanvasElement
   /** 透明度就是人物范围；没有识别到人物时为空，整张照片放进画框 */
   mask: HTMLCanvasElement | null
+  /** 遮罩就是图片自带的透明度，没有另外抠过 */
+  ownAlpha: boolean
   subject: WallpaperRect | null
   cut: PopCut
   /** 同一张照片每次都相同，用来决定花纹 */
   fingerprint: string
+  original: PopOriginal
 }
 
 export interface PopWords {

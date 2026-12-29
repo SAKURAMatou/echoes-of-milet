@@ -13,6 +13,8 @@ interface Brush {
   height: number
   /** 线条粗细和间距的倍数 */
   scale: number
+  /** 成品像素是设计尺寸的几倍，印刷时用；图案本身不变 */
+  sharp: number
   ink: PatternInk
   random: () => number
 }
@@ -98,17 +100,17 @@ function readColor(color: string) {
 }
 
 /** 等高线：一片随机起伏的地形 */
-function drawContour({ context, width, height, scale, ink, random }: Brush) {
+function drawContour({ context, width, height, scale, sharp, ink, random }: Brush) {
   const noise = createNoise(random)
   const zoom = ((2.2 + random() * 2) * scale) / width
   const levels = 9 + Math.floor(random() * 6)
   // 按一半大小计算，再放大画上去
-  const canvas = createCanvas(width / 2, height / 2)
+  const canvas = createCanvas((width / 2) * sharp, (height / 2) * sharp)
   const { width: columns, height: rows } = canvas
   const ground = new Float32Array((columns + 1) * (rows + 1))
   for (let y = 0; y <= rows; y += 1) {
     for (let x = 0; x <= columns; x += 1) {
-      const [u, v] = [x * 2 * zoom, y * 2 * zoom]
+      const [u, v] = [((x * 2) / sharp) * zoom, ((y * 2) / sharp) * zoom]
       ground[y * (columns + 1) + x] =
         (noise(u, v) * 0.7 + noise(u * 2.3 + 7, v * 2.3 + 3) * 0.3) * levels
     }
@@ -124,7 +126,7 @@ function drawContour({ context, width, height, scale, ink, random }: Brush) {
       const level = Math.round(value)
       const strong = level % 4 === 0
       const distance = Math.abs(value - level) / slope
-      const alpha = Math.min(1, Math.max(0, (strong ? 1.5 : 0.8) * scale + 0.5 - distance))
+      const alpha = Math.min(1, Math.max(0, (strong ? 1.5 : 0.8) * scale * sharp + 0.5 - distance))
       const color = strong ? accent : main
       const p = (y * columns + x) * 4
       image.data[p] = color[0]
@@ -176,10 +178,12 @@ export function paintPattern(
   height: number,
   scale: number,
   ink: PatternInk,
+  sharp = 1,
 ) {
-  const canvas = createCanvas(width, height)
+  const canvas = createCanvas(width * sharp, height * sharp)
   const context = context2d(canvas)
+  context.scale(sharp, sharp)
   context.lineCap = context.lineJoin = 'round'
-  PAINTERS[id]({ context, width, height, scale, ink, random: createRandom(seed) })
+  PAINTERS[id]({ context, width, height, scale, sharp, ink, random: createRandom(seed) })
   return canvas
 }

@@ -14,12 +14,12 @@ import {
   type Texture,
 } from 'three'
 
+import { cutOut } from './cutOut'
 import { type FaceSpec, paintBack, paintFront, paintScenery } from './face'
 import { FRAME, OPENING, placeSubject, type PopPlacement } from './layout'
 import { openness } from './motion'
 import {
   createTexture,
-  cutOut,
   disposeGroup,
   fitTexture,
   type PopModel,

@@ -2,7 +2,7 @@ import { wrapCaption } from '@/composables/sticker/wrapCaption'
 import { context2d, createCanvas } from '@/composables/wallpaper/photoSource'
 import { resolveFont, TEXT_SIZE } from '@/composables/wallpaper/stickerText'
 import { FRAME, OPENING } from './layout'
-import type { CardColors } from './palette'
+import { type CardColors, cleared } from './palette'
 import { paintPattern } from './patterns'
 import type { PopSeeds } from './random'
 import { drawSignature, SIGNATURE_HEIGHT, SIGNATURE_WIDTH } from './signature'
@@ -65,8 +65,11 @@ function fitText(
   context.fillText(shown, x, y)
 }
 
-function fillGradient(context: CanvasRenderingContext2D, colors: [string, string]) {
-  const { width, height } = context.canvas
+function fillGradient(
+  context: CanvasRenderingContext2D,
+  colors: [string, string],
+  { width, height }: { width: number; height: number } = context.canvas,
+) {
   const gradient = context.createLinearGradient(0, 0, width, height)
   gradient.addColorStop(0, colors[0])
   gradient.addColorStop(1, colors[1])
@@ -234,38 +237,42 @@ export function paintScenery({ seeds, colors }: FaceSpec) {
   return canvas
 }
 
-/** 立牌底座的顶面；镜头是斜着看的，所以文字拉高一些 */
+/**
+ * 立牌底座的顶面。预览里镜头是斜着看的，所以文字拉高一些；印刷时不拉高。
+ * sharp 是成品像素相对设计尺寸的倍数
+ */
 export function paintBase(
   { seeds, colors, words, signature, fonts }: FaceSpec,
   width: number,
   depth: number,
+  { stretch = 1.55, sharp = 1 } = {},
 ) {
-  const scale = 1000 / width
-  const canvas = createCanvas(1000, depth * scale)
+  const area = { width: 1000, height: Math.round((1000 * depth) / width) }
+  const canvas = createCanvas(area.width * sharp, area.height * sharp)
   const context = context2d(canvas)
-  fillGradient(context, colors.base)
-  const pattern = paintPattern(seeds.pattern, seeds.patternSeed, canvas.width, canvas.height, 1.3, {
-    main: colors.ink,
-    accent: colors.accent,
-  })
+  context.scale(sharp, sharp)
+  fillGradient(context, colors.base, area)
+  const ink = { main: colors.ink, accent: colors.accent }
+  const { pattern: id, patternSeed } = seeds
+  const pattern = paintPattern(id, patternSeed, area.width, area.height, 1.3, ink, sharp)
   context.globalAlpha = 0.8
-  context.drawImage(pattern, 0, 0)
+  context.drawImage(pattern, 0, 0, area.width, area.height)
   context.globalAlpha = 1
   // 前半边留给文字
-  const front = canvas.height * 0.56
+  const front = area.height * 0.56
   const cover = context.createLinearGradient(0, front - 60, 0, front + 30)
-  cover.addColorStop(0, 'rgba(0, 0, 0, 0)')
+  cover.addColorStop(0, cleared(colors.base[0]))
   cover.addColorStop(1, colors.base[0])
   context.fillStyle = cover
-  context.fillRect(0, front - 60, canvas.width, canvas.height)
+  context.fillRect(0, front - 60, area.width, area.height)
   context.save()
   context.translate(0, front)
-  context.scale(1, 1.55)
+  context.scale(1, stretch)
   context.fillStyle = colors.text
   const hasSignature = signature !== 'back'
   const title = words.title.trim()
   // 底座越宽，留给文字的前沿越窄，字号跟着变
-  const band = (canvas.height - front) / 1.55
+  const band = (area.height - front) / stretch
   const size = Math.min(80, band * 0.5)
   if (title) fitText(context, title, fonts.title, size, 116, band * 0.5, hasSignature ? 450 : 760)
   context.globalAlpha = 0.85

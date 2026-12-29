@@ -28,6 +28,7 @@
             :picture="photo.picture.value"
             :spec="spec"
             :adjust="adjust"
+            :stand="standOptions"
             :note="stageNote"
             @ready="ready = $event"
           />
@@ -37,8 +38,16 @@
         >
           <WallpaperSegmented v-model="format" :label="text.format" :items="formatItems" />
           <p class="text-[0.76rem] leading-snug text-echo-muted">
-            {{ text.formatNotes[kind][format] }}
+            {{ format === 'print' ? text.print.note : text.formatNotes[kind][format] }}
           </p>
+          <template v-if="format === 'print'">
+            <p v-if="blurry" class="text-[0.8rem] font-bold leading-snug text-echo-rose">
+              {{ printInfo?.clarity }}
+            </p>
+            <p v-if="roughCut" class="text-[0.8rem] leading-snug text-echo-text">
+              {{ text.print.roughCut }}
+            </p>
+          </template>
           <EchoButton track="sky" :disabled="!canSave" class="w-full" @click="save">
             {{ saving ? text.saving : text.save }}
           </EchoButton>
@@ -60,6 +69,30 @@
             @album="picking = true"
             @repair="repairing = photo.picture.value"
           />
+        </section>
+
+        <section v-if="kind === 'stand'" class="border-t border-echo-line-soft pt-6">
+          <h2 :class="HEADING">{{ text.print.heading }}</h2>
+          <WallpaperSegmented v-model="standSize" :label="text.print.size" :items="sizeItems" />
+          <p class="mt-2 text-[0.8rem] leading-relaxed text-echo-muted">
+            {{ text.print.sizeNote }}
+          </p>
+          <div class="mt-4 grid items-end gap-x-6 gap-y-3 sm:grid-cols-2">
+            <WallpaperSlider
+              v-model="standOptions.tongue"
+              :label="text.print.tongue"
+              :min="TONGUE.min"
+              :max="TONGUE.max"
+              suffix=" mm"
+            />
+            <p class="text-[0.8rem] leading-relaxed text-echo-muted">{{ text.print.tongueNote }}</p>
+          </div>
+          <div v-if="printInfo" class="mt-4 grid gap-1 text-[0.84rem] leading-relaxed">
+            <p>{{ printInfo.sizes }}</p>
+            <p class="text-echo-muted">
+              {{ printInfo.clarity }}
+            </p>
+          </div>
         </section>
 
         <section class="border-t border-echo-line-soft pt-6">
@@ -149,9 +182,9 @@
     <StickerResult
       v-if="result"
       :result="result"
-      :text="text.result"
+      :text="resultText"
       :size="320"
-      @close="result = null"
+      @close="closeResult"
     />
   </article>
 </template>
@@ -176,11 +209,14 @@ import StickerChip from '@/components/milet/sticker/StickerChip.vue'
 import StickerResult, { type StickerOutput } from '@/components/milet/sticker/StickerResult.vue'
 import type { AlbumImage } from '@/components/milet/wallpaper/WallpaperAlbumPicker.vue'
 import WallpaperSegmented from '@/components/milet/wallpaper/WallpaperSegmented.vue'
+import WallpaperSlider from '@/components/milet/wallpaper/WallpaperSlider.vue'
 import { usePopCardText } from '@/composables/lang/popCard'
 import { fillText } from '@/composables/lang/wallpaper'
 import { type FaceSpec, loadPopFonts } from '@/composables/popCard/face'
 import { cardColors, type PhotoPalette, readPalette } from '@/composables/popCard/palette'
 import { popSeeds } from '@/composables/popCard/random'
+import { photoDpi, prepareStand, type StandOptions } from '@/composables/popCard/standArt'
+import { STAND_SIZES, THICKNESS, TONGUE } from '@/composables/popCard/standPlan'
 import {
   createAdjust,
   LINE_MAX,
@@ -331,13 +367,63 @@ const stageNote = computed(() => {
   return fillText(text.value.photo.statuses[status], { percent: photo.percent.value })
 })
 
+/* ---------- 立牌的实物尺寸 ---------- */
+
+const standOptions = reactive<StandOptions>({ size: 100, tongue: TONGUE.normal })
+const standSize = computed({
+  get: () => String(standOptions.size),
+  set: (value) => {
+    standOptions.size = Number(value)
+  },
+})
+const sizeItems = STAND_SIZES.map((size) => ({ id: String(size), label: `${size / 10} cm` }))
+const stand = computed(() =>
+  kind.value === 'stand' && photo.picture.value
+    ? prepareStand(photo.picture.value, standOptions)
+    : null,
+)
+
+/** 尺寸和清晰度，页面和说明文件共用 */
+const printInfo = computed(() => {
+  if (!stand.value || !photo.picture.value) return null
+  const { box, base, tongue } = stand.value.plan
+  const dpi = photoDpi(photo.picture.value, stand.value)
+  const level = dpi >= 250 ? 'good' : dpi >= 150 ? 'fair' : 'low'
+  const values = {
+    width: box.width.toFixed(1),
+    height: box.height.toFixed(1),
+    baseWidth: base.width,
+    baseDepth: base.depth,
+    tongue: Math.round((tongue.right - tongue.left) * 10) / 10,
+    thickness: THICKNESS,
+    dpi,
+  }
+  const { sizes, clarity } = text.value.print
+  return {
+    level,
+    values,
+    sizes: fillText(sizes, values),
+    clarity: fillText(clarity[level], values),
+  }
+})
+
 /* ---------- 选项 ---------- */
 
-const format = ref<'gif' | 'png'>('gif')
+type SaveFormat = 'gif' | 'png' | 'print'
+const format = ref<SaveFormat>('gif')
+// 立体卡没有印刷文件
+watch(kind, () => {
+  if (kind.value === 'card' && format.value === 'print') format.value = 'gif'
+})
 const itemsOf = <T extends string>(ids: T[], labels: Record<T, string>) =>
   ids.map((id) => ({ id, label: labels[id] }))
 const kindItems = computed(() => itemsOf(['card', 'stand'], text.value.kinds))
-const formatItems = computed(() => itemsOf(['gif', 'png'], text.value.formats))
+const formatItems = computed(() =>
+  itemsOf<SaveFormat>(
+    kind.value === 'stand' ? ['gif', 'png', 'print'] : ['gif', 'png'],
+    text.value.formats,
+  ),
+)
 const signatureItems = computed(() =>
   itemsOf(['both', 'front', 'back'], text.value.words.signatures),
 )
@@ -349,6 +435,15 @@ const ready = ref(false)
 const saving = ref(false)
 const saveFailed = ref(false)
 const result = shallowRef<StickerOutput | null>(null)
+/** 快速抠图的边缘比较粗，印出来看得见 */
+const roughCut = computed(
+  () => Boolean(photo.picture.value?.mask) && !photo.transparent.value && !photo.fine.value,
+)
+/** 要拿去印时才提醒 */
+const blurry = computed(() => format.value === 'print' && printInfo.value?.level === 'low')
+const resultText = computed(() =>
+  result.value?.image ? { ...text.value.result, ...text.value.print.result } : text.value.result,
+)
 const canSave = computed(() => ready.value && !saving.value && photo.status.value === 'idle')
 
 function readDataUrl(blob: Blob) {
@@ -360,6 +455,35 @@ function readDataUrl(blob: Blob) {
   })
 }
 
+function closeResult() {
+  if (result.value?.url.startsWith('blob:')) URL.revokeObjectURL(result.value.url)
+  result.value = null
+}
+
+async function createPrintFile(code: string): Promise<StickerOutput> {
+  const [picture, face, plan, info] = [
+    photo.picture.value,
+    spec.value,
+    stand.value,
+    printInfo.value,
+  ]
+  if (!picture || !face || !plan || !info) throw new Error('STAND_UNAVAILABLE')
+  const { exportStandPrint, PRINT_DPI, WHITE_INSET } = await import(
+    '@/composables/popCard/exportPrint'
+  )
+  const { files, readme } = text.value.print
+  const details = { ...info.values, ...files, code, print: PRINT_DPI, inset: WHITE_INSET }
+  const { blob, image } = await exportStandPrint(
+    picture,
+    face,
+    plan,
+    files,
+    fillText(readme, details),
+  )
+  const file = new File([blob], `echoes-stand-print-${code}.zip`, { type: blob.type })
+  return { url: URL.createObjectURL(file), image, file, oversize: false, reduced: false }
+}
+
 async function save() {
   const stage = stageRef.value?.stage
   if (!canSave.value || !stage) return
@@ -368,10 +492,15 @@ async function save() {
   // 先让按钮显示“正在生成”
   await new Promise((resolve) => window.setTimeout(resolve, 30))
   try {
-    const { exportPopGif, exportPopPng } = await import('@/composables/popCard/exportPop')
+    const code = spec.value?.seeds.code ?? String(Date.now())
     const extension = format.value
+    if (extension === 'print') {
+      result.value = await createPrintFile(code)
+      return
+    }
+    const { exportPopGif, exportPopPng } = await import('@/composables/popCard/exportPop')
     const { blob, ...info } = await (extension === 'gif' ? exportPopGif : exportPopPng)(stage)
-    const name = `echoes-${kind.value}-${spec.value?.seeds.code ?? Date.now()}.${extension}`
+    const name = `echoes-${kind.value}-${code}.${extension}`
     result.value = {
       ...info,
       url: await readDataUrl(blob),

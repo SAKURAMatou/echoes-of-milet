@@ -52,6 +52,9 @@ export function oklch(lightness: number, chroma: number, hue: number, alpha = 1)
   return `rgba(${rgb.join(',')},${alpha})`
 }
 
+/** 同一个颜色的全透明版；渐变从它开始，中间不会发黑 */
+export const cleared = (color: string) => color.replace(/,[^,]*\)$/, ',0)')
+
 const hueDistance = (a: number, b: number) =>
   Math.abs(((((a - b + Math.PI) % TURN) + TURN) % TURN) - Math.PI)
 const degrees = (hue: number) => ((hue * 360) / TURN + 360) % 360
