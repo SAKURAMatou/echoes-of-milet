@@ -1,84 +1,40 @@
 <template>
   <section
     ref="wrapEl"
-    class="relative mx-auto min-h-[calc(100svh-5rem)] overflow-hidden rounded-lg bg-[linear-gradient(to_bottom_right,white,#ebf8ff,#bee3f8)] px-4 py-8 text-echo-text-strong sm:px-6 md:px-8 md:py-9"
+    class="relative mx-auto min-h-[calc(100svh-5rem)] overflow-clip rounded-lg px-4 py-8 text-echo-text-strong sm:px-6 md:px-8 md:py-9"
+    :style="stageThemeVars(activeTheme)"
   >
+    <TimelineBackdrop :stages="stages" :active-id="activeStage?.id ?? ''" />
+
     <header
-      class="timeline-hero relative isolate -mx-4 -mt-8 mb-8 overflow-hidden rounded-t-lg px-4 py-8 sm:-mx-6 sm:px-6 md:-mx-8 md:px-8 md:py-9"
+      class="timeline-hero relative isolate -mx-4 -mt-8 overflow-hidden rounded-t-lg bg-white px-4 py-8 sm:-mx-6 sm:px-6 md:-mx-8 md:-mt-9 md:px-8 md:py-9"
     >
       <div
         class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_72%_8%,rgba(186,230,253,0.62),transparent_28%),linear-gradient(135deg,rgba(255,255,255,0.94),rgba(240,249,255,0.48))]"
       ></div>
       <div class="timeline-hero-photo pointer-events-none absolute inset-0"></div>
-      <div
-        class="relative grid gap-9 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,27rem)] lg:items-end"
-      >
-        <div>
-          <p
-            class="font-accent text-xs font-semibold uppercase tracking-[0.18em] text-echo-teal"
-          >
-            CURRENT: Timeline
-          </p>
-          <h1 class="milet-page-title-font mt-5 text-6xl leading-none text-echo-ink md:text-7xl">
-            Timeline
-          </h1>
-          <p class="mt-5 max-w-xl text-sm font-medium leading-7 text-slate-600">
-            milet activities archive &middot; 2019 &mdash; {{ currentYear }}
-          </p>
-        </div>
-
-        <aside
-          class="timeline-hero-rail relative mt-8 min-h-[5.75rem] text-[#173e63] max-md:hidden md:mt-0 md:min-h-[10rem]"
-          aria-label="Timeline year range"
-        >
-          <div class="mb-6 flex items-center justify-end gap-4 md:mb-8">
-            <span class="hidden font-serif text-base text-echo-ink sm:inline"
-              >years in archive</span
-            >
-            <span
-              class="h-px min-w-24 flex-1 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_82%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_16%,transparent))]"
-            ></span>
-            <span
-              class="grid h-2.5 w-2.5 shrink-0 rotate-45 place-items-center border border-echo-gold-deep/60 bg-white/80 shadow-[0_0_0_7px_rgba(255,255,255,0.36),0_18px_45px_-24px_color-mix(in_srgb,var(--color-echo-ink)_72%,transparent)]"
-              aria-hidden="true"
-            >
-              <span class="h-1 w-1 rounded-full bg-echo-gold-deep/70"></span>
-            </span>
-          </div>
-          <div class="relative px-3 pt-6 md:pt-8">
-            <div
-              class="absolute left-3 right-3 top-[2rem] h-px bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_18%,transparent),color-mix(in_srgb,var(--color-echo-teal)_42%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_24%,transparent))] md:top-[2.5rem]"
-            ></div>
-            <div class="relative grid grid-cols-4 gap-2">
-              <div
-                v-for="(year, index) in timelineHeroYears"
-                :key="year"
-                class="grid justify-items-center gap-3"
-              >
-                <span
-                  class="relative z-10 flex h-4 w-4 items-center justify-center rounded-full border border-echo-teal/70 bg-white/90 shadow-[0_0_0_5px_rgba(255,255,255,0.58)]"
-                  :class="
-                    index === timelineHeroYears.length - 1 ? 'scale-110 border-echo-gold-deep' : ''
-                  "
-                >
-                  <span
-                    class="block h-1.5 w-1.5 rounded-full"
-                    :class="
-                      index === timelineHeroYears.length - 1 ? 'bg-echo-gold-deep' : 'bg-echo-teal'
-                    "
-                  ></span>
-                </span>
-                <span
-                  class="font-accent text-xs font-semibold tabular-nums tracking-[0.08em] text-slate-600"
-                >
-                  {{ year }}
-                </span>
-              </div>
-            </div>
-          </div>
-        </aside>
+      <div class="relative">
+        <p class="font-accent text-xs font-semibold uppercase tracking-[0.18em] text-echo-teal">
+          CURRENT: Timeline
+        </p>
+        <h1 class="milet-page-title-font mt-5 text-6xl leading-none text-echo-ink md:text-7xl">
+          Timeline
+        </h1>
+        <p class="mt-5 max-w-xl text-sm font-medium leading-7 text-slate-600">
+          milet activities archive &middot; 2019 &mdash; {{ currentYear }}
+        </p>
       </div>
     </header>
+
+    <TimelineStageRail
+      v-if="stageGroups.length"
+      class="-mx-4 sm:-mx-6 md:-mx-8"
+      :stages="stages"
+      :active-id="activeStage.id"
+      :lang="currentLang"
+      :today="today"
+      @select="goToStage"
+    />
 
     <EchoAsyncState
       v-if="isLoading && !hasLoadedOnce"
@@ -101,126 +57,159 @@
     />
 
     <div v-else class="relative pb-4">
-      <div class="relative h-10">
-        <div
-          class="absolute left-0 right-0 top-4 h-px bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--color-echo-gold-deep)_72%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_34%,transparent),transparent)]"
-        ></div>
-        <div
-          class="absolute top-[0.42rem] z-10 flex h-5 w-12 -translate-x-1/2 items-center justify-center"
-          :class="ornamentPosClass"
-          aria-hidden="true"
+      <div ref="listEl" class="relative">
+        <section
+          v-for="group in stageGroups"
+          :id="stageAnchorId(group.stage.id)"
+          :key="group.stage.id"
+          :data-timeline-stage="group.stage.id"
+          class="scroll-mt-14 max-md:scroll-mt-36"
+          :aria-labelledby="`${stageAnchorId(group.stage.id)}-title`"
         >
-          <span
-            class="absolute h-px w-12 bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--color-echo-gold-deep)_72%,transparent),transparent)]"
-          ></span>
-          <span
-            class="h-2.5 w-2.5 rotate-45 border border-echo-gold-deep/70 bg-white/85 shadow-[0_0_0_3px_rgba(255,255,255,0.72)]"
-          ></span>
-          <span class="absolute h-1 w-1 rounded-full bg-echo-gold-deep/58"></span>
-        </div>
-      </div>
-
-      <div class="relative">
-        <div class="pointer-events-none absolute top-0 h-full w-2" :class="axisPosClass">
-          <div
-            class="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-[linear-gradient(180deg,rgba(100,116,139,0.2),color-mix(in_srgb,var(--color-echo-teal)_42%,transparent),rgba(100,116,139,0.18))]"
-          ></div>
-          <div
-            class="absolute left-1/2 top-0 w-px -translate-x-1/2 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-echo-teal)_90%,transparent),rgba(125,211,252,0.52))] transition-[height] duration-200 ease-linear"
-            :style="{ height: progressPct + '%' }"
-          ></div>
-        </div>
-
-        <ul class="relative space-y-10 md:space-y-12">
-          <li
-            v-for="(it, i) in items"
-            :key="timelineItemKey(it, i)"
-            :ref="(el) => setItemRef(el, i)"
-            :data-page-scroll-anchor="timelineAnchorId(it, i)"
-            class="relative"
-            :class="[
-              visibleSet.has(timelineItemKey(it, i))
-                ? 'translate-y-0 opacity-100'
-                : 'translate-y-4 opacity-0',
-              'transition-all duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)]',
-            ]"
-          >
-            <div
-              class="timeline-node absolute top-6 z-20 h-5 w-5 -translate-x-1/2 rounded-full border-[5px] border-white bg-[#1f5f8f] shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-echo-gold-deep)_38%,transparent),0_10px_28px_-18px_color-mix(in_srgb,var(--color-echo-ink)_90%,transparent)] transition-all duration-300"
-              :class="[
-                dotPosClass,
-                i === activeIndex
-                  ? 'is-active scale-110 shadow-[0_0_0_6px_color-mix(in_srgb,var(--color-echo-gold-deep)_18%,transparent),0_12px_30px_-18px_color-mix(in_srgb,var(--color-echo-ink)_90%,transparent)]'
-                  : 'scale-100',
-              ]"
-            ></div>
-
-            <span
-              class="pointer-events-none absolute top-[2.12rem] hidden h-px w-9 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_8%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_64%,transparent))] md:block"
-              :class="connectorClass(i)"
-            ></span>
-
-            <div
-              class="pointer-events-none absolute top-[1.125rem] z-10 hidden h-8 w-[15rem] items-center gap-3 md:flex"
-              :class="dateRailClass(i)"
+          <header class="pb-12 pl-12 pt-20 md:pb-14 md:pl-0 md:pt-28 md:text-center">
+            <p
+              class="font-accent text-xs font-semibold tabular-nums tracking-[0.18em] text-[var(--tl-date)] transition-colors duration-700"
             >
-              <span
-                class="h-px w-12 shrink-0 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_14%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_72%,transparent))]"
-              ></span>
-              <span
-                class="font-accent text-sm font-semibold tabular-nums tracking-[0.02em] text-[#34658f]"
-              >
-                {{ it.event_date }}
-              </span>
-            </div>
+              {{ stageRangeLabel(group) }}
+            </p>
+            <h2
+              :id="`${stageAnchorId(group.stage.id)}-title`"
+              class="mt-3 font-display text-5xl font-semibold leading-none lining-nums text-[var(--tl-title)] transition-colors duration-700 md:text-7xl"
+            >
+              {{ group.stage.title[currentLang] }}
+            </h2>
+          </header>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 md:gap-x-16">
-              <div
-                class="ml-10 w-[calc(100%-2.5rem)] min-w-0 max-w-[21.5rem] md:ml-0 md:w-full"
-                :class="cardWrapClass(i)"
-              >
-                <div :class="cardClass(i)">
-                  <div>
-                    <div
-                      class="font-accent text-xs font-semibold tracking-[0.08em] text-echo-teal md:hidden"
+          <div class="relative">
+            <!-- 已经走过的部分由 useTimelineJourney 每帧直接改 transform，不经过 Vue 渲染 -->
+            <div
+              data-timeline-line
+              class="pointer-events-none absolute left-6 top-0 h-full w-0.5 -translate-x-1/2 bg-[color-mix(in_srgb,var(--tl-axis)_26%,transparent)] md:left-1/2"
+              aria-hidden="true"
+            >
+              <i class="timeline-axis-fill block h-full origin-top bg-[var(--tl-axis)]"></i>
+            </div>
+            <ul class="relative space-y-10 md:space-y-12">
+              <template v-for="entry in group.entries" :key="stageEntryKey(entry)">
+                <li v-if="entry.kind === 'milestones'" class="relative">
+                  <TimelineMilestones :milestones="entry.milestones" :lang="currentLang" />
+                </li>
+                <li
+                  v-else
+                  :ref="(el) => setItemRef(el, entry.index)"
+                  data-timeline-item
+                  :data-page-scroll-anchor="timelineAnchorId(entry.item, entry.index)"
+                  class="relative"
+                  :class="[
+                    visibleSet.has(timelineItemKey(entry.item, entry.index))
+                      ? 'translate-y-0 opacity-100'
+                      : 'translate-y-4 opacity-0',
+                    'transition-all duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)]',
+                  ]"
+                >
+                  <div
+                    class="timeline-node absolute top-6 z-20 h-5 w-5 -translate-x-1/2 rounded-full border-[5px] border-white bg-[var(--tl-axis)] shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-echo-gold-deep)_38%,transparent),0_10px_28px_-18px_color-mix(in_srgb,var(--color-echo-ink)_90%,transparent)] transition-all duration-300"
+                    :class="[
+                      dotPosClass,
+                      entry.index === activeIndex
+                        ? 'is-active scale-110 shadow-[0_0_0_6px_color-mix(in_srgb,var(--color-echo-gold-deep)_18%,transparent),0_12px_30px_-18px_color-mix(in_srgb,var(--color-echo-ink)_90%,transparent)]'
+                        : 'scale-100',
+                    ]"
+                  ></div>
+
+                  <span
+                    class="pointer-events-none absolute top-[2.12rem] hidden h-px w-9 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_8%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_64%,transparent))] md:block"
+                    :class="connectorClass(entry.index)"
+                  ></span>
+
+                  <div
+                    class="pointer-events-none absolute top-[1.125rem] z-10 hidden h-8 w-[15rem] items-center gap-3 md:flex"
+                    :class="dateRailClass(entry.index)"
+                  >
+                    <span
+                      class="h-px w-12 shrink-0 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_14%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_72%,transparent))]"
+                    ></span>
+                    <span
+                      class="font-accent text-sm font-semibold tabular-nums tracking-[0.02em] text-[var(--tl-date)] transition-colors duration-700"
                     >
-                      {{ it.event_date }}
-                    </div>
-                    <h2 class="mt-2 text-base font-bold leading-6 text-echo-ink md:mt-0">
-                      {{ it.timeline_title }}
-                    </h2>
-                    <FormattedPlainText
-                      class="mt-3 text-sm leading-7 text-slate-600"
-                      :text="it.timeline_body"
-                      restricted-markdown
-                    />
+                      {{ entry.item.event_date }}
+                    </span>
                   </div>
 
-                </div>
-                <ExtraInformationList
-                  v-if="it.extraInfo?.items?.length || it.articles?.items?.length"
-                  class="w-full max-w-[21.5rem] md:min-h-0"
-                  :extra-info="it.extraInfo"
-                  :legacy-articles="it.articles"
-                  variant="timeline"
-                  :lang="currentLang"
-                />
-              </div>
-            </div>
-          </li>
-        </ul>
+                  <div class="grid grid-cols-1 md:grid-cols-2 md:gap-x-16">
+                    <div
+                      class="ml-10 w-[calc(100%-2.5rem)] min-w-0 max-w-[21.5rem] md:ml-0 md:w-full"
+                      :class="cardWrapClass(entry.index)"
+                    >
+                      <div :class="cardClass(entry.index)">
+                        <div>
+                          <div
+                            class="font-accent text-xs font-semibold tracking-[0.08em] text-echo-teal md:hidden"
+                          >
+                            {{ entry.item.event_date }}
+                          </div>
+                          <h3 class="mt-2 text-base font-bold leading-6 text-echo-ink md:mt-0">
+                            {{ entry.item.timeline_title }}
+                          </h3>
+                          <FormattedPlainText
+                            class="mt-3 text-sm leading-7 text-slate-600"
+                            :text="entry.item.timeline_body"
+                            restricted-markdown
+                          />
+                        </div>
+                      </div>
+                      <ExtraInformationList
+                        v-if="
+                          entry.item.extraInfo?.items?.length || entry.item.articles?.items?.length
+                        "
+                        class="w-full max-w-[21.5rem] md:min-h-0"
+                        :extra-info="entry.item.extraInfo"
+                        :legacy-articles="entry.item.articles"
+                        variant="timeline"
+                        :lang="currentLang"
+                      />
+                    </div>
+                  </div>
+                </li>
+              </template>
+            </ul>
+          </div>
+        </section>
       </div>
 
       <div ref="loadMoreEl" class="h-8" />
 
       <div v-if="isLoading && hasLoadedOnce" class="relative flex justify-center py-4">
-        <div class="text-sm font-medium text-slate-500">loading...</div>
+        <div class="text-sm font-medium text-[var(--tl-date)]">loading...</div>
       </div>
 
-      <div v-if="hasLoadedOnce && !hasMoreData" class="relative py-4 text-center">
-        <div class="text-sm text-slate-400">no more data</div>
+      <div
+        v-if="hasLoadedOnce && timelineError && !isLoading"
+        class="relative flex flex-wrap items-center justify-center gap-4 py-8 text-sm font-medium text-[var(--tl-date)]"
+      >
+        {{ getFriendlyLoadErrorMessage(timelineError, currentLang) }}
+        <EchoButton variant="outline" track="amber" @click="retryMore">
+          {{ currentLang === 'jp' ? '再試行' : '重试' }}
+        </EchoButton>
       </div>
+
+      <TimelineFinale
+        v-if="hasLoadedOnce && !hasMoreData && !timelineError"
+        :stages="stages"
+        :lang="currentLang"
+        :today="today"
+        @return-to-now="pageScroll.scrollToTop({ behavior: 'smooth' })"
+      />
     </div>
+
+    <component
+      :is="TimelineStageLab"
+      v-if="stageLabReady && activeStage"
+      :stages="stages"
+      :active-id="activeStage.id"
+      @preview="previewStageTheme"
+      @locate="goToStage"
+    />
   </section>
 </template>
 
@@ -234,6 +223,7 @@ import {
   nextTick,
   getCurrentInstance,
   onServerPrefetch,
+  defineAsyncComponent,
   watch,
 } from 'vue'
 import axiosInstance from '@/AxiosUtil'
@@ -241,6 +231,11 @@ import { apiRoutes } from '@/config/api'
 import FormattedPlainText from '@/components/FormattedPlainText.vue'
 import ExtraInformationList from '@/components/milet/extra-information/ExtraInformationList.vue'
 import EchoAsyncState from '@/components/interaction/EchoAsyncState.vue'
+import EchoButton from '@/components/interaction/EchoButton.vue'
+import TimelineBackdrop from '@/components/milet/timeline/TimelineBackdrop.vue'
+import TimelineFinale from '@/components/milet/timeline/TimelineFinale.vue'
+import TimelineMilestones from '@/components/milet/timeline/TimelineMilestones.vue'
+import TimelineStageRail from '@/components/milet/timeline/TimelineStageRail.vue'
 import { getFriendlyLoadErrorMessage } from '@/utils/loadErrorMessage'
 import type { PublicTimelineItem } from '@/composables/publicPageData'
 import { useAppState } from '@/composables/useAppState'
@@ -250,6 +245,20 @@ import {
   usePageScrollPage,
 } from '@/composables/page-scroll'
 import { useSiteInteraction } from '@/composables/site-interaction'
+import {
+  DEFAULT_STAGE_THEME,
+  groupTimelineByStage,
+  japanToday,
+  normalizeTimelineStages,
+  stageThemeVars,
+  stageWallTint,
+  type TimelineStage,
+  type TimelineStageEntry,
+  type TimelineStageGroup,
+  type TimelineStageTheme,
+} from '@/composables/timeline/timelineStages'
+import { useTimelineJourney } from '@/composables/timeline/useTimelineJourney'
+import { BUILT_IN_TIMELINE_STAGES, TIMELINE_MILESTONES } from '@/config/timelineStages'
 
 const instance = getCurrentInstance()
 const global = instance?.appContext.config.globalProperties
@@ -267,11 +276,8 @@ const displayedData = ref<Record<SupportedLang, PublicTimelineItem[]>>({
 const wrapEl = ref<HTMLElement | null>(null)
 const loadMoreEl = ref<HTMLElement | null>(null)
 // 按日本时间取年份，跨年前后服务端和访客浏览器也会得到同一个结果
-const currentYear = new Date(Date.now() + 9 * 60 * 60 * 1000).getUTCFullYear()
-const timelineHeroYears = computed(() => {
-  const markerYears = [2019, 2021, 2023, currentYear]
-  return Array.from(new Set(markerYears)).sort((a, b) => a - b)
-})
+const today = japanToday()
+const currentYear = today.slice(0, 4)
 const currentLang = computed<SupportedLang>(() => (global?.$lang?.lang === 'jp' ? 'jp' : 'zh'))
 const items = computed(() => displayedData.value[currentLang.value])
 
@@ -293,60 +299,105 @@ function setItemRef(el: any, idx: number) {
 const visibleSet = reactive(new Set<string>())
 let io: IntersectionObserver | null = null
 
-const activeIndex = ref(0)
 const pageScroll = usePageScroll()
 const interaction = useSiteInteraction()
 const { markScrollContentPending } = usePageScrollPage()
-let unsubscribeScrollFrame: (() => void) | null = null
 
-const progress = ref(0)
-const progressPct = computed(() => Math.max(0, Math.min(100, Math.round(progress.value * 100))))
+/** 服务端配置的阶段；没有配置时为空，使用内置阶段 */
+const serverStages = ref<TimelineStage[] | null>(cachedTimeline?.stages ?? null)
+/** 取色工具里正在试的配色，只影响当前页面 */
+const previewThemes = reactive(new Map<string, TimelineStageTheme>())
+const stages = computed(() =>
+  (serverStages.value ?? BUILT_IN_TIMELINE_STAGES).map((stage) => ({
+    ...stage,
+    theme: previewThemes.get(stage.id) ?? stage.theme,
+  })),
+)
+const stageGroups = computed(() =>
+  groupTimelineByStage({
+    items: items.value,
+    stages: stages.value,
+    milestones: TIMELINE_MILESTONES,
+    // 中途加载失败时 hasMoreData 也会变成 false，但后面其实还有记录
+    hasMore: hasMoreData.value || Boolean(timelineError.value),
+  }),
+)
 
-function scheduleUpdate() {
-  updateActiveAndProgress()
+const listEl = ref<HTMLElement | null>(null)
+const { activeIndex, activeStageId, observe, refresh } = useTimelineJourney(listEl, checkLoadMore)
+/** 页面顶部还没有滚动到任何阶段标题，先用最新的一段 */
+const activeStage = computed(
+  () =>
+    (
+      stageGroups.value.find((group) => group.stage.id === activeStageId.value) ??
+      stageGroups.value[0]
+    )?.stage ?? null,
+)
+const activeTheme = computed(() => activeStage.value?.theme ?? DEFAULT_STAGE_THEME)
+
+const stageAnchorId = (id: string) => `timeline-stage-${id}`
+
+const stageEntryKey = (entry: TimelineStageEntry) =>
+  entry.kind === 'item' ? timelineItemKey(entry.item, entry.index) : entry.key
+
+function stageRangeLabel({ stage, end }: TimelineStageGroup) {
+  const month = (date: string) => date.slice(0, 7).replace('-', '.')
+  return `${month(stage.start)} — ${end ? month(end) : currentLang.value === 'jp' ? '現在' : '现在'}`
+}
+
+/** 跳到某个阶段；记录是分页加载的，还没加载到时先把中间的几页补上 */
+async function goToStage(id: string) {
+  while (!document.getElementById(stageAnchorId(id)) && hasMoreData.value) {
+    const loadedBefore = loadedPage.value
+    if (isLoading.value) await waitForLoading()
+    else await loadMoreData()
+    await nextTick()
+    if (timelineError.value || (loadedPage.value === loadedBefore && !isLoading.value)) break
+  }
+  pageScroll.scrollToAnchor(stageAnchorId(id), { behavior: 'smooth' })
+}
+
+function waitForLoading() {
+  return new Promise<void>((resolve) => {
+    const stop = watch(isLoading, (loading) => {
+      if (loading) return
+      stop()
+      resolve()
+    })
+  })
+}
+
+// 内容区以外的墙面（SiteStage）一起换色；离开本页时恢复
+const WALL_TINT_VAR = '--echo-stage-tint'
+if (!import.meta.env.SSR) {
+  watch(
+    activeStage,
+    (stage) => {
+      const root = document.documentElement
+      if (stage) root.style.setProperty(WALL_TINT_VAR, stageWallTint(stage.theme))
+      else root.style.removeProperty(WALL_TINT_VAR)
+    },
+    { immediate: true },
+  )
+}
+
+// 取色工具：本地开发时始终可用，构建时设置 VITE_TIMELINE_STAGE_LAB=1 才会打包进去
+const TimelineStageLab =
+  import.meta.env.DEV || import.meta.env.VITE_TIMELINE_STAGE_LAB === '1'
+    ? defineAsyncComponent(() => import('@/components/milet/timeline/TimelineStageLab.vue'))
+    : null
+const stageLabReady = ref(false)
+
+function previewStageTheme(id: string, theme: TimelineStageTheme | null) {
+  if (theme) previewThemes.set(id, theme)
+  else previewThemes.delete(id)
 }
 
 function getScrollMetrics() {
   return {
     viewportTop: pageScroll.state.viewportTop,
-    viewportHeight: pageScroll.state.viewportHeight,
     viewportBottom: pageScroll.state.viewportTop + pageScroll.state.viewportHeight,
   }
-}
-
-function updateActiveAndProgress() {
-  const wrap = wrapEl.value
-  if (!wrap || itemEls.size === 0) return
-
-  const { viewportTop, viewportHeight } = getScrollMetrics()
-  const viewportCenter = viewportTop + viewportHeight * 0.5
-  let bestIdx = activeIndex.value
-  let bestDist = Infinity
-
-  for (const [idx, el] of Array.from(itemEls.entries()) as Array<[number, HTMLElement]>) {
-    const r = el.getBoundingClientRect()
-    const elCenter = r.top + r.height * 0.5
-    const dist = Math.abs(elCenter - viewportCenter)
-    if (dist < bestDist) {
-      bestDist = dist
-      bestIdx = idx
-    }
-  }
-  activeIndex.value = bestIdx
-
-  const wrapRect = wrap.getBoundingClientRect()
-  const total = wrap.scrollHeight
-  const activeEl = itemEls.get(bestIdx) as HTMLElement | undefined
-  if (!activeEl || total <= 0) {
-    progress.value = 0
-    return
-  }
-
-  const aRect = activeEl.getBoundingClientRect()
-  const aCenterInWrap = aRect.top + aRect.height * 0.5 - wrapRect.top
-  progress.value = Math.max(0, Math.min(1, aCenterInWrap / total))
-
-  checkLoadMore()
 }
 
 function checkLoadMore() {
@@ -362,8 +413,6 @@ function checkLoadMore() {
   }
 }
 
-const axisPosClass = 'left-6 -translate-x-1/2 md:left-1/2'
-const ornamentPosClass = 'left-6 md:left-1/2'
 const dotPosClass = 'left-6 md:left-1/2'
 
 function timelineAnchorId(item: PublicTimelineItem, index: number) {
@@ -430,7 +479,7 @@ function dateRailClass(i: number) {
 
 function cardClass(i: number) {
   const base =
-    'group relative w-full max-w-[21.5rem] rounded-lg border bg-white/82 px-5 py-5 text-left shadow-[0_18px_45px_-36px_rgba(15,23,42,0.74)] backdrop-blur transition-all duration-300 md:min-h-[10rem]'
+    'group relative w-full max-w-[21.5rem] rounded-lg border bg-[var(--tl-card)] px-5 py-5 text-left shadow-[0_18px_45px_-36px_rgba(15,23,42,0.74)] backdrop-blur transition-all duration-300 md:min-h-[10rem]'
   const quiet = 'border-slate-200/80'
   const active =
     i === activeIndex.value
@@ -477,14 +526,13 @@ onMounted(async () => {
   )
 
   observeRenderedItems()
-
-  updateActiveAndProgress()
-  unsubscribeScrollFrame = pageScroll.subscribeScrollFrame(scheduleUpdate)
+  observe()
+  stageLabReady.value = Boolean(TimelineStageLab)
 })
 
 onBeforeUnmount(() => {
   if (io) io.disconnect()
-  unsubscribeScrollFrame?.()
+  document.documentElement.style.removeProperty(WALL_TINT_VAR)
 })
 
 const getData = async (page: number = 1, signal?: AbortSignal) => {
@@ -492,7 +540,10 @@ const getData = async (page: number = 1, signal?: AbortSignal) => {
     timelineError.value = ''
     const response = await axiosInstance.get(`${apiRoutes.miletTimeline}/${page}`, { signal })
     if (signal?.aborted) return { data: { zh: [], jp: [] }, hasMore: false }
-    const { data, hasMore } = response.data
+    const { data, hasMore, stages: stageConfig } = response.data
+
+    // 阶段配置随第一页一起返回，首屏就有正确的颜色
+    if (page === 1) serverStages.value = normalizeTimelineStages(stageConfig)
 
     // 恢复滚动位置和滚动加载可能同时请求同一页，只追加一次
     if (page > loadedPage.value) {
@@ -528,7 +579,11 @@ async function loadFirstPage() {
     hasMoreData.value = hasMore
     hasLoadedOnce.value = true
     if (!timelineError.value) {
-      appState.miletTimelineData = { ...displayedData.value, hasMore }
+      appState.miletTimelineData = {
+        ...displayedData.value,
+        hasMore,
+        ...(serverStages.value ? { stages: serverStages.value } : {}),
+      }
     } else if (import.meta.env.SSR) {
       // 服务端据此返回 503，浏览器接手时先还原同样的错误提示，再重新请求
       appState.ssrLoadErrors[TIMELINE_CACHE_KEY] = timelineError.value
@@ -544,6 +599,7 @@ async function retryInitial() {
   await nextTick()
   pageScroll.invalidateMetrics()
   observeRenderedItems()
+  observe()
 }
 
 useBusinessAnchorScrollRestoration({
@@ -582,7 +638,7 @@ const loadMoreData = async () => {
         io.observe(el)
       }
     }
-    scheduleUpdate()
+    refresh()
   } catch (error) {
     console.error('Error loading timeline data:', error)
     hasMoreData.value = false
@@ -591,15 +647,28 @@ const loadMoreData = async () => {
   }
 }
 
+/** 中途某一页加载失败后重试，已经显示的记录不动 */
+function retryMore() {
+  timelineError.value = ''
+  hasMoreData.value = true
+  void loadMoreData()
+}
+
 watch(items, async () => {
   await nextTick()
   observeRenderedItems()
   pageScroll.invalidateMetrics()
-  scheduleUpdate()
+  refresh()
 })
 </script>
 
 <style scoped>
+/* 脚本接手前轴线还没有走过的部分 */
+.timeline-axis-fill {
+  transform: scaleY(0);
+  transition: background-color 700ms var(--echo-ease-standard);
+}
+
 .timeline-node.is-active::after {
   content: '';
   pointer-events: none;
@@ -609,8 +678,18 @@ watch(items, async () => {
   border-radius: 9999px;
   animation: timeline-node-echo var(--echo-duration-route) var(--echo-ease-out) 1 both;
 }
-@keyframes timeline-node-echo { to { opacity: 0; transform: scale(1.7); } }
-@media (prefers-reduced-motion: reduce) { .timeline-node.is-active::after { animation: none; inset: -4px; } }
+@keyframes timeline-node-echo {
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timeline-node.is-active::after {
+    animation: none;
+    inset: -4px;
+  }
+}
 </style>
 
 <style scoped>
