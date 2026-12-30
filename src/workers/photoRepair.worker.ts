@@ -18,7 +18,7 @@ import {
   type ModelName,
   type Step,
 } from '../composables/photoLab/models'
-import { processTiles, type Picture } from '../composables/photoLab/tiles'
+import { colorShift, processTiles, type Picture } from '../composables/photoLab/tiles'
 
 const graphs = import.meta.glob<string>('../assets/photo-lab/*.onnx', {
   query: '?url',
@@ -42,6 +42,9 @@ interface Loaded extends Attempt {
 }
 
 class Cancelled extends Error {}
+
+/** 一块的平均颜色变化超过这个数就当作算错了（正常结果不到 0.01） */
+const MAX_COLOR_SHIFT = 0.05
 
 /** 显存有限，只留最近用过的两个模型 */
 const MAX_SESSIONS = 2
@@ -173,10 +176,8 @@ async function runTile({ session }: Loaded, input: Float32Array, tile: number) {
   const output = (await session.run({ image: tensor })).out
   const data = Float32Array.from((await output.getData()) as Float32Array)
   output.dispose()
-  // 个别显卡驱动算出来的是无效数值，要换一种方式重算
-  for (let i = 0; i < data.length; i += 997) {
-    if (!Number.isFinite(data[i])) throw new Error('BAD_OUTPUT')
-  }
+  // 个别显卡会算出无效数值或者偏色，要换一种方式重算；写成“不小于”，无效数值也会算作超出
+  if (!(colorShift(input, data) <= MAX_COLOR_SHIFT)) throw new Error('BAD_OUTPUT')
   return data
 }
 

@@ -53,6 +53,12 @@ MODELS = {
     "nafnet": {"normal": {"nafnet.pth": 1}},
     "swin2sr": {"normal": {"swin2sr.onnx": 1}},
 }
+# 要把很多数加起来的步骤：合计容易超过半精度的上限 65504，变成无穷大，画面会偏色发黑
+SUMMING = {"ReduceMean", "ReduceL2", "GlobalAveragePool"}
+# 归一化里除了乘加参数以外的步骤，和求和放在一起用单精度
+NORM = SUMMING | {"Sub", "Pow", "Add", "Sqrt", "Div"}
+# 自检图像里超过这个数值的步骤也用单精度，给别的照片留 16 倍余量
+HALF_SAFE = 65504 / 16
 # 参数少于这个数量的留在计算图里
 MIN_COUNT = 16
 ALIGN = 16
@@ -103,7 +109,44 @@ def external(name, tensor, offset):
     return result
 
 
-def split(model, blob):
+def measure(model, image):
+    """用单精度跑一遍，返回每个节点输出的最大数值。
+
+    处理器计算半精度模型时，中间会自动换成单精度，溢出不会表现出来，只能这样预先检查。
+    """
+    types = {
+        value.name: value.type.tensor_type.elem_type
+        for value in onnx.shape_inference.infer_shapes(model).graph.value_info
+    }
+    probe = copy.deepcopy(model)
+    owners = []
+    for node in model.graph.node:
+        for name in node.output:
+            if types.get(name) != TensorProto.FLOAT:
+                continue
+            owners.append(node.name)
+            size, peak = f"{name}_size", f"{name}_peak"
+            probe.graph.node.append(helper.make_node("Abs", [name], [size]))
+            probe.graph.node.append(helper.make_node("ReduceMax", [size], [peak], keepdims=0))
+            probe.graph.output.append(helper.make_tensor_value_info(peak, TensorProto.FLOAT, []))
+    return dict(zip(owners, map(float, run(probe, b"", image)[1:])))
+
+
+def single_nodes(graph, peaks):
+    """半精度计算图里仍然要用单精度的节点：所有求和、含有求和的归一化，以及数值偏大的步骤。"""
+    weights = {item.name for item in graph.initializer if np.prod(item.dims) >= MIN_COUNT}
+    scope = lambda node: node.name.rsplit("/", 1)[0]
+    norms = {scope(node) for node in graph.node if node.op_type == "Pow"}
+    return [
+        node.name
+        for node in graph.node
+        if node.op_type in SUMMING
+        or (scope(node) in norms and node.op_type in NORM and not weights & set(node.input))
+        or peaks.get(node.name, 0) > HALF_SAFE
+    ]
+
+
+def split(model, blob, single_names):
     """把参数换成外部的半精度权重。返回两种计算图、权重位置 [官方文件偏移, 数量, 输出偏移] 和总大小。"""
     ranges, offsets, cursor = [], {}, 0
     for tensor in model.graph.initializer:
@@ -119,8 +162,10 @@ def split(model, blob):
         cursor += -(-data.size * 2 // ALIGN) * ALIGN
 
     single = copy.deepcopy(model)
-    half = float16.convert_float_to_float16(copy.deepcopy(model), keep_io_types=True)
-    for graph, is_half in ((single.graph, False), (half.graph, True)):
+    half = float16.convert_float_to_float16(
+        copy.deepcopy(model), keep_io_types=True, node_block_list=single_names
+    )
+    for graph in (single.graph, half.graph):
         tensors = list(graph.initializer)
         nodes = list(graph.node)
         casts = []
@@ -128,7 +173,7 @@ def split(model, blob):
         for tensor in tensors:
             if tensor.name not in offsets:
                 graph.initializer.append(tensor)
-            elif is_half:
+            elif tensor.data_type == TensorProto.FLOAT16:
                 graph.initializer.append(external(tensor.name, tensor, offsets[tensor.name]))
             else:
                 stored = f"{tensor.name}_h"
@@ -177,13 +222,17 @@ def run(model, weights, image):
         session = onnxruntime.InferenceSession(
             f"{folder}/model.onnx", providers=["CPUExecutionProvider"]
         )
-        return session.run(None, {"image": image})[0]
+        return session.run(None, {"image": image})
 
 
 def export(folder, name, variants, image):
     first, *others = next(iter(variants.values()))
     model = load_model(folder / first)
-    single, half, ranges, size = split(model, (folder / first).read_bytes())
+    peaks = measure(model, image)
+    single_names = single_nodes(model.graph, peaks)
+    rest = max(peak for node, peak in peaks.items() if node not in set(single_names))
+    print(f"  {name} 有 {len(single_names)} 步保留单精度，其余步骤最大数值 {rest:.0f}")
+    single, half, ranges, size = split(model, (folder / first).read_bytes(), single_names)
     positions = {first: ranges}
     for other in others:
         positions[other] = same_layout(folder, first, other, ranges)
@@ -192,9 +241,9 @@ def export(folder, name, variants, image):
         weights = take(folder, positions, size, mix)
         entry["variants"][variant] = {"mix": mix, "sha256": hashlib.sha256(weights).hexdigest()}
         if mix[first] == 1:
-            reference = run(model, b"", image)
+            reference = run(model, b"", image)[0]
             for label, graph in (("单精度", single), ("半精度", half)):
-                gap = np.abs(run(graph, weights, image) - reference).max() * 255
+                gap = np.abs(run(graph, weights, image)[0] - reference).max() * 255
                 print(f"  {name} {label}：和官方模型最多相差 {gap:.2f}（满分 255）")
     for suffix, graph in (("", single), ("-f16", half)):
         path = GRAPHS / f"{name}{suffix}.onnx"

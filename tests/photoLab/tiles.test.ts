@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import {
   blendRamp,
+  colorShift,
   mirror,
   processTiles,
   readTile,
@@ -149,4 +150,21 @@ test('每一块只有边缘算错时，结果里看不出来', async () => {
       assert.equal(result.data[index], source.data[index], `${x},${y}`)
     }
   }
+})
+
+test('能认出整块偏色和无效数值，细节变化不算', () => {
+  const input = Float32Array.from({ length: 12 }, (_, index) => (index % 4) / 4)
+  // 放大两倍、细节略有变化，平均颜色不变
+  const good = Float32Array.from({ length: 48 }, (_, index) => {
+    const value = (Math.floor(index / 4) % 4) / 4
+    return value + (index % 2 ? 0.1 : -0.1)
+  })
+  assert.ok(colorShift(input, good) < 1e-6)
+
+  const green = good.map((value, index) => (index >= 16 && index < 32 ? value - 0.3 : value))
+  assert.ok(Math.abs(colorShift(input, green) - 0.3) < 1e-6)
+
+  const broken = good.slice()
+  broken[40] = NaN
+  assert.ok(!(colorShift(input, broken) <= 0.05))
 })

@@ -41,6 +41,22 @@ export function readTile(source: Picture, left: number, top: number, tile: numbe
   return output
 }
 
+/**
+ * 修复只改细节，整块的平均颜色不会明显变化；变化大说明算错了（例如显卡半精度溢出）。
+ * 返回红绿蓝里差得最多的一个，数值 0–1。
+ */
+export function colorShift(input: Float32Array, output: Float32Array) {
+  const mean = (data: Float32Array, channel: number) => {
+    const area = data.length / 3
+    let sum = 0
+    for (let i = channel * area; i < (channel + 1) * area; i += 1) sum += data[i]
+    return sum / area
+  }
+  return Math.max(
+    ...[0, 1, 2].map((channel) => Math.abs(mean(output, channel) - mean(input, channel))),
+  )
+}
+
 /** 模型固定放大 4 倍；需要的倍数更小时，在块内取平均缩回来 */
 export function shrinkTile(tile: Float32Array, edge: number, factor: number) {
   if (factor === 1) return tile

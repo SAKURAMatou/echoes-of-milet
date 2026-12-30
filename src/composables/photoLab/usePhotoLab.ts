@@ -48,6 +48,7 @@ export function formatTime(ms: number) {
 const ERRORS: Record<string, string> = {
   MODEL_MISSING: '模型文件没有准备好。请运行 npm run fetch:photo-lab 后重试。',
   MODEL_BROKEN: '模型下载不完整，请重试。',
+  BAD_OUTPUT: '算出来的颜色不对，这个模型在你的设备上用不了。请换一个模型。',
   PHOTO: '这张照片打不开，请换成 JPG、PNG 或 WebP。',
   WORKER: '后台处理意外停止，可能是内存不够。请把处理尺寸调小后重试。',
 }
@@ -152,7 +153,8 @@ export function usePhotoLab() {
       percent.value = null
     } else if (message.type === 'fallback') {
       const way = message.device === 'cpu' ? '处理器' : '显卡单精度'
-      notice.value = `${MODEL_LABELS[message.model]} 在显卡上没有跑通，已改用${way}。原因：${message.reason}`
+      const reason = message.reason === 'BAD_OUTPUT' ? '算出来的颜色不对' : message.reason
+      notice.value = `${MODEL_LABELS[message.model]} 在显卡上没有跑通，已改用${way}。原因：${reason}`
     } else if (message.type === 'tile') {
       const { model } = steps.value[message.step] || {}
       const count = steps.value.length > 1 ? `第 ${message.step + 1}/${steps.value.length} 步 ` : ''
