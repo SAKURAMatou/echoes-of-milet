@@ -109,6 +109,11 @@ export function usePhotoLab() {
     !inputSize.value || canScale(inputSize.value.width, inputSize.value.height, scale)
   const steps = computed(() => planSteps(settings))
 
+  function stopWorker() {
+    worker?.terminate()
+    worker = null
+  }
+
   function post(
     message: RepairRequest | CancelRequest | GpuRequest,
     transfer: Transferable[] = [],
@@ -119,8 +124,7 @@ export function usePhotoLab() {
       })
       worker.onmessage = (event: MessageEvent<RepairReply>) => void receive(event.data)
       worker.onerror = () => {
-        worker?.terminate()
-        worker = null
+        stopWorker()
         if (running.value) finish(ERRORS.WORKER)
       }
     }
@@ -169,7 +173,12 @@ export function usePhotoLab() {
     } else if (message.type === 'cancelled') {
       finish()
     } else if (message.type === 'error') {
-      finish(ERRORS[message.message] || `处理失败：${message.message}`)
+      const [code, ...detail] = message.message.split(' ')
+      if (code === 'RUNTIME_FAILED') {
+        // 后台线程会记住这次失败，换一个新的才能重试
+        stopWorker()
+        finish(`运行库没有加载成功，请重试。原因：${detail.join(' ')}`)
+      } else finish(ERRORS[message.message] || `处理失败：${message.message}`)
     }
   }
 
@@ -268,7 +277,7 @@ export function usePhotoLab() {
   onMounted(() => post({ id: 0, type: 'gpu' }))
   onBeforeUnmount(() => {
     activeId += 1
-    worker?.terminate()
+    stopWorker()
     clearResults()
     photo.value?.bitmap.close()
   })

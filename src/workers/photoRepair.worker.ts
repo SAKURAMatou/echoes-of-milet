@@ -131,7 +131,11 @@ async function loadModel(
   const files = runtimeFiles()
   const onBytes = progress(weights.size + (runtime ? 0 : files.size), reply)
   runtime ??= download(files, onBytes)
-    .then((binary) => {
+    .then(async (binary) => {
+      // 运行库只能启动一次，失败后换成处理器也没用。先单独加载脚本，加载不了就直接报出原因
+      await import(/* @vite-ignore */ loaderUrl).catch((error) => {
+        throw new Error(`RUNTIME_FAILED ${error?.message || error}`)
+      })
       env.wasm.wasmBinary = binary
       env.wasm.wasmPaths = { mjs: loaderUrl }
       env.wasm.numThreads = 1
@@ -231,7 +235,9 @@ async function runStep(
     } catch (error) {
       const message = String(error?.message || error)
       const next = usable[order + 1]
-      if (error instanceof Cancelled || message.startsWith('MODEL_') || !next) throw error
+      // 文件或运行库的问题，换一种方式算也解决不了
+      const fatal = /^(MODEL|RUNTIME)_/.test(message)
+      if (error instanceof Cancelled || fatal || !next) throw error
       failed.add(`${step.model}/${attempt.device}/${attempt.precision}`)
       const broken = sessions.filter((item) => item.key.startsWith(`${step.model}/`))
       sessions = sessions.filter((item) => !broken.includes(item))
