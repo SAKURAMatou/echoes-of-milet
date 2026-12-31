@@ -1,5 +1,6 @@
 import { css, glow, mix, random, rgb, ridge, verticalGradient } from './kit'
-import { dashes, DEPTHS, roadFill, strip } from './road'
+import { dashes, DEPTHS, roadFill, scuff, strip, trail } from './road'
+import { brush, hatch, loops, pen } from './sketch'
 import type { SceneDefinition } from './types'
 
 /** visions：穿越山谷的高架公路。桥下是山谷和云海，远处群山层层展开 */
@@ -13,6 +14,7 @@ export const viaduct: SceneDefinition = {
     const deck = tone(mix(bottom, middle, 0.32))
     const side = tone(mix(bottom, middle, 0.12))
     const shine = tone(mix(axis, [1, 1, 1], 0.15))
+    const ink = tones.line(mix(tones.pen, axis, 0.25))
 
     return {
       back(ctx) {
@@ -30,6 +32,10 @@ export const viaduct: SceneDefinition = {
           ctx.arc(width * random(index + 33), y, 0.5 + 0.8 * random(index), 0, 7)
           ctx.fill()
         }
+        brush(ctx, { x: 0, y: 0, width, height: horizonY }, [middle, top, rose], {
+          count: 40,
+          alpha: 0.08,
+        })
         glow(ctx, width * 0.58, horizonY, width * 0.62, rose, 0.95, 0.42)
 
         // 远山：两侧高，中间打开视野
@@ -41,7 +47,7 @@ export const viaduct: SceneDefinition = {
         ]
         layers.forEach(([drop, size, tint, peaks], index) => {
           const base = horizonY + ground * drop
-          ridge(ctx, {
+          const outlines = ridge(ctx, {
             width,
             base,
             height: height * size,
@@ -55,6 +61,10 @@ export const viaduct: SceneDefinition = {
               [1, css(tone(mix(bottom, mist, tint + 0.25)))],
             ]),
           })
+          for (const outline of outlines) {
+            pen(ctx, outline, { color: css(ink, 0.3 + index * 0.12), width: 1.2, seed: index + 2 })
+            hatch(ctx, outline, { color: css(ink, 0.36), length: 9 + index * 3, seed: index + 5 })
+          }
           glow(
             ctx,
             width * (0.3 + 0.25 * index),
@@ -92,7 +102,7 @@ export const viaduct: SceneDefinition = {
         ctx.globalAlpha = 1
         // 两侧近处的山坡
         for (const [index, drop] of [0.42, 0.72].entries()) {
-          ridge(ctx, {
+          const outlines = ridge(ctx, {
             width,
             base: horizonY + ground * drop,
             height: ground * 0.62,
@@ -105,6 +115,10 @@ export const viaduct: SceneDefinition = {
               [1, css(tone(mix(bottom, [0, 0, 0], 0.1 + index * 0.2)))],
             ]),
           })
+          for (const outline of outlines) {
+            pen(ctx, outline, { color: css(ink, 0.5), width: 1.6, seed: index + 20 })
+            hatch(ctx, outline, { color: css(ink, 0.45), length: 16, gap: 7, seed: index + 24 })
+          }
         }
         for (let index = 0; index < 7; index += 1) {
           glow(
@@ -146,6 +160,7 @@ export const viaduct: SceneDefinition = {
         ctx.fill()
         strip(ctx, view, -1.12, 1.12, roadFill(ctx, road, tones, deck, mix(middle, rose, 0.5)))
 
+        scuff(ctx, view, css(ink, 0.14))
         const line = css(tone(mix(middle, [1, 1, 1], 0.4)), 0.9)
         dashes(ctx, view, -0.33, { step: 1.5, length: 0.85, width: 0.014, color: line })
         dashes(ctx, view, 0.33, { step: 1.5, length: 0.85, width: 0.014, color: line })
@@ -171,6 +186,10 @@ export const viaduct: SceneDefinition = {
           ctx.fillStyle = css(shine)
           ctx.fill()
         }
+        for (const s of [-1.12, 1.12]) {
+          trail(ctx, road, view, s, { color: css(ink, 0.7), rise: () => 0.168, width: 1.5 })
+          trail(ctx, road, view, s * 0.99, { color: css(ink, 0.45), ticks: -Math.sign(s) * 0.045 })
+        }
         view.along(2.3, 0.7, 20, (depth) => {
           for (const s of [-1.12, 1.12]) {
             const p = view.project(depth, s)
@@ -185,6 +204,14 @@ export const viaduct: SceneDefinition = {
             ctx.stroke()
             glow(ctx, p.x + reach, p.y - h, ground * 0.12 * p.scale + 2, shine, 0.9)
             glow(ctx, p.x + reach, p.y - h, 2.4 + 5 * p.scale, [1, 0.94, 0.98], 0.9)
+            if (depth > 6) continue
+            const size = ground * 0.034 * p.scale
+            loops(
+              ctx,
+              { x: p.x + reach, y: p.y - h },
+              { x: size, y: size },
+              { color: css(ink, 0.7), width: 1, turns: 1.8, seed: s > 0 ? 3 : 6 },
+            )
           }
         })
       },

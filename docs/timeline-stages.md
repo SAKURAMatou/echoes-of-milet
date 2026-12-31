@@ -63,11 +63,14 @@
 
 - **方向与速度**：滚动 1px，画面底边的路面移动 1px，与正文同速，越远越慢。往下滚是往回走，路向远处退去。
 - **文字可读**：场景里的颜色都经过 `createTones`，把亮度限制在日期、标题和轴线看得清的范围内，换任何配色都成立。只有很小的灯芯、月牙和星点例外。
+- **手绘感**：笔触集中在 `sketch.ts`，参考 milet 自己的插画，只取线条的感觉，不照搬其中的图案。轮廓描两遍、不完全重合（`pen`、`trail`），边上带一簇簇短线和小点（`hatch`、`scuff`），云和树冠绕着画（`cloudLine`、`loops`），天空有笔刷的走向（`brush`），最上面统一盖一层纸纹（`paper`）。
+- **线条的颜色**：用 `tones.pen`、`tones.pens` 或 `tones.line`。线只有一两个像素宽，允许比大块颜色醒目：文字对比度不低于 3，轴线不低于 2。大面积的颜色仍然要用 `tone`。线画得很密的地方（如雨后的树叶）要再调淡。
+- **不闪烁**：道路层里线条的抖动按路上的位置计算（`view.along` 的编号，或 `depth - view.offset`），不能用随机数，否则滚动时线会跳。
 - **流畅度**：手机上道路层用 1 倍分辨率。重画后连续多帧超过 42ms，就停住路面，只保留静止的画面（`useTimelineScene`）。
 
 新增一个场景：
 
-1. 在 `scenes/` 下新建文件，导出 `SceneDefinition`，在 `scenes/index.ts` 登记；
+1. 在 `scenes/` 下新建文件，导出 `SceneDefinition`，在 `scenes/index.ts` 登记；轮廓用 `sketch.ts` 里的笔触，纸纹会自动加上；
 2. 在 `src/config/timelineScenes.ts` 加编号、名称和配套颜色，在 `src/composables/timeline/adminKit.ts` 加一句说明；
 3. 把场景同步给管理端，见下一段。
 

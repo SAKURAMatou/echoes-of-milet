@@ -8,6 +8,7 @@ import { fogForest } from './fogForest'
 import { createTones } from './kit'
 import { lakesideNight } from './lakesideNight'
 import { createRoad } from './road'
+import { paper } from './sketch'
 import type { SceneDefinition } from './types'
 import { viaduct } from './viaduct'
 
@@ -36,13 +37,17 @@ export function createTimelineScene(
     // 窄屏上路太细，放宽一些
     halfWidth: shape.halfWidth * (width < 600 ? 1.3 : 1),
   })
-  const layers = create(road, createTones(theme))
+  const tones = createTones(theme)
+  const layers = create(road, tones)
   const backWidth = Math.round(width * span)
   return {
     backWidth,
     paintBack: (ctx: CanvasRenderingContext2D) => layers.back(ctx, backWidth),
     paintWay: (ctx: CanvasRenderingContext2D, travel: number) => layers.way(ctx, road.at(travel)),
-    paintFront: layers.front ?? null,
+    paintFront: (ctx: CanvasRenderingContext2D) => {
+      layers.front?.(ctx)
+      paper(ctx, width, height, tones.dark)
+    },
   }
 }
 export type PaintedScene = ReturnType<typeof createTimelineScene>

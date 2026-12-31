@@ -10,7 +10,8 @@ import {
   verticalGradient,
   type Rgb,
 } from './kit'
-import { cliff, dashes, DEPTHS, hazeIndex, NEAR, roadFill, strip, wall } from './road'
+import { cliff, dashes, DEPTHS, hazeIndex, NEAR, roadFill, scuff, strip, trail, wall } from './road'
+import { brush, hatch, loops, pen } from './sketch'
 import type { SceneDefinition } from './types'
 
 /** Made of Glass：雨后透明的山间道路。路面映着天光，叶尖挂着雨滴，远山从雾里露出来 */
@@ -24,6 +25,11 @@ export const afterRain: SceneDefinition = {
     const leaf = tone(rgb('#86b39a'))
     const slope = tones.ramp(rgb('#7c988d'), middle)
     const slopes = ['#86a795', '#93b29e', '#a2bda8'].map((hex) => tones.ramp(rgb(hex), middle))
+    const ink = tones.pen
+    // 树和树叶的线很密，颜色要比别处浅，免得压住文字
+    const pens = tones
+      .pens(middle, 7)
+      .map((_, index) => css(tones.line(mix(ink, middle, 0.12 + index * 0.12)), 0.5))
     /** 阔叶树：一团团受光的树冠，远处的更淡 */
     const trees = Array.from({ length: 7 }, (_, depth) =>
       [1, 2, 3].map((seed) =>
@@ -54,6 +60,25 @@ export const afterRain: SceneDefinition = {
               ctx.fill()
             }
           })
+          // 树冠绕着画两圈，树干描一笔
+          loops(
+            ctx,
+            { x: 112, y: 100 },
+            { x: 84, y: 76 },
+            { color: pens[depth], width: 1.7, seed: seed + 2, turns: 1.8, lobes: 9 },
+          )
+          loops(
+            ctx,
+            { x: 98, y: 84 },
+            { x: 36, y: 30 },
+            { color: pens[depth], width: 1.2, seed: seed + 6, turns: 1.3, lobes: 5 },
+          )
+          ctx.beginPath()
+          ctx.moveTo(110, 168)
+          ctx.quadraticCurveTo(113, 210, 109, 249)
+          ctx.moveTo(120, 172)
+          ctx.quadraticCurveTo(118, 214, 122, 249)
+          ctx.stroke()
         }),
       ),
     )
@@ -89,6 +114,25 @@ export const afterRain: SceneDefinition = {
       ctx.moveTo(length * 0.06, 0)
       ctx.lineTo(length * 0.9, 0)
       ctx.stroke()
+      // 叶缘描两遍，内侧几笔短线
+      ctx.strokeStyle = css(ink, alpha * 0.5)
+      ctx.lineCap = 'round'
+      for (const slip of [0, 1]) {
+        ctx.lineWidth = slip ? 0.7 : 1.1
+        ctx.beginPath()
+        ctx.moveTo(-slip * 2, slip)
+        ctx.quadraticCurveTo(length * 0.42, -length * (0.3 + slip * 0.05), length * 1.02, slip)
+        ctx.quadraticCurveTo(length * 0.42, length * (0.24 + slip * 0.05), 0, slip * 2)
+        ctx.stroke()
+      }
+      ctx.lineWidth = 0.6
+      ctx.beginPath()
+      for (let stroke = 0; stroke < 6; stroke += 1) {
+        const u = 0.26 + stroke * 0.09
+        ctx.moveTo(length * u, -length * 0.27 * Math.sin(u * Math.PI) * 0.5)
+        ctx.lineTo(length * (u + 0.02), -length * 0.05)
+      }
+      ctx.stroke()
       ctx.restore()
       if (drop) {
         const tipX = x + Math.cos(angle) * length
@@ -122,7 +166,7 @@ export const afterRain: SceneDefinition = {
         [0.09, 1, 9, 0.5],
       ]
       layers.forEach(([size, tint, peaks, mistAlpha], index) => {
-        ridge(ctx, {
+        const outlines = ridge(ctx, {
           width,
           base: horizonY + 1,
           height: height * size,
@@ -135,6 +179,10 @@ export const afterRain: SceneDefinition = {
             [1, css(tone(mix(middle, forest, tint * 0.35)))],
           ]),
         })
+        for (const outline of outlines) {
+          pen(ctx, outline, { color: css(ink, 0.3 + index * 0.1), width: 1.2, seed: index + 3 })
+          hatch(ctx, outline, { color: css(ink, 0.36), length: 10, seed: index + 9 })
+        }
         // 山脚的雾
         for (let puff = 0; puff < 4; puff += 1) {
           glow(
@@ -159,6 +207,10 @@ export const afterRain: SceneDefinition = {
         ])
         ctx.fillRect(0, 0, width, horizonY + 1)
         glow(ctx, width * 0.56, horizonY * 0.55, width * 0.5, white, 1)
+        brush(ctx, { x: 0, y: 0, width, height: horizonY }, [white, top], {
+          count: 36,
+          alpha: 0.12,
+        })
         // 一道很淡的虹
         const colors = ['#f4b9b4', '#f6d9a8', '#eef0b0', '#b7e0c0', '#aed0ec', '#cdbfe6']
         colors.forEach((color, index) => {
@@ -191,6 +243,7 @@ export const afterRain: SceneDefinition = {
           rise: (world) => 0.7 + 1.1 * noise(world * 0.3, 4),
           lean: 0.7,
           faces: slopes,
+          pens,
           haze: 6,
         })
         view.along(0.62, 0.55, 15, (depth, index) => {
@@ -256,7 +309,12 @@ export const afterRain: SceneDefinition = {
           )
           ctx.fillStyle = css(white, 0.5)
           ctx.fill()
+          ctx.strokeStyle = css(ink, 0.4)
+          ctx.lineWidth = Math.max(0.6, 1.5 / depth)
+          ctx.stroke()
         })
+        scuff(ctx, view, css(ink, 0.12))
+        trail(ctx, road, view, 1.12, { color: css(ink, 0.65), ticks: 0.05 })
         strip(ctx, view, -0.94, -0.905, css(white, 0.95))
         strip(ctx, view, 0.905, 0.94, css(white, 0.95))
         dashes(ctx, view, 0, { step: 0.9, length: 0.4, width: 0.02, color: css(white) })
@@ -277,6 +335,8 @@ export const afterRain: SceneDefinition = {
           .forEach((p) => ctx.lineTo(p.x, p.y - ground * 0.09 * p.scale))
         ctx.fillStyle = css(white, 0.92)
         ctx.fill()
+        trail(ctx, road, view, -1.12, { color: css(ink, 0.6), rise: () => 0.155, width: 1.6 })
+        trail(ctx, road, view, -1.12, { color: css(ink, 0.45), rise: () => 0.086, width: 1.2 })
       },
       front(ctx) {
         glow(ctx, width * 0.5, horizonY, width * 0.65, white, 0.6, 0.16)

@@ -1,16 +1,24 @@
 import { css, glow, mix, random, rgb, sprite, verticalGradient, type Rgb } from './kit'
-import { dashes, hazeIndex, roadFill, strip } from './road'
+import { dashes, hazeIndex, roadFill, scuff, strip, trail } from './road'
+import { brush, loops } from './sketch'
 import type { SceneDefinition } from './types'
 
 const TINTS = 8
 
 /** 一棵针叶树的剪影，层层下垂的枝条 */
-function conifer(seed: number, color: string) {
+function conifer(seed: number, color: string, pen: string) {
   const width = 150
   const height = 420
   return sprite(width, height, (ctx) => {
     ctx.fillStyle = color
     ctx.fillRect(width / 2 - 3, height * 0.06, 6, height * 0.94)
+    ctx.strokeStyle = pen
+    ctx.lineCap = 'round'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(width / 2 + 2, height * 0.02)
+    ctx.quadraticCurveTo(width / 2 - 3, height * 0.5, width / 2 + 3, height * 0.99)
+    ctx.stroke()
     const tiers = 30
     for (let tier = 0; tier < tiers; tier += 1) {
       const t = tier / tiers
@@ -29,6 +37,27 @@ function conifer(seed: number, color: string) {
         )
         ctx.quadraticCurveTo(width / 2 + side * reach * 0.45, y + drop * 0.85, width / 2, y + 20)
         ctx.fill()
+        // 隔几层在枝梢上补一笔，像画到一半随手带过
+        if (random(seed * 17 + tier * 2 + side) < 0.5) continue
+        const from = 0.45 + 0.35 * random(tier + seed * 9)
+        ctx.lineWidth = 0.9
+        ctx.beginPath()
+        ctx.moveTo(width / 2 + side * reach * from, y + drop * (from * from + 0.04))
+        ctx.quadraticCurveTo(
+          width / 2 + side * reach * (from + 1) * 0.52,
+          y + drop * from,
+          width / 2 + side * reach * 1.05,
+          y + drop * 1.05,
+        )
+        // 枝下垂着几根短针
+        for (let needle = 0; needle < 3; needle += 1) {
+          const u = from + (1 - from) * (0.25 + 0.3 * needle)
+          const x = width / 2 + side * reach * u
+          const base = y + drop * (u * u + 0.06)
+          ctx.moveTo(x, base)
+          ctx.lineTo(x + side * 1.5, base + 5 + 4 * random(tier * 3 + needle))
+        }
+        ctx.stroke()
       }
     }
   })
@@ -46,7 +75,12 @@ export const fogForest: SceneDefinition = {
     const treeColors = Array.from({ length: TINTS }, (_, index) =>
       css(tone(mix(night, fog, 0.04 + (index / (TINTS - 1)) * 0.9))),
     )
-    const trees = treeColors.map((color) => [1, 2, 3].map((seed) => conifer(seed, color)))
+    const pens = tones
+      .pens(fog, TINTS)
+      .map((_, index) => css(tones.line(mix(night, tones.pen, 0.72 - (index / TINTS) * 0.25))))
+    const trees = treeColors.map((color, tint) =>
+      [1, 2, 3].map((seed) => conifer(seed, color, pens[tint])),
+    )
 
     /** 远处的一排树，两侧高、中间留出路 */
     const treeline = (
@@ -75,6 +109,10 @@ export const fogForest: SceneDefinition = {
           [1, css(fog)],
         ])
         ctx.fillRect(0, 0, width, horizonY + 1)
+        brush(ctx, { x: 0, y: 0, width, height: horizonY }, [fog, mix(top, bottom, 0.5)], {
+          count: 40,
+          alpha: 0.1,
+        })
         treeline(ctx, horizonY + ground * 0.02, height * 0.3, 6, 0.1, 11)
         glow(ctx, width / 2, horizonY - height * 0.03, width * 0.3, fog, 0.9, 0.7)
         treeline(ctx, horizonY + ground * 0.05, height * 0.42, 5, 0.3, 23)
@@ -93,8 +131,12 @@ export const fogForest: SceneDefinition = {
         const surface: Rgb = tone(mix(bottom, fog, 0.32))
         strip(ctx, view, -1, 1, roadFill(ctx, road, tones, surface, fog))
         const line = css(tone(mix(fog, [1, 1, 1], 0.12)), 0.5)
+        scuff(ctx, view, css(tones.pen, 0.13))
         strip(ctx, view, -0.9, -0.86, line)
         strip(ctx, view, 0.86, 0.9, line)
+        const pen = css(tones.pen, 0.55)
+        trail(ctx, road, view, -1, { color: pen, ticks: -0.05 })
+        trail(ctx, road, view, 1, { color: pen, ticks: 0.05 })
         dashes(ctx, view, 0, { step: 1.1, length: 0.42, width: 0.018, color: line, far: 9 })
 
         view.along(0.5, 0.5, 15, (depth, index) => {
@@ -125,6 +167,12 @@ export const fogForest: SceneDefinition = {
         // 光隔着树和雾透过来；光源本身只有几个像素，可以比文字允许的亮度更亮
         glow(ctx, width / 2, horizonY - height * 0.03, height * 0.11, light, 0.85)
         glow(ctx, width / 2, horizonY - height * 0.03, height * 0.018, rgb('#fff3cf'), 1)
+        loops(
+          ctx,
+          { x: width / 2, y: horizonY - height * 0.03 },
+          { x: height * 0.034, y: height * 0.034 },
+          { color: css(tones.line(light), 0.7), width: 1.1, turns: 2.4, seed: 4 },
+        )
       },
     }
   },

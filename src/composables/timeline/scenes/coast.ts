@@ -1,5 +1,6 @@
 import { cloud, css, fractal, glow, mix, noise, random, rgb, ridge, verticalGradient } from './kit'
-import { cliff, dashes, DEPTHS, hazeIndex, NEAR, roadFill, strip } from './road'
+import { cliff, dashes, DEPTHS, hazeIndex, NEAR, roadFill, scuff, strip, trail } from './road'
+import { brush, cloudLine, hatch, pen } from './sketch'
 import type { SceneDefinition } from './types'
 
 /** eyes：沿着海岸延伸的公路。左边是海，右边是山崖；有阳光，也有阴雨 */
@@ -19,6 +20,9 @@ export const coast: SceneDefinition = {
       tones.ramp(mix(rock, rgb('#f3e9d6'), light), mix(middle, bottom, 0.38)),
     )
     const grass = tones.ramp(rgb('#8fa78c'), mix(middle, bottom, 0.45))
+
+    const ink = tones.pen
+    const pens = tones.pens(middle)
 
     return {
       back(ctx) {
@@ -50,6 +54,20 @@ export const coast: SceneDefinition = {
             storm,
             0.42,
             index * 29 + 5,
+          )
+        }
+        brush(ctx, { x: 0, y: 0, width, height: horizonY }, [white, storm], {
+          count: 36,
+          alpha: 0.08,
+        })
+        // 云的轮廓
+        for (let index = 0; index < 5; index += 1) {
+          cloudLine(
+            ctx,
+            width * (0.02 + 0.24 * index),
+            horizonY * (0.3 + 0.2 * random(index + 3)),
+            width * (0.17 + 0.09 * random(index)),
+            { color: css(index % 2 ? ink : white, index % 2 ? 0.4 : 0.9), seed: index + 2 },
           )
         }
         // 远处海面上的雨脚
@@ -121,7 +139,7 @@ export const coast: SceneDefinition = {
         }
         // 一层层伸进海里的岬角
         for (const [index, reach] of [0.62, 0.78, 0.93].entries()) {
-          ridge(ctx, {
+          const outlines = ridge(ctx, {
             width,
             base: horizonY + ground * (0.012 + index * 0.02),
             height: height * (0.1 + index * 0.05),
@@ -130,6 +148,10 @@ export const coast: SceneDefinition = {
             fill: css(tone(mix(middle, rock, 0.32 + index * 0.24))),
             shape: (u) => Math.pow(Math.max(0, (u - (1.36 - reach)) / reach), 0.55) * 1.25,
           })
+          for (const outline of outlines) {
+            pen(ctx, outline, { color: css(ink, 0.35 + index * 0.15), width: 1.2, seed: index + 3 })
+            hatch(ctx, outline, { color: css(ink, 0.4), length: 8 + index * 3, seed: index + 8 })
+          }
         }
       },
       way(ctx, view) {
@@ -167,6 +189,9 @@ export const coast: SceneDefinition = {
             ctx.lineTo(point.x + Math.cos(angle) * radius * 1.7, point.y + Math.sin(angle) * radius)
           }
           ctx.fill()
+          ctx.strokeStyle = pens[hazeIndex(depth, 6, pens.length)]
+          ctx.lineWidth = Math.max(0.6, 1.4 * point.scale)
+          ctx.stroke()
         })
 
         // 山崖紧贴着路的另一侧
@@ -183,10 +208,13 @@ export const coast: SceneDefinition = {
           lean: 0.55,
           faces,
           cap: grass,
+          pens,
           haze: 8,
         })
 
         strip(ctx, view, -1.08, 1.12, roadFill(ctx, road, tones, rgb('#b3bfc4'), middle))
+        trail(ctx, road, view, 1.12, { color: css(ink, 0.7), ticks: 0.05 })
+        scuff(ctx, view, css(ink, 0.16))
         strip(ctx, view, -0.95, -0.92, css(white, 0.95))
         strip(ctx, view, 0.92, 0.95, css(white, 0.95))
         dashes(ctx, view, 0, { step: 0.9, length: 0.42, width: 0.018, color: css(white) })
@@ -216,6 +244,8 @@ export const coast: SceneDefinition = {
           ctx.fillStyle = rail
           ctx.fill()
         }
+        trail(ctx, road, view, -1.05, { color: css(ink, 0.65), rise: () => 0.182, width: 1.6 })
+        trail(ctx, road, view, -1.05, { color: css(ink, 0.5), rise: () => 0.044, width: 1.2 })
       },
       front(ctx) {
         glow(ctx, width * 0.62, horizonY, width * 0.5, sunlight, 0.3, 0.3)

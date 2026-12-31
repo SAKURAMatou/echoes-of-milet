@@ -1,5 +1,6 @@
 import { css, glow, mix, random, rgb, verticalGradient } from './kit'
-import { dashes, hazeIndex, roadFill, strip } from './road'
+import { dashes, hazeIndex, roadFill, scuff, strip, trail } from './road'
+import { brush, loops, pen, type Point } from './sketch'
 import type { SceneDefinition } from './types'
 
 /** 5 am：凌晨五点的城市道路。路灯还没熄，天空已经泛白，偶尔有一辆车开远 */
@@ -14,6 +15,8 @@ export const cityDawn: SceneDefinition = {
     const front = tones.ramp(mix(night, bottom, 0.15), mix(middle, top, 0.35))
     const flank = tones.ramp(mix(night, white, 0.24), mix(middle, white, 0.2))
     const poles = tones.ramp(rgb('#5b6781'), mix(middle, top, 0.5))
+    const ink = tones.pen
+    const pens = tones.pens(mix(middle, top, 0.4))
 
     return {
       back(ctx) {
@@ -25,6 +28,10 @@ export const cityDawn: SceneDefinition = {
         ])
         ctx.fillRect(0, 0, width, horizonY + 1)
         glow(ctx, width * 0.5, horizonY, width * 0.55, tone(rgb('#ffd9bf')), 0.9, 0.42)
+        brush(ctx, { x: 0, y: 0, width, height: horizonY }, [white, night, middle], {
+          count: 44,
+          alpha: 0.08,
+        })
         // 最后几颗星和一弯残月
         for (let index = 0; index < 22; index += 1) {
           ctx.fillStyle = css(white, 0.25 + 0.5 * random(index))
@@ -52,8 +59,16 @@ export const cityDawn: SceneDefinition = {
         )
         ctx.fill()
 
+        loops(
+          ctx,
+          { x: moon.x - moon.r * 0.1, y: moon.y },
+          { x: moon.r * 1.5, y: moon.r * 1.5 },
+          { color: css(white, 0.75), width: 1, turns: 1.6, seed: 5 },
+        )
+
         // 远处的天际线
         for (const [layer, tint] of [0.28, 0.52].entries()) {
+          const roofs: Point[] = []
           const unit = width * (0.05 + layer * 0.018)
           ctx.fillStyle = css(tone(mix(middle, night, tint)))
           for (let index = -1; index * unit < width + unit; index += 1) {
@@ -64,7 +79,14 @@ export const cityDawn: SceneDefinition = {
             ctx.fillRect(index * unit, horizonY - h, w, h + 2)
             if (random(key + 3) > 0.76)
               ctx.fillRect(index * unit + w * 0.45, horizonY - h * 1.22, 1.5, h * 0.3)
+            roofs.push(
+              { x: index * unit, y: horizonY },
+              { x: index * unit, y: horizonY - h },
+              { x: index * unit + w, y: horizonY - h },
+              { x: index * unit + w, y: horizonY },
+            )
           }
+          pen(ctx, roofs, { color: css(ink, 0.32 + layer * 0.16), width: 1.1, seed: layer + 4 })
         }
         // 一座电波塔
         const tower = { x: width * 0.63, h: height * 0.25 }
@@ -141,11 +163,52 @@ export const cityDawn: SceneDefinition = {
                   ctx.lineTo(q.x, q.y - (y + 0.13 * ground) * q.scale)
                   ctx.lineTo(p.x, p.y - (y + 0.13 * ground) * p.scale)
                   ctx.fill()
+                  if (lit < 0.62 || depth > 7) continue
+                  // 窗框只画两边，不闭合
+                  ctx.strokeStyle = pens[hazeIndex(depth, 4, pens.length)]
+                  ctx.lineWidth = Math.max(0.6, 1.3 * Math.min(1, p.scale + 0.2))
+                  ctx.beginPath()
+                  ctx.moveTo(p.x, p.y - (y - 0.012 * ground) * p.scale)
+                  ctx.lineTo(p.x, p.y - (y + 0.136 * ground) * p.scale)
+                  ctx.lineTo(q.x, q.y - (y + 0.126 * ground) * q.scale)
+                  ctx.stroke()
                 }
               }
             }
             ctx.fillStyle = front[tint]
             ctx.fillRect(Math.min(a.x, edge), a.y - h * a.scale, Math.abs(edge - a.x), h * a.scale)
+            if (depth > 12) continue
+            // 屋顶和墙角：描两遍，线头略微出头
+            const roof = a.y - h * a.scale
+            const over = 5 * a.scale + 1
+            ctx.strokeStyle = pens[hazeIndex(depth, 5, pens.length)]
+            ctx.lineCap = 'round'
+            for (const pass of [0, 1]) {
+              const slip = (random(key + 50 + pass * 9) - 0.5) * (pass ? 11 : 5) * a.scale
+              const wall = b.y - h * b.scale
+              ctx.lineWidth = Math.max(0.6, (pass ? 1.2 : 2) * Math.min(1.2, a.scale + 0.25))
+              ctx.beginPath()
+              ctx.moveTo(edge, roof + slip)
+              ctx.quadraticCurveTo((edge + a.x) / 2, roof - slip, a.x - s * over, roof - slip * 0.4)
+              ctx.moveTo(a.x + s * over * 0.4, roof - slip)
+              ctx.quadraticCurveTo(
+                (a.x + b.x) / 2,
+                (roof + wall) / 2 + slip,
+                b.x - s * 2,
+                wall + slip * 0.4,
+              )
+              ctx.moveTo(a.x + slip * 0.5, roof - over)
+              ctx.quadraticCurveTo(a.x - slip * 0.7, (roof + a.y) / 2, a.x + slip * 0.3, a.y)
+              ctx.stroke()
+            }
+            // 屋檐下的几笔排线
+            ctx.beginPath()
+            for (let stroke = 0; stroke < 7; stroke += 1) {
+              const x = a.x + s * (10 + stroke * 9) * a.scale
+              ctx.moveTo(x, roof + 5 * a.scale)
+              ctx.lineTo(x - 3 * a.scale, roof + (14 + 16 * random(key * 3 + stroke)) * a.scale)
+            }
+            ctx.stroke()
           }
         })
 
@@ -167,6 +230,10 @@ export const cityDawn: SceneDefinition = {
             ctx.fill()
           }
         })
+        for (const s of [-1, 1]) {
+          trail(ctx, road, view, s * 1.03, { color: css(ink, 0.6), ticks: s * 0.05 })
+        }
+        scuff(ctx, view, css(ink, 0.18))
         const line = css(white, 0.9)
         strip(ctx, view, -0.026, -0.01, line)
         strip(ctx, view, 0.01, 0.026, line)
@@ -181,6 +248,9 @@ export const cityDawn: SceneDefinition = {
         ctx.beginPath()
         ctx.roundRect(car.x - w / 2, car.y - w * 0.72, w, w * 0.66, w * 0.14)
         ctx.fill()
+        ctx.strokeStyle = pens[2]
+        ctx.lineWidth = 1.1
+        ctx.stroke()
         for (const s of [-1, 1]) {
           glow(ctx, car.x + s * w * 0.36, car.y - w * 0.34, w * 0.5, rgb('#ff6a55'), 0.9)
         }
@@ -199,6 +269,15 @@ export const cityDawn: SceneDefinition = {
           ctx.stroke()
           glow(ctx, p.x + reach, p.y - h, ground * 0.42 * p.scale + 4, warm, 0.95)
           glow(ctx, p.x + reach, p.y - h, ground * 0.07 * p.scale + 2, white, 1)
+          if (depth < 7) {
+            const size = ground * 0.05 * p.scale
+            loops(
+              ctx,
+              { x: p.x + reach, y: p.y - h },
+              { x: size, y: size },
+              { color: css(white, 0.9), width: 1.3, turns: 1.9, seed: 7 },
+            )
+          }
           // 落在路面上的光
           glow(ctx, p.x + reach * 1.2, p.y, ground * 0.6 * p.scale, warm, 0.5, 0.18)
         })

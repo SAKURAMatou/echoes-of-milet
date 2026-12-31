@@ -1,4 +1,4 @@
-import { css, mix, random, type Rgb, type Tones } from './kit'
+import { css, mix, noise, random, type Rgb, type Tones } from './kit'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -79,6 +79,11 @@ export const DEPTHS = Array.from({ length: 44 }, (_, index) => {
   return NEAR * Math.pow(FAR / NEAR, t)
 })
 
+/** 手画的线不会笔直。按路上的位置算，滚动时跟着路走；同一条边每次偏得一样，相邻的带子之间没有缝 */
+const waver = (world: number, side: number) =>
+  (noise(world * 1.7, Math.round(side * 50)) - 0.5) * 0.018 +
+  (noise(world * 5.3, Math.round(side * 50) + 3) - 0.5) * 0.008
+
 /** 沿着道路的一条带子：路面、边线、路肩 */
 export function strip(
   ctx: Ctx,
@@ -89,11 +94,12 @@ export function strip(
 ) {
   ctx.beginPath()
   for (const depth of DEPTHS) {
-    const point = view.project(depth, left)
+    const point = view.project(depth, left + waver(depth - view.offset, left))
     ctx.lineTo(point.x, point.y)
   }
   for (let index = DEPTHS.length - 1; index >= 0; index -= 1) {
-    const point = view.project(DEPTHS[index], right)
+    const depth = DEPTHS[index]
+    const point = view.project(depth, right + waver(depth - view.offset, right))
     ctx.lineTo(point.x, point.y)
   }
   ctx.closePath()
@@ -111,13 +117,16 @@ export function dashes(
   const { step, length, width, color, far = 18 } = options
   ctx.fillStyle = color
   ctx.beginPath()
-  view.along(step, NEAR - length, far, (depth) => {
+  view.along(step, NEAR - length, far, (depth, index) => {
     const near = Math.max(NEAR * 0.9, depth)
-    if (depth + length <= near) return
-    const a = view.project(near, side - width)
-    const b = view.project(near, side + width)
-    const c = view.project(depth + length, side + width)
-    const d = view.project(depth + length, side - width)
+    // 每一段的长短和倾斜都略有不同
+    const end = depth + length * (0.9 + 0.2 * random(index + 17))
+    if (end <= near) return
+    const skew = (key: number) => (random(index * 5 + key) - 0.5) * width * 0.9
+    const a = view.project(near, side - width + skew(0))
+    const b = view.project(near, side + width + skew(1))
+    const c = view.project(end, side + width + skew(2))
+    const d = view.project(end, side - width + skew(3))
     ctx.moveTo(a.x, a.y)
     ctx.lineTo(b.x, b.y)
     ctx.lineTo(c.x, c.y)
@@ -178,6 +187,99 @@ export function wall(
   return points
 }
 
+/**
+ * 沿着路勾一条手绘的边线，外侧带短线和小点。rise 不为 0 时勾的是立起来的东西的顶边。
+ * 近处的线粗，远处的线细。
+ */
+export function trail(
+  ctx: Ctx,
+  road: Road,
+  view: RoadView,
+  side: number,
+  options: {
+    color: string
+    rise?: (world: number) => number
+    lean?: (world: number) => number
+    /** 线宽，按画面底边处算 */
+    width?: number
+    /** 短线朝哪边、多长，以半个路宽计；0 是不画 */
+    ticks?: number
+    far?: number
+  },
+) {
+  const { color, rise, lean, width = 2, ticks = 0, far = 20 } = options
+  const place = (depth: number, shift = 0) => {
+    const world = depth - view.offset
+    const point = view.project(depth, side + (lean ? lean(world) : 0) + shift)
+    return {
+      x: point.x,
+      y: point.y - (rise ? rise(world) * road.ground * point.scale : 0),
+      scale: point.scale,
+    }
+  }
+  ctx.strokeStyle = color
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  for (const [from, to, thickness] of [
+    [NEAR * 0.8, 1.6, 1],
+    [1.4, 3, 0.8],
+    [2.7, 7, 0.55],
+    [6, far, 0.35],
+  ]) {
+    for (const pass of [0, 1]) {
+      ctx.lineWidth = Math.max(0.6, width * thickness * (pass ? 0.6 : 1))
+      ctx.beginPath()
+      for (const depth of DEPTHS) {
+        if (depth < from || depth > to) continue
+        const world = depth - view.offset
+        const point = place(depth, waver(world, side + pass * 3) * (pass ? 2.2 : 1))
+        ctx.lineTo(point.x, point.y)
+      }
+      ctx.stroke()
+    }
+  }
+  if (!ticks) return
+  ctx.lineWidth = Math.max(0.7, width * 0.55)
+  ctx.beginPath()
+  view.along(0.055, NEAR * 0.8, 3.4, (depth, index) => {
+    const strength = noise(index * 0.09, 31 + Math.round(side * 10)) - 0.52
+    if (strength <= 0) return
+    const a = place(depth, ticks * 0.25)
+    if (index % 7 === 0) {
+      // 圆头的极短线段就是一个点
+      const dot = place(depth, ticks * 1.7)
+      ctx.moveTo(dot.x, dot.y)
+      ctx.lineTo(dot.x + 0.1, dot.y)
+    }
+    const b = place(depth + 0.02, ticks * (0.6 + 1.6 * strength + 0.3 * random(index)))
+    ctx.moveTo(a.x, a.y)
+    ctx.lineTo(b.x, b.y)
+  })
+  ctx.stroke()
+}
+
+/** 路面上顺着路的几笔排线，像用彩铅涂出来的 */
+export function scuff(ctx: Ctx, view: RoadView, color: string) {
+  ctx.strokeStyle = color
+  ctx.lineCap = 'round'
+  for (const [near, far, thickness] of [
+    [NEAR * 0.8, 2.2, 2],
+    [2.2, 6, 1],
+  ]) {
+    ctx.lineWidth = thickness
+    ctx.beginPath()
+    view.along(0.07, near, far, (depth, index) => {
+      if (noise(index * 0.13, 71) < 0.45) return
+      const side = (random(index + 610) - 0.5) * 1.8
+      const a = view.project(depth, side)
+      const b = view.project(depth + 0.12 + 0.3 * random(index + 640), side + 0.01)
+      ctx.moveTo(a.x, a.y)
+      ctx.lineTo(b.x, b.y)
+    })
+    ctx.stroke()
+  }
+}
+
 /** 距离对应的颜色编号：近处取第一个，越远越接近最后一个 */
 export function hazeIndex(depth: number, haze: number, steps: number) {
   const t = 1 - Math.exp(-Math.max(0, depth - 1) / haze)
@@ -208,12 +310,14 @@ export function cliff(
     lean: number
     faces: string[][]
     cap?: string[]
+    /** 从近到远的笔色，用来勾崖顶和岩面的棱 */
+    pens?: string[]
     haze: number
     step?: number
     far?: number
   },
 ) {
-  const { side, rise, lean, faces, cap, haze, step = 0.5, far = 26 } = options
+  const { side, rise, lean, faces, cap, pens, haze, step = 0.5, far = 26 } = options
   const sign = Math.sign(side)
   const levels = [0, 0.3, 0.62, 1]
   const corner = (depth: number, index: number, level: number) => {
@@ -247,6 +351,7 @@ export function cliff(
         face[tint],
       )
     }
+    if (pens && depth < 14) facetLines(ctx, corner, depth, step, index, levels, pens, haze)
     if (!cap) return
     const a = corner(depth, index, 1)
     const b = corner(depth + step, index + 1, 1)
@@ -258,6 +363,68 @@ export function cliff(
       { ...a, y: a.y - lift(index) * a.scale },
       cap[tint],
     )
+    if (!pens || depth > 14) return
+    // 崖顶的草，描两遍
+    ctx.strokeStyle = pens[hazeIndex(depth, haze, pens.length)]
+    ctx.lineCap = 'round'
+    for (const pass of [0, 1]) {
+      ctx.lineWidth = Math.max(0.6, (pass ? 1 : 1.7) * Math.min(1.3, a.scale + 0.3))
+      ctx.beginPath()
+      ctx.moveTo(a.x, a.y - (lift(index) - pass * road.ground * 0.012) * a.scale)
+      ctx.lineTo(b.x, b.y - (lift(index + 1) + pass * road.ground * 0.01) * b.scale)
+      ctx.stroke()
+    }
   })
 }
 type Corner = { x: number; y: number; scale: number }
+
+/** 岩面的棱只勾一部分，旁边带几笔顺着岩面的排线 */
+function facetLines(
+  ctx: Ctx,
+  corner: (depth: number, index: number, level: number) => Corner,
+  depth: number,
+  step: number,
+  index: number,
+  levels: number[],
+  pens: string[],
+  haze: number,
+) {
+  const between = (a: Corner, b: Corner, t: number) => ({
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+  })
+  ctx.strokeStyle = pens[hazeIndex(depth, haze * 0.8, pens.length)]
+  ctx.lineCap = 'round'
+  for (let band = 0; band < levels.length - 1; band += 1) {
+    const key = index * 11 + band * 5
+    const low = corner(depth, index, levels[band])
+    const high = corner(depth, index, levels[band + 1])
+    const next = corner(depth + step, index + 1, levels[band + 1])
+    ctx.lineWidth = Math.max(0.5, 1.15 * Math.min(1, low.scale + 0.2))
+    ctx.beginPath()
+    if (random(key) > 0.35) {
+      const from = between(low, high, 0.3 * random(key + 1))
+      const to = between(low, high, 1.03)
+      ctx.moveTo(from.x, from.y)
+      ctx.lineTo(to.x, to.y)
+    }
+    if (random(key + 2) > 0.5) {
+      const from = between(high, next, -0.03)
+      const to = between(high, next, 0.5 + 0.5 * random(key + 3))
+      ctx.moveTo(from.x, from.y)
+      ctx.lineTo(to.x, to.y)
+    }
+    if (random(key + 4) > 0.45) {
+      const count = 5 + Math.floor(random(key + 6) * 5)
+      const start = 0.3 * random(key + 7)
+      for (let stroke = 0; stroke < count; stroke += 1) {
+        const t = start + (stroke + 0.5 * random(key + stroke + 20)) * 0.055
+        const from = between(high, next, t)
+        const fall = (0.05 + 0.13 * random(key + stroke)) * (1 - (stroke / count) * 0.6)
+        ctx.moveTo(from.x, from.y + 2)
+        ctx.lineTo(from.x + (low.x - high.x) * fall, from.y + (low.y - high.y) * fall)
+      }
+    }
+    ctx.stroke()
+  }
+}
