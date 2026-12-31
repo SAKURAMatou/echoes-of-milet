@@ -1,6 +1,6 @@
 import { cloud, css, fractal, glow, mix, noise, random, rgb, ridge, verticalGradient } from './kit'
-import { cliff, dashes, DEPTHS, hazeIndex, NEAR, roadFill, scuff, strip, trail } from './road'
-import { brush, cloudLine, hatch, pen } from './sketch'
+import { cliff, dashes, hazeIndex, NEAR, rail, roadFill, scuff, strip, trail } from './road'
+import { brush, cloudLine, curl, hatch, pen } from './sketch'
 import type { SceneDefinition } from './types'
 
 /** eyes：沿着海岸延伸的公路。左边是海，右边是山崖；有阳光，也有阴雨 */
@@ -58,7 +58,7 @@ export const coast: SceneDefinition = {
         }
         brush(ctx, { x: 0, y: 0, width, height: horizonY }, [white, storm], {
           count: 36,
-          alpha: 0.08,
+          alpha: 0.15,
         })
         // 云的轮廓
         for (let index = 0; index < 5; index += 1) {
@@ -121,7 +121,22 @@ export const coast: SceneDefinition = {
           [1, css(mix(shallow, white, 0.2))],
         ])
         ctx.fillRect(0, horizonY, width, ground)
+        brush(
+          ctx,
+          { x: 0, y: horizonY + ground * 0.05, width, height: ground * 0.95 },
+          [white, deep],
+          { count: 40, alpha: 0.2, seed: 4 },
+        )
         glow(ctx, width * 0.4, horizonY + ground * 0.05, width * 0.26, white, 0.8, 0.16)
+        // 海平线
+        pen(
+          ctx,
+          [
+            { x: 0, y: horizonY + 1 },
+            { x: width, y: horizonY + 1 },
+          ],
+          { color: css(ink, 0.75), width: 2, wobble: 2, seed: 9 },
+        )
         for (let index = 0; index < 260; index += 1) {
           const t = Math.pow(random(index + 1), 1.7)
           const y = horizonY + ground * (0.008 + t * 0.95)
@@ -149,8 +164,12 @@ export const coast: SceneDefinition = {
             shape: (u) => Math.pow(Math.max(0, (u - (1.36 - reach)) / reach), 0.55) * 1.25,
           })
           for (const outline of outlines) {
-            pen(ctx, outline, { color: css(ink, 0.35 + index * 0.15), width: 1.2, seed: index + 3 })
-            hatch(ctx, outline, { color: css(ink, 0.4), length: 8 + index * 3, seed: index + 8 })
+            pen(ctx, outline, {
+              color: css(ink, 0.52 + index * 0.15),
+              width: 2,
+              seed: index + 3,
+            })
+            hatch(ctx, outline, { color: css(ink, 0.6), length: 12 + index * 3, seed: index + 8 })
           }
         }
       },
@@ -158,14 +177,32 @@ export const coast: SceneDefinition = {
         // 浪花沿着岸线
         for (const [index, side] of [-2.75, -2.25, -1.92].entries()) {
           ctx.beginPath()
-          DEPTHS.forEach((depth) => {
+          view.depths.forEach((depth) => {
             if (depth > 22) return
             const world = depth - view.offset
-            const point = view.project(depth, side + 0.5 * (noise(world * 0.8, index) - 0.5))
+            const point = view.project(depth, side + waveShift(world, index))
             ctx.lineTo(point.x, point.y)
           })
           ctx.strokeStyle = css(white, 0.45 + index * 0.2)
           ctx.lineWidth = 2 + index * 1.4
+          ctx.stroke()
+        }
+        // 浪尖一个个卷起来的小圈
+        ctx.strokeStyle = css(white, 0.95)
+        ctx.lineCap = 'round'
+        for (const [near, far, thickness] of [
+          [0.7, 2, 3],
+          [2, 4.5, 1.9],
+          [4.5, 11, 1.1],
+        ]) {
+          ctx.lineWidth = thickness
+          ctx.beginPath()
+          view.along(0.42, near, far, (depth, index) => {
+            const row = Math.floor(random(index + 520) * 3)
+            const side = [-3.3, -2.75, -2.25][row]
+            const p = view.project(depth, side + waveShift(depth - view.offset, row % 2))
+            curl(ctx, p.x, p.y, ground * (0.03 + 0.03 * random(index + 540)) * p.scale)
+          })
           ctx.stroke()
         }
         // 护坡
@@ -190,7 +227,7 @@ export const coast: SceneDefinition = {
           }
           ctx.fill()
           ctx.strokeStyle = pens[hazeIndex(depth, 6, pens.length)]
-          ctx.lineWidth = Math.max(0.6, 1.4 * point.scale)
+          ctx.lineWidth = Math.max(0.8, 2.6 * point.scale)
           ctx.stroke()
         })
 
@@ -213,14 +250,13 @@ export const coast: SceneDefinition = {
         })
 
         strip(ctx, view, -1.08, 1.12, roadFill(ctx, road, tones, rgb('#b3bfc4'), middle))
-        trail(ctx, road, view, 1.12, { color: css(ink, 0.7), ticks: 0.05 })
-        scuff(ctx, view, css(ink, 0.16))
+        trail(ctx, road, view, 1.12, { color: css(ink, 0.92), ticks: 0.05 })
+        scuff(ctx, view, css(ink, 0.3))
         strip(ctx, view, -0.95, -0.92, css(white, 0.95))
         strip(ctx, view, 0.92, 0.95, css(white, 0.95))
         dashes(ctx, view, 0, { step: 0.9, length: 0.42, width: 0.018, color: css(white) })
 
         // 临海的护栏
-        const rail = css(white)
         const shade = css(tone(mix(rock, deep, 0.3)))
         view.along(0.62, NEAR * 0.8, 16, (depth) => {
           const point = view.project(depth, -1.05)
@@ -237,15 +273,10 @@ export const coast: SceneDefinition = {
           [0.1, 0.17],
           [0.05, 0.075],
         ]) {
-          ctx.beginPath()
-          const points = DEPTHS.map((depth) => view.project(depth * 0.92, -1.05))
-          points.forEach((p) => ctx.lineTo(p.x, p.y - ground * high * p.scale))
-          points.reverse().forEach((p) => ctx.lineTo(p.x, p.y - ground * low * p.scale))
-          ctx.fillStyle = rail
-          ctx.fill()
+          rail(ctx, road, view, -1.05, low, high, css(white))
         }
-        trail(ctx, road, view, -1.05, { color: css(ink, 0.65), rise: () => 0.182, width: 1.6 })
-        trail(ctx, road, view, -1.05, { color: css(ink, 0.5), rise: () => 0.044, width: 1.2 })
+        trail(ctx, road, view, -1.05, { color: css(ink, 0.92), rise: () => 0.182, width: 2.7 })
+        trail(ctx, road, view, -1.05, { color: css(ink, 0.75), rise: () => 0.044, width: 2 })
       },
       front(ctx) {
         glow(ctx, width * 0.62, horizonY, width * 0.5, sunlight, 0.3, 0.3)
@@ -253,3 +284,6 @@ export const coast: SceneDefinition = {
     }
   },
 }
+
+/** 岸线的起伏 */
+const waveShift = (world: number, row: number) => 0.5 * (noise(world * 0.8, row) - 0.5)

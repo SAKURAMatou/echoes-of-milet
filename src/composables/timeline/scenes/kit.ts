@@ -103,7 +103,7 @@ export function createTones(theme: TimelineStageTheme) {
     /** 笔的颜色从近到远，远处融进空气里 */
     pens: (far: Rgb, steps = 8) => {
       return Array.from({ length: steps }, (_, index) =>
-        css(line(mix(pen, far, (index / (steps - 1)) * 0.85)), 0.72),
+        css(line(mix(pen, far, (index / (steps - 1)) * 0.8)), 0.92),
       )
     },
     /** 从近到远的一组颜色，远处融进空气里 */

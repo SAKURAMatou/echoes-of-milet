@@ -1,6 +1,6 @@
 import { css, glow, mix, random, rgb, ridge, verticalGradient } from './kit'
 import { dashes, DEPTHS, roadFill, scuff, strip, trail } from './road'
-import { brush, hatch, loops, pen } from './sketch'
+import { brush, hatch, loops, pen, rays, stars } from './sketch'
 import type { SceneDefinition } from './types'
 
 /** visions：穿越山谷的高架公路。桥下是山谷和云海，远处群山层层展开 */
@@ -34,9 +34,10 @@ export const viaduct: SceneDefinition = {
         }
         brush(ctx, { x: 0, y: 0, width, height: horizonY }, [middle, top, rose], {
           count: 40,
-          alpha: 0.08,
+          alpha: 0.15,
         })
         glow(ctx, width * 0.58, horizonY, width * 0.62, rose, 0.95, 0.42)
+        stars(ctx, { width, height: horizonY * 0.6 }, { color: css(ink, 0.75), count: 16, seed: 3 })
 
         // 远山：两侧高，中间打开视野
         const open = (u: number) => 0.42 + 0.78 * Math.pow(Math.abs(u - 0.56) * 1.9, 0.9)
@@ -62,8 +63,12 @@ export const viaduct: SceneDefinition = {
             ]),
           })
           for (const outline of outlines) {
-            pen(ctx, outline, { color: css(ink, 0.3 + index * 0.12), width: 1.2, seed: index + 2 })
-            hatch(ctx, outline, { color: css(ink, 0.36), length: 9 + index * 3, seed: index + 5 })
+            pen(ctx, outline, {
+              color: css(ink, 0.45 + index * 0.12),
+              width: 2,
+              seed: index + 2,
+            })
+            hatch(ctx, outline, { color: css(ink, 0.54), length: 14 + index * 3, seed: index + 5 })
           }
           glow(
             ctx,
@@ -116,8 +121,8 @@ export const viaduct: SceneDefinition = {
             ]),
           })
           for (const outline of outlines) {
-            pen(ctx, outline, { color: css(ink, 0.5), width: 1.6, seed: index + 20 })
-            hatch(ctx, outline, { color: css(ink, 0.45), length: 16, gap: 7, seed: index + 24 })
+            pen(ctx, outline, { color: css(ink, 0.75), width: 2.7, seed: index + 20 })
+            hatch(ctx, outline, { color: css(ink, 0.68), length: 24, gap: 7, seed: index + 24 })
           }
         }
         for (let index = 0; index < 7; index += 1) {
@@ -146,6 +151,19 @@ export const viaduct: SceneDefinition = {
           ])
           ctx.fillRect(x - w / 2, a.y, w, drop)
           ctx.fillRect(a.x, a.y, b.x - a.x, drop * 0.05)
+          if (depth > 14) return
+          // 桥墩两侧的线，越往下越短促
+          ctx.strokeStyle = css(ink, 0.6)
+          ctx.lineCap = 'round'
+          ctx.lineWidth = Math.max(0.8, 4 * a.scale)
+          ctx.beginPath()
+          for (const s of [-0.5, 0.5]) {
+            ctx.moveTo(x + w * s, a.y + drop * 0.05)
+            ctx.quadraticCurveTo(x + w * s * 1.1, a.y + drop * 0.2, x + w * s, a.y + drop * 0.36)
+            ctx.moveTo(x + w * s * 0.98, a.y + drop * 0.41)
+            ctx.lineTo(x + w * s, a.y + drop * 0.5)
+          }
+          ctx.stroke()
         })
         // 桥身的厚度
         ctx.beginPath()
@@ -160,7 +178,7 @@ export const viaduct: SceneDefinition = {
         ctx.fill()
         strip(ctx, view, -1.12, 1.12, roadFill(ctx, road, tones, deck, mix(middle, rose, 0.5)))
 
-        scuff(ctx, view, css(ink, 0.14))
+        scuff(ctx, view, css(ink, 0.27))
         const line = css(tone(mix(middle, [1, 1, 1], 0.4)), 0.9)
         dashes(ctx, view, -0.33, { step: 1.5, length: 0.85, width: 0.014, color: line })
         dashes(ctx, view, 0.33, { step: 1.5, length: 0.85, width: 0.014, color: line })
@@ -187,8 +205,8 @@ export const viaduct: SceneDefinition = {
           ctx.fill()
         }
         for (const s of [-1.12, 1.12]) {
-          trail(ctx, road, view, s, { color: css(ink, 0.7), rise: () => 0.168, width: 1.5 })
-          trail(ctx, road, view, s * 0.99, { color: css(ink, 0.45), ticks: -Math.sign(s) * 0.045 })
+          trail(ctx, road, view, s, { color: css(ink, 0.92), rise: () => 0.168, width: 2.6 })
+          trail(ctx, road, view, s * 0.99, { color: css(ink, 0.68), ticks: -Math.sign(s) * 0.045 })
         }
         view.along(2.3, 0.7, 20, (depth) => {
           for (const s of [-1.12, 1.12]) {
@@ -210,8 +228,20 @@ export const viaduct: SceneDefinition = {
               ctx,
               { x: p.x + reach, y: p.y - h },
               { x: size, y: size },
-              { color: css(ink, 0.7), width: 1, turns: 1.8, seed: s > 0 ? 3 : 6 },
+              { color: css(ink, 0.92), width: 1.7, turns: 1.8, seed: s > 0 ? 3 : 6 },
             )
+            rays(ctx, { x: p.x + reach, y: p.y - h }, size * 1.35, size * 2.3, {
+              color: css(ink, 0.92),
+              width: Math.max(0.9, 2.2 * p.scale),
+              count: 11,
+            })
+            // 灯杆错开一点再描一笔
+            ctx.lineWidth = Math.max(0.8, 2.2 * p.scale)
+            ctx.beginPath()
+            ctx.moveTo(p.x + 6 * p.scale, p.y - ground * 0.1 * p.scale)
+            ctx.quadraticCurveTo(p.x + 2 * p.scale, p.y - h * 0.5, p.x + 6 * p.scale, p.y - h * 0.9)
+            ctx.quadraticCurveTo(p.x + 5 * p.scale, p.y - h * 1.03, p.x + reach, p.y - h * 1.03)
+            ctx.stroke()
           }
         })
       },

@@ -10,7 +10,7 @@ import {
   verticalGradient,
   type Rgb,
 } from './kit'
-import { cliff, dashes, DEPTHS, hazeIndex, NEAR, roadFill, scuff, strip, trail, wall } from './road'
+import { cliff, dashes, hazeIndex, NEAR, rail, roadFill, scuff, strip, trail, wall } from './road'
 import { brush, hatch, loops, pen } from './sketch'
 import type { SceneDefinition } from './types'
 
@@ -29,7 +29,7 @@ export const afterRain: SceneDefinition = {
     // 树和树叶的线很密，颜色要比别处浅，免得压住文字
     const pens = tones
       .pens(middle, 7)
-      .map((_, index) => css(tones.line(mix(ink, middle, 0.12 + index * 0.12)), 0.5))
+      .map((_, index) => css(tones.line(mix(ink, middle, 0.06 + index * 0.12)), 0.8))
     /** 阔叶树：一团团受光的树冠，远处的更淡 */
     const trees = Array.from({ length: 7 }, (_, depth) =>
       [1, 2, 3].map((seed) =>
@@ -65,14 +65,17 @@ export const afterRain: SceneDefinition = {
             ctx,
             { x: 112, y: 100 },
             { x: 84, y: 76 },
-            { color: pens[depth], width: 1.7, seed: seed + 2, turns: 1.8, lobes: 9 },
+            { color: pens[depth], width: 2.9, seed: seed + 2, turns: 1.8, lobes: 9 },
           )
           loops(
             ctx,
             { x: 98, y: 84 },
             { x: 36, y: 30 },
-            { color: pens[depth], width: 1.2, seed: seed + 6, turns: 1.3, lobes: 5 },
+            { color: pens[depth], width: 2, seed: seed + 6, turns: 1.3, lobes: 5 },
           )
+          ctx.strokeStyle = pens[depth]
+          ctx.lineCap = 'round'
+          ctx.lineWidth = 2.2
           ctx.beginPath()
           ctx.moveTo(110, 168)
           ctx.quadraticCurveTo(113, 210, 109, 249)
@@ -115,17 +118,17 @@ export const afterRain: SceneDefinition = {
       ctx.lineTo(length * 0.9, 0)
       ctx.stroke()
       // 叶缘描两遍，内侧几笔短线
-      ctx.strokeStyle = css(ink, alpha * 0.5)
+      ctx.strokeStyle = css(ink, alpha * 0.85)
       ctx.lineCap = 'round'
       for (const slip of [0, 1]) {
-        ctx.lineWidth = slip ? 0.7 : 1.1
+        ctx.lineWidth = slip ? 0.9 : 1.8
         ctx.beginPath()
-        ctx.moveTo(-slip * 2, slip)
-        ctx.quadraticCurveTo(length * 0.42, -length * (0.3 + slip * 0.05), length * 1.02, slip)
-        ctx.quadraticCurveTo(length * 0.42, length * (0.24 + slip * 0.05), 0, slip * 2)
+        ctx.moveTo(-slip * 3, slip * 2)
+        ctx.quadraticCurveTo(length * 0.42, -length * (0.3 + slip * 0.09), length * 1.04, slip * 2)
+        ctx.quadraticCurveTo(length * 0.42, length * (0.24 + slip * 0.08), 0, slip * 3)
         ctx.stroke()
       }
-      ctx.lineWidth = 0.6
+      ctx.lineWidth = 0.9
       ctx.beginPath()
       for (let stroke = 0; stroke < 6; stroke += 1) {
         const u = 0.26 + stroke * 0.09
@@ -180,8 +183,8 @@ export const afterRain: SceneDefinition = {
           ]),
         })
         for (const outline of outlines) {
-          pen(ctx, outline, { color: css(ink, 0.3 + index * 0.1), width: 1.2, seed: index + 3 })
-          hatch(ctx, outline, { color: css(ink, 0.36), length: 10, seed: index + 9 })
+          pen(ctx, outline, { color: css(ink, 0.45 + index * 0.1), width: 2, seed: index + 3 })
+          hatch(ctx, outline, { color: css(ink, 0.54), length: 15, seed: index + 9 })
         }
         // 山脚的雾
         for (let puff = 0; puff < 4; puff += 1) {
@@ -209,16 +212,26 @@ export const afterRain: SceneDefinition = {
         glow(ctx, width * 0.56, horizonY * 0.55, width * 0.5, white, 1)
         brush(ctx, { x: 0, y: 0, width, height: horizonY }, [white, top], {
           count: 36,
-          alpha: 0.12,
+          alpha: 0.23,
         })
         // 一道很淡的虹
         const colors = ['#f4b9b4', '#f6d9a8', '#eef0b0', '#b7e0c0', '#aed0ec', '#cdbfe6']
         colors.forEach((color, index) => {
-          ctx.strokeStyle = css(tone(rgb(color)), 0.2)
-          ctx.lineWidth = width * 0.0075
-          ctx.beginPath()
-          ctx.arc(width * 0.3, horizonY * 1.2, width * (0.5 - index * 0.007), Math.PI, Math.PI * 2)
-          ctx.stroke()
+          // 像彩铅来回涂出来的：每种颜色几笔，长短不齐
+          ctx.strokeStyle = css(tone(rgb(color)), 0.16)
+          ctx.lineWidth = Math.max(1.6, width * 0.0032)
+          for (let stroke = 0; stroke < 4; stroke += 1) {
+            const key = index * 7 + stroke
+            ctx.beginPath()
+            ctx.arc(
+              width * (0.3 + 0.004 * (random(key) - 0.5)),
+              horizonY * (1.2 + 0.012 * (random(key + 50) - 0.5)),
+              width * (0.5 - index * 0.007 - stroke * 0.0019),
+              Math.PI * (1 + 0.1 * random(key + 90)),
+              Math.PI * (2 - 0.12 * random(key + 70)),
+            )
+            ctx.stroke()
+          }
         })
         mountains(ctx)
         ctx.fillStyle = verticalGradient(ctx, horizonY, height, [
@@ -227,6 +240,12 @@ export const afterRain: SceneDefinition = {
           [1, css(bottom)],
         ])
         ctx.fillRect(0, horizonY, width, ground)
+        brush(
+          ctx,
+          { x: 0, y: horizonY + ground * 0.16, width, height: ground * 0.84 },
+          [leaf, white],
+          { count: 26, alpha: 0.2, seed: 5 },
+        )
       },
       way(ctx, view) {
         // 临谷一侧是低矮的灌木，靠山一侧是长满树的山坡
@@ -309,34 +328,41 @@ export const afterRain: SceneDefinition = {
           )
           ctx.fillStyle = css(white, 0.5)
           ctx.fill()
-          ctx.strokeStyle = css(ink, 0.4)
+          ctx.strokeStyle = css(ink, 0.6)
+          ctx.lineWidth = Math.max(0.7, 2.4 / depth)
+          ctx.stroke()
+          // 水面上映着的一两笔
+          const across = rim[0].x - rim[4].x
+          const centerY = (rim[2].y + rim[6].y) / 2
           ctx.lineWidth = Math.max(0.6, 1.5 / depth)
+          ctx.beginPath()
+          for (const [u, v, reachX] of [
+            [0.3, -0.12, 0.3],
+            [0.42, 0.1, 0.22],
+          ]) {
+            const x = rim[4].x + across * u
+            const y = centerY + (rim[2].y - rim[6].y) * v
+            ctx.moveTo(x, y)
+            ctx.quadraticCurveTo(x + across * reachX * 0.5, y - 3 / depth, x + across * reachX, y)
+          }
           ctx.stroke()
         })
-        scuff(ctx, view, css(ink, 0.12))
-        trail(ctx, road, view, 1.12, { color: css(ink, 0.65), ticks: 0.05 })
+        scuff(ctx, view, css(ink, 0.23))
+        trail(ctx, road, view, 1.12, { color: css(ink, 0.92), ticks: 0.05 })
         strip(ctx, view, -0.94, -0.905, css(white, 0.95))
         strip(ctx, view, 0.905, 0.94, css(white, 0.95))
         dashes(ctx, view, 0, { step: 0.9, length: 0.4, width: 0.02, color: css(white) })
 
         // 临谷一侧的护栏
-        const points = DEPTHS.map((depth) => view.project(depth * 0.92, -1.12))
         view.along(0.7, NEAR * 0.8, 14, (depth) => {
           const p = view.project(depth, -1.12)
           const h = ground * 0.15 * p.scale
           ctx.fillStyle = slope[hazeIndex(depth, 9, 16)]
           ctx.fillRect(p.x - 2 * p.scale, p.y - h, Math.max(1, 5 * p.scale), h)
         })
-        ctx.beginPath()
-        points.forEach((p) => ctx.lineTo(p.x, p.y - ground * 0.15 * p.scale))
-        points
-          .slice()
-          .reverse()
-          .forEach((p) => ctx.lineTo(p.x, p.y - ground * 0.09 * p.scale))
-        ctx.fillStyle = css(white, 0.92)
-        ctx.fill()
-        trail(ctx, road, view, -1.12, { color: css(ink, 0.6), rise: () => 0.155, width: 1.6 })
-        trail(ctx, road, view, -1.12, { color: css(ink, 0.45), rise: () => 0.086, width: 1.2 })
+        rail(ctx, road, view, -1.12, 0.09, 0.15, css(white, 0.92))
+        trail(ctx, road, view, -1.12, { color: css(ink, 0.9), rise: () => 0.155, width: 2.7 })
+        trail(ctx, road, view, -1.12, { color: css(ink, 0.68), rise: () => 0.086, width: 2 })
       },
       front(ctx) {
         glow(ctx, width * 0.5, horizonY, width * 0.65, white, 0.6, 0.16)

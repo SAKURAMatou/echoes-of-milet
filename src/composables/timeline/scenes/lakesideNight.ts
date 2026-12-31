@@ -11,7 +11,7 @@ import {
   type Rgb,
 } from './kit'
 import { hazeIndex, roadFill, scuff, strip, trail, wall } from './road'
-import { brush, hatch, loops, pen } from './sketch'
+import { brush, hatch, loops, pen, rays, stars } from './sketch'
 import type { SceneDefinition } from './types'
 
 /** 湖边每隔这么远有一盏灯和一张长椅，任何时候都看得到一两处 */
@@ -41,7 +41,7 @@ export const lakesideNight: SceneDefinition = {
 
     const ink = tones.pen
     const pens = wood.map((_, index) =>
-      css(tones.line(mix(trunk, ink, 0.6 - (index / wood.length) * 0.25))),
+      css(tones.line(mix(trunk, ink, 0.85 - (index / wood.length) * 0.35))),
     )
     /** 阔叶树的剪影，朝着月亮的一侧微微发亮；越远越淡 */
     const trees = wood.map((color, depth) =>
@@ -78,14 +78,17 @@ export const lakesideNight: SceneDefinition = {
             ctx,
             { x: 128, y: 108 },
             { x: 102, y: 80 },
-            { color: pens[depth], width: 1.5, seed: seed + 1, turns: 1.7, lobes: 10 },
+            { color: pens[depth], width: 2.6, seed: seed + 1, turns: 1.7, lobes: 10 },
           )
           loops(
             ctx,
             { x: 106, y: 88 },
             { x: 44, y: 34 },
-            { color: pens[depth], width: 1.1, seed: seed + 5, turns: 1.3, lobes: 5 },
+            { color: pens[depth], width: 1.9, seed: seed + 5, turns: 1.3, lobes: 5 },
           )
+          ctx.strokeStyle = pens[depth]
+          ctx.lineCap = 'round'
+          ctx.lineWidth = 2.2
           ctx.beginPath()
           ctx.moveTo(122, 184)
           ctx.quadraticCurveTo(127, 222, 119, 258)
@@ -143,8 +146,8 @@ export const lakesideNight: SceneDefinition = {
           ]),
         })
         for (const outline of outlines) {
-          pen(ctx, outline, { color: css(ink, 0.34 + index * 0.08), width: 1.2, seed: index + 2 })
-          hatch(ctx, outline, { color: css(ink, 0.34), length: 9 - index * 2, seed: index + 6 })
+          pen(ctx, outline, { color: css(ink, 0.51 + index * 0.08), width: 2, seed: index + 2 })
+          hatch(ctx, outline, { color: css(ink, 0.51), length: 14 - index * 2, seed: index + 6 })
         }
       })
     }
@@ -175,7 +178,7 @@ export const lakesideNight: SceneDefinition = {
         }
         brush(ctx, { x: 0, y: 0, width, height: horizonY }, [middle, top], {
           count: 40,
-          alpha: 0.1,
+          alpha: 0.19,
         })
         glow(ctx, moon.x, moon.y, width * 0.34, moonlight, 0.6)
         // 月牙：两段弧线围成的细细一弯
@@ -192,8 +195,9 @@ export const lakesideNight: SceneDefinition = {
           ctx,
           moon,
           { x: moon.radius * 1.6, y: moon.radius * 1.6 },
-          { color: css(ink, 0.6), width: 1.1, turns: 2.3, seed: 8 },
+          { color: css(ink, 0.9), width: 1.9, turns: 2.3, seed: 8 },
         )
+        if (dark) stars(ctx, { width, height: horizonY * 0.7 }, { color: css(ink, 0.75), seed: 6 })
         mountains(ctx)
 
         // 湖面：没有风浪，山和天都倒映在里面
@@ -213,6 +217,12 @@ export const lakesideNight: SceneDefinition = {
         mountains(ctx)
         ctx.restore()
         glow(ctx, width * 0.4, horizonY, width * 0.6, moonlight, 0.5, 0.07)
+        brush(
+          ctx,
+          { x: 0, y: horizonY + ground * 0.08, width, height: ground * 0.9 },
+          [middle, top],
+          { count: 30, alpha: 0.2, seed: 7 },
+        )
         // 月光落在水面上，断成一段一段
         for (let index = 0; index < 34; index += 1) {
           const t = index / 33
@@ -230,13 +240,22 @@ export const lakesideNight: SceneDefinition = {
         for (let index = 0; index < 60; index += 1) {
           const t = Math.pow(random(index + 700), 1.6)
           const length = width * (0.03 + 0.14 * t) * (0.5 + random(index + 760))
-          ctx.fillStyle = css(moonlight, 0.1 + 0.12 * random(index + 820))
-          ctx.fillRect(
-            width * random(index + 880) - length / 2,
-            horizonY + ground * (0.03 + 0.9 * t),
-            length,
-            1,
+          const x = width * random(index + 880) - length / 2
+          const y = horizonY + ground * (0.03 + 0.9 * t)
+          ctx.strokeStyle = css(moonlight, 0.28 + 0.3 * random(index + 820))
+          ctx.lineCap = 'round'
+          ctx.lineWidth = 0.9 + 1.1 * t
+          ctx.beginPath()
+          ctx.moveTo(x, y)
+          ctx.bezierCurveTo(
+            x + length * 0.3,
+            y - 1 - 4 * t,
+            x + length * 0.6,
+            y + 1 + 4 * t,
+            x + length,
+            y,
           )
+          ctx.stroke()
         }
         // 水面上的薄雾
         for (let index = 0; index < 5; index += 1) {
@@ -291,9 +310,9 @@ export const lakesideNight: SceneDefinition = {
         strip(ctx, view, -2, -0.98, roadFill(ctx, road, tones, mix(shore, bottom, 0.3), far))
         strip(ctx, view, 0.98, 1.4, roadFill(ctx, road, tones, mix(shore, bottom, 0.4), far))
         strip(ctx, view, -1, 1, roadFill(ctx, road, tones, mix(bottom, middle, 0.42), middle))
-        scuff(ctx, view, css(ink, 0.12))
-        trail(ctx, road, view, -1, { color: css(ink, 0.5), ticks: -0.05 })
-        trail(ctx, road, view, 1, { color: css(ink, 0.5), ticks: 0.05 })
+        scuff(ctx, view, css(ink, 0.23))
+        trail(ctx, road, view, -1, { color: css(ink, 0.75), ticks: -0.05 })
+        trail(ctx, road, view, 1, { color: css(ink, 0.75), ticks: 0.05 })
         const line = css(moonlight, 0.5)
         strip(ctx, view, -0.93, -0.905, line)
         strip(ctx, view, 0.905, 0.93, line)
@@ -321,18 +340,18 @@ export const lakesideNight: SceneDefinition = {
             const drop = 0.86 - 0.3 * 4 * t * (1 - t) + 0.02 * Math.sin(index * 2.4)
             return { x: p.x, y: p.y - ground * drop * p.scale, scale: p.scale }
           })
-          ctx.strokeStyle = css(ink, 0.45)
-          ctx.lineWidth = 0.8
+          ctx.strokeStyle = css(ink, 0.68)
+          ctx.lineWidth = 1.3
           ctx.beginPath()
           bulbs.forEach((bulb) => bulb && ctx.lineTo(bulb.x, bulb.y))
           ctx.stroke()
           bulbs.forEach((bulb, index) => {
             if (!bulb || index % 18 === 0) return
-            const size = Math.max(4, Math.min(30, ground * 0.075 * bulb.scale))
+            const size = Math.max(5, Math.min(38, ground * 0.095 * bulb.scale))
             ctx.drawImage(halo, bulb.x - size / 2, bulb.y - size / 2, size, size)
             ctx.fillStyle = css(spark)
             ctx.beginPath()
-            ctx.arc(bulb.x, bulb.y, Math.max(0.7, Math.min(2.2, size * 0.08)), 0, 7)
+            ctx.arc(bulb.x, bulb.y, Math.max(0.8, Math.min(2.8, size * 0.085)), 0, 7)
             ctx.fill()
           })
         }
@@ -365,7 +384,7 @@ export const lakesideNight: SceneDefinition = {
           if (depth < 9) {
             // 灯杆错开一点再描一笔
             ctx.strokeStyle = pens[hazeIndex(depth, 7, pens.length)]
-            ctx.lineWidth = Math.max(0.6, unit * 0.0035)
+            ctx.lineWidth = Math.max(0.8, unit * 0.0065)
             ctx.beginPath()
             ctx.moveTo(lamp.x + unit * 0.014, lamp.y + unit * 0.01)
             ctx.quadraticCurveTo(
@@ -384,6 +403,13 @@ export const lakesideNight: SceneDefinition = {
           ctx.beginPath()
           ctx.arc(headX, headY, Math.max(1, unit * 0.017), 0, 7)
           ctx.fill()
+          if (depth < 9) {
+            rays(ctx, { x: headX, y: headY }, unit * 0.045, unit * 0.1, {
+              color: css(tones.line(lampColor), 0.95),
+              width: Math.max(0.8, unit * 0.006),
+              count: 11,
+            })
+          }
         })
 
         // 草丛里的萤火虫
@@ -418,12 +444,17 @@ function bench(
   for (const u of [0.08, 0.86]) ctx.fillRect(left + w * u, foot.y - h, w * 0.06, h)
   if (w < 14) return
   ctx.strokeStyle = penColor
-  ctx.lineWidth = Math.max(0.6, unit * 0.0035)
+  ctx.lineWidth = Math.max(0.8, unit * 0.006)
   ctx.beginPath()
   for (const [index, y] of [0, 0.24, 0.53].entries()) {
     const at = foot.y - h * (1 - y) - h * 0.02
-    ctx.moveTo(left - w * 0.02 * index, at)
-    ctx.quadraticCurveTo(foot.x, at + h * 0.035 * (index - 1), left + w * 1.02, at - h * 0.01)
+    ctx.moveTo(left - w * 0.03 * index, at)
+    ctx.quadraticCurveTo(foot.x, at + h * 0.06 * (index - 1), left + w * 1.03, at - h * 0.02)
+  }
+  // 椅腿和扶手旁的几笔
+  for (const u of [0.07, 0.93]) {
+    ctx.moveTo(left + w * u, foot.y - h * 1.04)
+    ctx.quadraticCurveTo(left + w * (u + 0.02), foot.y - h * 0.5, left + w * (u - 0.01), foot.y)
   }
   ctx.stroke()
 }

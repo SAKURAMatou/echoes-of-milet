@@ -1,6 +1,6 @@
 import { cloud, css, glow, mix, noise, random, rgb, ridge, verticalGradient } from './kit'
 import { dashes, DEPTHS, hazeIndex, roadFill, scuff, strip, trail, wall } from './road'
-import { brush, cloudLine, hatch, loops, pen, type Point } from './sketch'
+import { brush, cloudLine, hatch, loops, pen, rays, type Point } from './sketch'
 import type { SceneDefinition } from './types'
 
 /** 漫长的旅途：跨越国境的国际公路。沿途经过城市、群山和海，不断有路汇进来 */
@@ -32,7 +32,7 @@ export const crossBorder: SceneDefinition = {
         ctx.fillRect(0, 0, span, horizonY + 1)
         brush(ctx, { x: 0, y: 0, width: span, height: horizonY }, [white, dusk, sun], {
           count: 60,
-          alpha: 0.08,
+          alpha: 0.15,
         })
         glow(ctx, span * 0.5, horizonY - height * 0.07, width * 0.62, sun, 1)
         ctx.fillStyle = css(white)
@@ -44,8 +44,13 @@ export const crossBorder: SceneDefinition = {
           ctx,
           sunAt,
           { x: height * 0.042, y: height * 0.042 },
-          { color: css(tones.line(rgb('#d08a3c')), 0.7), turns: 2.3, seed: 3 },
+          { color: css(tones.line(rgb('#d08a3c')), 0.9), width: 2.4, turns: 2.3, seed: 3 },
         )
+        rays(ctx, sunAt, height * 0.052, height * 0.082, {
+          color: css(tones.line(rgb('#d08a3c')), 0.9),
+          width: 2.2,
+          count: 17,
+        })
         for (let index = 0; index < 9; index += 1) {
           cloud(
             ctx,
@@ -62,7 +67,7 @@ export const crossBorder: SceneDefinition = {
             span * random(index + 4),
             horizonY * (0.2 + 0.5 * random(index + 14)),
             width * (0.2 + 0.12 * random(index)),
-            { color: css(index % 4 ? ink : white, index % 4 ? 0.36 : 0.9), seed: index + 3 },
+            { color: css(index % 4 ? ink : white, index % 4 ? 0.6 : 0.95), seed: index + 3 },
           )
         }
 
@@ -82,8 +87,8 @@ export const crossBorder: SceneDefinition = {
           fill: css(far),
         })
         for (const outline of highlands) {
-          pen(ctx, outline, { color: css(ink, 0.45), width: 1.3, seed: 3 })
-          hatch(ctx, outline, { color: css(ink, 0.4), length: 13, seed: 8 })
+          pen(ctx, outline, { color: css(ink, 0.68), width: 2.2, seed: 3 })
+          hatch(ctx, outline, { color: css(ink, 0.6), length: 20, seed: 8 })
         }
         const foothills = ridge(ctx, {
           width: span,
@@ -95,8 +100,8 @@ export const crossBorder: SceneDefinition = {
           fill: css(mid),
         })
         for (const outline of foothills) {
-          pen(ctx, outline, { color: css(ink, 0.55), width: 1.4, seed: 5 })
-          hatch(ctx, outline, { color: css(ink, 0.45), length: 10, seed: 12 })
+          pen(ctx, outline, { color: css(ink, 0.83), width: 2.4, seed: 5 })
+          hatch(ctx, outline, { color: css(ink, 0.68), length: 15, seed: 12 })
         }
 
         // 右段：城市
@@ -119,7 +124,7 @@ export const crossBorder: SceneDefinition = {
             { x: x + w, y: horizonY },
           )
         }
-        pen(ctx, roofs, { color: css(ink, 0.5), width: 1.2, seed: 6 })
+        pen(ctx, roofs, { color: css(ink, 0.75), width: 2, seed: 6 })
 
         // 左段：海和跨海大桥
         const seaEnd = span * 0.4
@@ -144,8 +149,31 @@ export const crossBorder: SceneDefinition = {
           ctx.lineTo(x - 2.5, towerTop)
           ctx.moveTo(x + 4, horizonY + 3)
           ctx.lineTo(x + 2.5, towerTop)
+          // 塔柱之间交叉的几笔
+          for (let level = 0; level < 5; level += 1) {
+            const y = towerTop + (horizonY - towerTop) * (0.06 + level * 0.19)
+            ctx.moveTo(x - 4, y)
+            ctx.lineTo(x + 4, y + (level % 2 ? 6 : -5))
+          }
           ctx.stroke()
+          pen(
+            ctx,
+            [
+              { x: x + 6, y: horizonY + 4 },
+              { x: x + 4.5, y: towerTop - 5 },
+              { x: x - 5, y: towerTop - 4 },
+            ],
+            { color: css(ink, 0.8), width: 2, wobble: 1.6, seed: Math.round(x) % 50 },
+          )
         })
+        pen(
+          ctx,
+          [
+            { x: 0, y: deckY - 3 },
+            { x: seaEnd, y: deckY - 3 },
+          ],
+          { color: css(ink, 0.8), width: 2.2, wobble: 1.8, seed: 14 },
+        )
         ctx.lineWidth = 1.3
         const spans = [-0.03 * span, ...towers, 0.37 * span]
         for (let index = 0; index < spans.length - 1; index += 1) {
@@ -176,7 +204,8 @@ export const crossBorder: SceneDefinition = {
 
         // 一群往远处飞的鸟
         ctx.strokeStyle = css(tone(rgb('#7a5238')))
-        ctx.lineWidth = 1.5
+        ctx.lineCap = 'round'
+        ctx.lineWidth = 2.1
         for (let index = 0; index < 9; index += 1) {
           const row = Math.ceil(index / 2)
           const x = span * 0.42 + (index % 2 ? 1 : -1) * row * 17
@@ -194,6 +223,12 @@ export const crossBorder: SceneDefinition = {
           [1, css(bottom)],
         ])
         ctx.fillRect(0, horizonY + ground * 0.05, span, ground)
+        brush(
+          ctx,
+          { x: 0, y: horizonY + ground * 0.12, width: span, height: ground * 0.88 },
+          [white, tone(rgb('#c9b27c'))],
+          { count: 34, alpha: 0.11, seed: 6 },
+        )
       },
       way(ctx, view) {
         for (const side of [-1, 1]) {
@@ -237,9 +272,9 @@ export const crossBorder: SceneDefinition = {
         }
 
         strip(ctx, view, -1.06, 1.06, roadFill(ctx, road, tones, surface, mix(middle, sun, 0.5)))
-        scuff(ctx, view, css(ink, 0.15))
+        scuff(ctx, view, css(ink, 0.28))
         for (const side of [-1, 1]) {
-          trail(ctx, road, view, side * 1.06, { color: css(ink, 0.7), ticks: side * 0.045 })
+          trail(ctx, road, view, side * 1.06, { color: css(ink, 0.92), ticks: side * 0.045 })
         }
         const line = css(white, 0.95)
         strip(ctx, view, -0.975, -0.955, line)
@@ -273,14 +308,14 @@ export const crossBorder: SceneDefinition = {
           if (depth < 9) {
             // 杆子旁边错开一点再描一遍
             ctx.strokeStyle = pens[hazeIndex(depth, 6, pens.length)]
-            ctx.lineWidth = Math.max(0.6, 1.4 * p.scale)
+            ctx.lineWidth = Math.max(0.8, 2.6 * p.scale)
             ctx.beginPath()
-            ctx.moveTo(p.x + 5 * p.scale, p.y)
+            ctx.moveTo(p.x + 7 * p.scale, p.y)
             ctx.quadraticCurveTo(
               p.x + 2 * p.scale,
               p.y - h * 0.5,
-              p.x + 5 * p.scale,
-              p.y - h * 1.02,
+              p.x + 7 * p.scale,
+              p.y - h * 1.03,
             )
             ctx.moveTo(p.x - h * 0.1, p.y - h * 0.945)
             ctx.lineTo(p.x + h * 0.1, p.y - h * 0.935)
@@ -316,6 +351,34 @@ export const crossBorder: SceneDefinition = {
           ctx.fillRect(b.x - post / 2, beam, post, b.y - beam)
           ctx.fillRect(a.x, beam, b.x - a.x, post * 0.8)
           ctx.fillRect(a.x, beam + unit * 0.09, b.x - a.x, post * 0.5)
+          if (depth < 9) {
+            // 架子错开一点再描一遍，线头出一点格
+            const slip = unit * 0.022
+            const stroke = Math.max(1, unit * 0.013)
+            const penColor = pens[hazeIndex(depth, 9, pens.length)]
+            for (const [index, line] of [
+              [
+                { x: a.x - slip, y: a.y + slip },
+                { x: a.x - slip * 0.4, y: beam - slip * 1.6 },
+              ],
+              [
+                { x: b.x + slip, y: b.y + slip },
+                { x: b.x + slip * 0.6, y: beam - slip * 1.6 },
+              ],
+              [
+                { x: a.x - slip * 3, y: beam - slip * 0.5 },
+                { x: b.x + slip * 3, y: beam - slip * 0.8 },
+              ],
+            ].entries()) {
+              pen(ctx, line, {
+                color: penColor,
+                width: stroke,
+                wobble: unit * 0.008,
+                zoom: (unit / ground) * 1.4,
+                seed: index + 30,
+              })
+            }
+          }
           const total = b.x - a.x
           const boards = 2 + (Math.abs(index) % 2)
           const reach = 0.56
@@ -331,7 +394,7 @@ export const crossBorder: SceneDefinition = {
             ctx.fill()
             if (depth > 13) continue
             ctx.strokeStyle = pens[hazeIndex(depth, 9, pens.length)]
-            ctx.lineWidth = Math.max(0.7, h * 0.03)
+            ctx.lineWidth = Math.max(0.9, h * 0.045)
             ctx.stroke()
             ctx.strokeStyle = css(white, 0.95)
             ctx.lineWidth = Math.max(0.6, h * 0.035)
