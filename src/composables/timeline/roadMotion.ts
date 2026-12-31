@@ -28,12 +28,58 @@ export function createRoadMotion(top = 0) {
       ahead = Math.min(height * MAX_AHEAD, ahead + Math.abs(next - last) * PACE)
       last = next
     },
+    /** 路面歇着的时候页面还在滚：只记下位置，不攒路程，恢复时才不会突然往前冲 */
+    rest(next: number) {
+      last = next
+      ahead = 0
+    },
     /** 过了 ms 毫秒。按时间算，30 帧和 120 帧的设备走得一样快 */
     step(ms: number) {
       const left = ahead * Math.exp(-ms / GLIDE_MS)
       const rest = left < REST ? 0 : left
       travel += ahead - rest
       ahead = rest
+    },
+  }
+}
+
+/** 一帧超过这个时间算慢。省电模式固定 30 帧（33ms），不能算进来 */
+const SLOW_FRAME_MS = 42
+/** 慢帧比正常的帧多出这么多，就让路面歇一会儿 */
+const MAX_SLOW_FRAMES = 24
+/** 第一次歇多久，第二次加倍 */
+const REST_PERIOD_MS = 2000
+/** 第几次跟不上就不再试了 */
+const MAX_STRIKES = 3
+/** 顺畅地走了这么多帧，之前的次数就不算了 */
+const SMOOTH_FRAMES = 90
+
+/**
+ * 看设备跟不跟得上。一时卡顿（比如一下子滚过很多内容）只歇几秒，之后再滚就恢复；
+ * 接连几次都跟不上，才认定设备太慢，一直停住。
+ */
+export function createPaceGuard() {
+  let slow = 0
+  let smooth = 0
+  let strikes = 0
+  let resumeAt = 0
+  return {
+    /** 现在能不能走 */
+    ready: (now: number) => now >= resumeAt,
+    /** 记一帧：离上一帧隔了 gap 毫秒 */
+    frame(gap: number, now: number) {
+      if (gap > SLOW_FRAME_MS) {
+        slow += 1
+        smooth = 0
+      } else {
+        slow = Math.max(0, slow - 1)
+        smooth += 1
+        if (smooth >= SMOOTH_FRAMES) strikes = 0
+      }
+      if (slow < MAX_SLOW_FRAMES) return
+      slow = 0
+      strikes += 1
+      resumeAt = strikes >= MAX_STRIKES ? Infinity : now + REST_PERIOD_MS * strikes
     },
   }
 }

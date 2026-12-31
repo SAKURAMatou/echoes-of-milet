@@ -2,7 +2,7 @@ import { onBeforeUnmount, onMounted, type Ref } from 'vue'
 
 import { usePageScroll } from '@/composables/page-scroll'
 import type { TimelineSceneId } from '@/config/timelineScenes'
-import { createRoadMotion } from './roadMotion'
+import { createPaceGuard, createRoadMotion } from './roadMotion'
 import type { PaintedScene } from './scenes'
 import type { TimelineStageTheme } from './timelineStages'
 
@@ -18,9 +18,6 @@ export interface TimelineSceneTarget {
 const FADE_MS = 700
 /** 远景横移一个来回，路面要走多少像素 */
 const PAN_PERIOD = 5000
-/** 一帧超过这个时间算慢。省电模式固定 30 帧（33ms），不能算进来 */
-const SLOW_FRAME_MS = 42
-const MAX_SLOW_FRAMES = 24
 
 interface Slot {
   root: HTMLElement
@@ -51,9 +48,12 @@ export function useTimelineScene(root: Ref<HTMLElement | null>, target: () => Ti
   let idleHandle = 0
   let disposed = false
   let motion = createRoadMotion()
-  /** 设备跟不上，或系统设置了减少动态效果时，路面停住，只保留静止的画面 */
+  /** 设备跟不上时让路面歇着 */
+  const pace = createPaceGuard()
+  /** 系统设置了减少动态效果时，路面一直静止 */
   let still = false
-  let slowFrames = 0
+  /** 换阶段要到什么时候才结束。这段时间在画新场景，还要同时画两组路面，卡顿不说明设备慢 */
+  let settledAt = 0
   let frameHandle = 0
   /** 上一帧的时间；0 表示刚开始走，还不知道一帧多长 */
   let lastFrameAt = 0
@@ -156,11 +156,13 @@ export function useTimelineScene(root: Ref<HTMLElement | null>, target: () => Ti
     slots.filter((slot) => slot !== previous).forEach(retire)
 
     if (!next.scene) {
+      settledAt = 0
       current = null
       previous?.root.classList.remove('is-active')
       if (previous) retire(previous)
       return
     }
+    settledAt = Infinity
     let slot = slots.find((item) => item !== previous)
     if (!slot) {
       slot = createSlot()
@@ -176,6 +178,7 @@ export function useTimelineScene(root: Ref<HTMLElement | null>, target: () => Ti
     slot.root.classList.add('is-active')
     current = slot
     shownKey = next.key
+    settledAt = performance.now() + FADE_MS
     retireTimer = window.setTimeout(() => previous && retire(previous), FADE_MS)
   }
 
@@ -203,6 +206,7 @@ export function useTimelineScene(root: Ref<HTMLElement | null>, target: () => Ti
 
   function onScroll() {
     if (still) return
+    if (!pace.ready(performance.now())) return motion.rest(scrollTop())
     motion.scroll(scrollTop(), size.height)
     if (!motion.moving || frameHandle) return
     lastFrameAt = 0
@@ -219,11 +223,9 @@ export function useTimelineScene(root: Ref<HTMLElement | null>, target: () => Ti
     motion.step(paused || !gap ? 16 : gap)
     const visible = slots.filter((slot) => slot.painted)
     visible.forEach(paintWay)
-    if (visible.length && gap && !paused) {
-      slowFrames = Math.max(0, slowFrames + (gap > SLOW_FRAME_MS ? 1 : -1))
-      if (slowFrames >= MAX_SLOW_FRAMES) still = true
-    }
-    if (motion.moving && !still) frameHandle = requestAnimationFrame(drive)
+    if (visible.length && gap && !paused && now > settledAt) pace.frame(gap, now)
+    if (!pace.ready(now)) return motion.rest(scrollTop())
+    if (motion.moving) frameHandle = requestAnimationFrame(drive)
   }
 
   async function start() {
