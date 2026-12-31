@@ -75,7 +75,7 @@ test('混合两种颜色时亮度在两者之间', () => {
   assert.ok(middle > luminance(dark) && middle < luminance(light))
 })
 
-test('道路：画面底边与正文同速同方向，越远越慢，物体在路上的位置固定', () => {
+test('道路：向前走时路面迎面过来，越远越慢，物体在路上的位置固定', () => {
   const road = createRoad({
     width: 820,
     height: 900,
@@ -84,17 +84,17 @@ test('道路：画面底边与正文同速同方向，越远越慢，物体在�
     bend: 5,
     wavelength: 40,
   })
-  /** 路上某个固定的点，滚动前后的位置 */
+  /** 路上某个固定的点，走之前和之后在画面上的位置 */
   const move = (travel: number, start: number) => {
     const before = road.at(0).project(start)
-    const after = road.at(travel).project(start + travel / road.ground)
+    const after = road.at(travel).project(start - travel / road.ground)
     return after.y - before.y
   }
-  // 往下滚 1px，正文上移 1px，底边的路面也上移约 1px
-  assert.ok(Math.abs(move(1, 1) + 1) < 0.01)
-  assert.ok(move(10, 1) < move(10, 3) && move(10, 3) < move(10, 9) && move(10, 9) < 0)
+  // 向前走 1px，底边的路面下移约 1px
+  assert.ok(Math.abs(move(1, 1) - 1) < 0.01)
+  assert.ok(move(10, 1) > move(10, 3) && move(10, 3) > move(10, 9) && move(10, 9) > 0)
 
-  // 滚动后每个物体仍是原来的编号，只是变远了
+  // 走了一段后每个物体仍是原来的编号，只是变近了
   const seen = (travel: number) => {
     const found = new Map<number, number>()
     road.at(travel).along(1.5, NEAR, FAR, (depth, index) => found.set(index, depth))
@@ -103,7 +103,7 @@ test('道路：画面底边与正文同速同方向，越远越慢，物体在�
   const [before, after] = [seen(1000), seen(1100)]
   for (const [index, depth] of before) {
     const moved = after.get(index)
-    if (moved !== undefined) assert.ok(Math.abs(moved - depth - 100 / road.ground) < 1e-9)
+    if (moved !== undefined) assert.ok(Math.abs(moved - depth + 100 / road.ground) < 1e-9)
   }
 
   // 路始终从画面底部正中出发，任何位置都不会算出无效的坐标

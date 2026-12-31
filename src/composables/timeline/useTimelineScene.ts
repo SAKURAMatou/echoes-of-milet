@@ -2,6 +2,7 @@ import { onBeforeUnmount, onMounted, type Ref } from 'vue'
 
 import { usePageScroll } from '@/composables/page-scroll'
 import type { TimelineSceneId } from '@/config/timelineScenes'
+import { createRoadMotion } from './roadMotion'
 import type { PaintedScene } from './scenes'
 import type { TimelineStageTheme } from './timelineStages'
 
@@ -15,8 +16,8 @@ export interface TimelineSceneTarget {
 
 /** 画面交叉淡入的时间，与底色、文字的过渡一致 */
 const FADE_MS = 700
-/** 远景横移一个来回对应的滚动距离 */
-const PAN_PERIOD = 9000
+/** 远景横移一个来回，路面要走多少像素 */
+const PAN_PERIOD = 5000
 /** 一帧超过这个时间算慢。省电模式固定 30 帧（33ms），不能算进来 */
 const SLOW_FRAME_MS = 42
 const MAX_SLOW_FRAMES = 24
@@ -49,13 +50,19 @@ export function useTimelineScene(root: Ref<HTMLElement | null>, target: () => Ti
   let unsubscribe: (() => void) | null = null
   let idleHandle = 0
   let disposed = false
-  /** 设备跟不上时路面不再跟着滚动，只保留静止的画面 */
+  let motion = createRoadMotion()
+  /** 设备跟不上，或系统设置了减少动态效果时，路面停住，只保留静止的画面 */
   let still = false
-  let stillAt = 0
   let slowFrames = 0
-  let paceHandle = 0
+  let frameHandle = 0
+  /** 上一帧的时间；0 表示刚开始走，还不知道一帧多长 */
+  let lastFrameAt = 0
 
-  const travel = () => (still ? stillAt : pageScroll.state.top)
+  /** 手机拉过头回弹时，位置会超出两端，那一段不算走过的路 */
+  const scrollTop = () => {
+    const { top, max } = pageScroll.state
+    return Math.max(0, Math.min(top, max || top))
+  }
 
   function createSlot(): Slot {
     const element = document.createElement('div')
@@ -120,10 +127,10 @@ export function useTimelineScene(root: Ref<HTMLElement | null>, target: () => Ti
     const ctx = way.getContext('2d')
     if (!painted || !ctx) return
     ctx.clearRect(0, 0, size.width, size.height)
-    painted.paintWay(ctx, travel())
+    painted.paintWay(ctx, motion.travel)
     const spare = painted.backWidth - size.width
     if (spare > 0) {
-      const phase = (1 - Math.cos((travel() / PAN_PERIOD) * 2 * Math.PI)) / 2
+      const phase = (1 - Math.cos((motion.travel / PAN_PERIOD) * 2 * Math.PI)) / 2
       back.style.transform = `translate3d(${(-spare * phase).toFixed(1)}px, 0, 0)`
     } else {
       back.style.transform = ''
@@ -194,31 +201,29 @@ export function useTimelineScene(root: Ref<HTMLElement | null>, target: () => Ti
     if (width && height) repaint()
   }
 
-  /**
-   * 重画之后多久才到下一帧。不能用两次滚动的间隔来判断：慢慢拖动或滚轮一格一格滚时，
-   * 间隔本来就长。
-   */
-  function watchPace() {
-    if (paceHandle) return
-    const paintedAt = performance.now()
-    paceHandle = requestAnimationFrame(() => {
-      paceHandle = 0
-      const cost = performance.now() - paintedAt
-      // 切到后台再回来会隔很久，不算
-      if (cost > 1000) return
-      slowFrames = Math.max(0, slowFrames + (cost > SLOW_FRAME_MS ? 1 : -1))
-      if (slowFrames < MAX_SLOW_FRAMES || still) return
-      stillAt = travel()
-      still = true
-    })
+  function onScroll() {
+    if (still) return
+    motion.scroll(scrollTop(), size.height)
+    if (!motion.moving || frameHandle) return
+    lastFrameAt = 0
+    frameHandle = requestAnimationFrame(drive)
   }
 
-  function onFrame() {
-    if (still) return
+  /** 路面还没走完就一帧一帧画下去，停手后滑行到停下为止 */
+  function drive(now: number) {
+    frameHandle = 0
+    const gap = lastFrameAt ? now - lastFrameAt : 0
+    lastFrameAt = now
+    // 切到后台再回来会隔很久，不算慢，也不能一下子走很远
+    const paused = gap > 1000
+    motion.step(paused || !gap ? 16 : gap)
     const visible = slots.filter((slot) => slot.painted)
-    if (!visible.length) return
-    watchPace()
     visible.forEach(paintWay)
+    if (visible.length && gap && !paused) {
+      slowFrames = Math.max(0, slowFrames + (gap > SLOW_FRAME_MS ? 1 : -1))
+      if (slowFrames >= MAX_SLOW_FRAMES) still = true
+    }
+    if (motion.moving && !still) frameHandle = requestAnimationFrame(drive)
   }
 
   async function start() {
@@ -230,7 +235,8 @@ export function useTimelineScene(root: Ref<HTMLElement | null>, target: () => Ti
       resizeObserver = new ResizeObserver(measure)
       resizeObserver.observe(root.value)
     }
-    unsubscribe = pageScroll.subscribeScrollFrame(onFrame)
+    motion = createRoadMotion(scrollTop())
+    unsubscribe = pageScroll.subscribeScrollFrame(onScroll)
     void show()
   }
 
@@ -248,7 +254,7 @@ export function useTimelineScene(root: Ref<HTMLElement | null>, target: () => Ti
     disposed = true
     if ('cancelIdleCallback' in window) window.cancelIdleCallback(idleHandle)
     else globalThis.clearTimeout(idleHandle)
-    cancelAnimationFrame(paceHandle)
+    cancelAnimationFrame(frameHandle)
     window.clearTimeout(retireTimer)
     resizeObserver?.disconnect()
     unsubscribe?.()

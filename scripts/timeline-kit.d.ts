@@ -59,7 +59,7 @@ export function createTimelineScene(
   /** 远景可能比画面宽 */
   backWidth: number
   paintBack: (ctx: CanvasRenderingContext2D) => void
-  /** travel 是滚动的像素 */
+  /** travel 是向前走了多少像素 */
   paintWay: (ctx: CanvasRenderingContext2D, travel: number) => void
   paintFront: ((ctx: CanvasRenderingContext2D) => void) | null
 }

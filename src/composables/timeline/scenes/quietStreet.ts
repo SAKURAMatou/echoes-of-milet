@@ -17,19 +17,21 @@ import type { SceneDefinition } from './types'
 type Ctx = CanvasRenderingContext2D
 type Spot = Point & { scale: number }
 
+/** 轨道和电车的横向位置，以半个路宽计 */
+const TRACK = 2.2
+const TRAIN = { inner: 1.72, outer: 2.7, car: 3.7, cars: 2, roof: 0.96 }
+/** 电车每隔多远一班 */
+const HEADWAY = 27
+/** 电车和我们同向，我们走 1 的时候它比我们多走这么多：从身边超过去，开向远处 */
+const TRAM_LEAD = 1.5
+/** 平交道每隔多远一处，路口有多宽 */
+const CROSSING = { step: 13, length: 1.05 }
+
 /**
  * 默认背景：电车经过的小城街道。左边是隔着空地的住家和小店，右边沿路是电车轨道，
  * 房子只占一边，天空是敞开的。都是哪里都有的日常景色，不画某个时期特有的东西；
  * 颜色以阶段的底色为主，换成任何配色都协调。
  */
-/** 轨道和电车的横向位置，以半个路宽计 */
-const TRACK = 2.2
-const TRAIN = { inner: 1.72, outer: 2.7, car: 3.7, cars: 2, roof: 0.96 }
-/** 电车每隔多远一班；比路面快一倍，往下滚动时从身边驶过，开向远处 */
-const HEADWAY = 27
-/** 平交道每隔多远一处，路口有多宽 */
-const CROSSING = { step: 13, length: 1.05 }
-
 export const quietStreet: SceneDefinition = {
   shape: { horizon: 0.44, halfWidth: 0.31, bend: 2.1, wavelength: 46 },
   create(road, tones) {
@@ -1034,7 +1036,7 @@ export const quietStreet: SceneDefinition = {
         }
 
         /** 电车离镜头最近的一端；前后两班同时在路上，远的那班已经融进空气里 */
-        const run = ((((1.7 + 2 * view.offset + 9) % HEADWAY) + HEADWAY) % HEADWAY) - 9
+        const run = ((1.7 - TRAM_LEAD * view.offset + 9) % HEADWAY) - 9
         const trains = [run, run + HEADWAY]
         const trainLength = TRAIN.car * TRAIN.cars
 

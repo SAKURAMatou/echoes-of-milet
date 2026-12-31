@@ -20,10 +20,8 @@ export const NEAR = 0.86
 export const FAR = 46
 
 /**
- * 道路的透视。depth 是到镜头的距离，画面底边为 1；滚动 1px 相当于路面在底边移动 1px，
- * 所以近处的路和正文同速、同方向移动，越远越慢。
- *
- * travel 增加时路向远处退去：往下滚动是往回走，看到的是走过的路。
+ * 道路的透视。depth 是到镜头的距离，画面底边为 1；travel 是向前走了多少像素，
+ * 按画面底边的路面算；远处的东西迎面过来，越近越快。滚动怎样换成 travel 见 roadMotion.ts。
  */
 export function createRoad(shape: RoadShape) {
   const { width, height, bend, wavelength } = shape
@@ -37,9 +35,9 @@ export function createRoad(shape: RoadShape) {
   const slope = (world: number) =>
     bend * omega * (Math.cos(world * omega) + 0.45 * 0.43 * Math.cos(world * omega * 0.43 + 1.3))
 
-  /** travel 是滚动的像素 */
   function at(travel: number) {
-    const offset = travel / ground
+    // 路上固定的东西离镜头多远 = 它在路上的位置 + offset，向前走时越来越小
+    const offset = -travel / ground
     const here = 1 - offset
     const c0 = center(here)
     const s0 = slope(here)
