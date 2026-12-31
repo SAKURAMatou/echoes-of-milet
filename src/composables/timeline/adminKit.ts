@@ -27,6 +27,7 @@ const descriptions: Record<TimelineSceneId, string> = {
   coast: '一侧是海，一侧是山崖，半晴半雨',
   viaduct: '夜色里的高架路，远处群山',
   'city-dawn': '天色泛白，路灯还亮着',
+  'lakeside-night': '湖面映着月光，长椅空着，灯还亮着',
   'cross-border': '依次经过城市、海岸和山脉',
   'after-rain': '湿润的路面映着天光，叶尖挂着雨滴',
 }

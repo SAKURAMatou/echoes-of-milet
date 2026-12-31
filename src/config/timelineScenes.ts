@@ -4,13 +4,14 @@ import type { TimelineStageTheme } from '@/composables/timeline/timelineStages'
  * 阶段背景的可选场景。每个场景都是“同一条路”在不同时期的样子，画法在
  * src/composables/timeline/scenes/，这里只有编号和配套的颜色，首屏也会用到。
  *
- * 编号会保存在服务端，管理端 data-admin 的 src/lib/timeline-stage.ts 有同一份清单，增删时两边一起改。
+ * 编号会保存在服务端，不要改名。增删后运行 npm run export:timeline-kit 同步给管理端。
  */
 export const TIMELINE_SCENE_IDS = [
   'fog-forest',
   'coast',
   'viaduct',
   'city-dawn',
+  'lakeside-night',
   'cross-border',
   'after-rain',
 ] as const
@@ -23,6 +24,7 @@ export const TIMELINE_SCENE_LABELS: Record<TimelineSceneId, string> = {
   coast: '海岸公路',
   viaduct: '山谷高架',
   'city-dawn': '凌晨的城市',
+  'lakeside-night': '湖畔的夜路',
   'cross-border': '跨国公路',
   'after-rain': '雨后山路',
 }
@@ -63,6 +65,14 @@ export const TIMELINE_SCENE_THEMES: Record<TimelineSceneId, TimelineStageTheme> 
     axis: '#48526b',
     date: '#1f2a40',
     title: '#151d2e',
+  },
+  // 湖畔的夜路：月光的蓝，轴线用路灯的暖色
+  'lakeside-night': {
+    mode: 'dark',
+    bg: ['#1c2c49', '#4c6283', '#141e33'],
+    axis: '#f0cd8f',
+    date: '#dbe6f5',
+    title: '#f8fafd',
   },
   // 跨越国境的国际公路
   'cross-border': {

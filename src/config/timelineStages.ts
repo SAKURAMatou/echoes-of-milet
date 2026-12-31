@@ -24,8 +24,10 @@ export const BUILT_IN_TIMELINE_STAGES: TimelineStage[] = [
   stage('eyes', '2020-06-03', 'eyes', 'eyes', 'coast'),
   stage('visions', '2022-01-22', 'visions', 'visions', 'viaduct'),
   stage('5am', '2023-08-30', '5 am', '5 am', 'city-dawn'),
-  // 从 stairs 巡演开始，经过休止、复活、第二次武道馆和海外演出
-  stage('journey', '2024-08-01', '漫长的旅途', '長い旅路', 'cross-border'),
+  // 2025-04-01 宣布暂停活动，2025-08-14 宣布重新开始；日文用她公告里的说法
+  stage('hiatus', '2025-04-01', '休止', 'お休み期間', 'lakeside-night'),
+  // 从复活开始，经过第二次武道馆和海外演出
+  stage('journey', '2025-08-14', '漫长的旅途', '長い旅路', 'cross-border'),
   stage('made-of-glass', '2026-08-19', 'Made of Glass', 'Made of Glass', 'after-rain'),
 ]
 

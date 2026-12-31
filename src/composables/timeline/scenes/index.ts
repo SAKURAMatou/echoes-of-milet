@@ -6,6 +6,7 @@ import { coast } from './coast'
 import { crossBorder } from './crossBorder'
 import { fogForest } from './fogForest'
 import { createTones } from './kit'
+import { lakesideNight } from './lakesideNight'
 import { createRoad } from './road'
 import type { SceneDefinition } from './types'
 import { viaduct } from './viaduct'
@@ -15,6 +16,7 @@ const SCENES: Record<TimelineSceneId, SceneDefinition> = {
   coast,
   viaduct,
   'city-dawn': cityDawn,
+  'lakeside-night': lakesideNight,
   'cross-border': crossBorder,
   'after-rain': afterRain,
 }
