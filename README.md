@@ -186,6 +186,7 @@ Cloudflare Pages Functions 只允许代理配置中的路径，未在白名单�
 - [网站整体架构，功能](./docs/echoes%20of%20milet网站.md)
 - [milet 周年模块数据契约](./docs/milet-anniversary-data-contract.md)
 - [圣地巡礼地图实现计划](./docs/pilgrimage-map-implementation-plan.md)
+- [时间线的阶段、场景与路标](./docs/timeline-stages.md)
 - [壁纸制作](./docs/wallpaper-studio.md)
 
 ## 版权说明
