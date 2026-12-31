@@ -726,6 +726,7 @@ try {
         id: 'fixture-stage',
         start: '2026-01-01',
         title: { zh: '服务端阶段', jp: 'サーバーの時期' },
+        scene: 'coast',
         theme: {
           mode: 'dark',
           bg: ['#12331f', '#0c2416', '#07170d'],

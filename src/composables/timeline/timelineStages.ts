@@ -1,4 +1,9 @@
 import type { PublicTimelineItem } from '@/composables/publicPageData'
+import {
+  isTimelineSceneId,
+  TIMELINE_SCENE_THEMES,
+  type TimelineSceneId,
+} from '@/config/timelineScenes'
 import { HEX_COLOR_RE, lowestContrast } from './stageColor'
 
 /** 一个阶段的配色。底色从上到下三段；日期和标题直接压在底色上，轴线是图形 */
@@ -15,6 +20,8 @@ export interface TimelineStage {
   /** YYYY-MM-DD；结束日期就是下一个阶段的开始日期，不单独保存 */
   start: string
   title: Record<SupportedLang, string>
+  /** 背景场景；为空时只显示底色渐变 */
+  scene: TimelineSceneId | null
   theme: TimelineStageTheme
 }
 
@@ -100,11 +107,17 @@ export function normalizeTimelineStages(input: unknown): TimelineStage[] | null 
     const zh = typeof raw.title.zh === 'string' ? raw.title.zh.trim() : ''
     const jp = typeof raw.title.jp === 'string' ? raw.title.jp.trim() : ''
     if (!zh && !jp) continue
+    // 服务端可能先配了公开端还没有的场景，这时退回底色渐变
+    const scene = isTimelineSceneId(raw.scene) ? raw.scene : null
     stages.set(raw.id, {
       id: raw.id,
       start: raw.start,
       title: { zh: zh || jp, jp: jp || zh },
-      theme: normalizeStageTheme(raw.theme) ?? DEFAULT_STAGE_THEME,
+      scene,
+      // 没有单独配色时使用场景配套的颜色
+      theme:
+        normalizeStageTheme(raw.theme) ??
+        (scene ? TIMELINE_SCENE_THEMES[scene] : DEFAULT_STAGE_THEME),
     })
   }
 
@@ -196,6 +209,8 @@ export function stageThemeVars(theme: TimelineStageTheme): Record<string, string
     '--tl-axis': theme.axis,
     '--tl-date': theme.date,
     '--tl-title': theme.title,
+    // 文字边缘的柔光，压在车道线、树影上时不会发花
+    '--tl-halo': theme.mode === 'dark' ? 'rgba(6, 10, 18, 0.72)' : 'rgba(255, 255, 255, 0.78)',
     '--tl-card': theme.mode === 'dark' ? 'rgba(255, 255, 255, 0.94)' : 'rgba(255, 255, 255, 0.82)',
   }
 }

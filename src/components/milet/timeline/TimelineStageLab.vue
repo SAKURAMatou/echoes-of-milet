@@ -41,6 +41,20 @@
         </select>
       </label>
 
+      <label class="mt-3 block">
+        <span class="text-xs text-echo-muted">背景场景（同时换成配套的颜色）</span>
+        <select
+          :value="stage.scene ?? ''"
+          class="mt-1 min-h-10 w-full rounded-control border border-echo-line bg-white px-2"
+          @change="chooseScene(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="">不用场景，只显示底色</option>
+          <option v-for="id in TIMELINE_SCENE_IDS" :key="id" :value="id">
+            {{ TIMELINE_SCENE_LABELS[id] }}
+          </option>
+        </select>
+      </label>
+
       <label
         class="mt-3 flex min-h-24 cursor-pointer items-center gap-3 rounded-control border border-dashed p-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-echo-teal"
         :class="dragging ? 'border-echo-teal bg-echo-mist' : 'border-echo-line'"
@@ -158,12 +172,14 @@ import {
   type StageCandidateId,
   type StageSwatch,
 } from '@/composables/timeline/stagePalette'
-import {
-  stageBackground,
-  type TimelineStage,
-  type TimelineStageTheme,
-} from '@/composables/timeline/timelineStages'
+import { stageBackground, type TimelineStage } from '@/composables/timeline/timelineStages'
 import { context2d, scaledCopy } from '@/composables/wallpaper/photoSource'
+import {
+  isTimelineSceneId,
+  TIMELINE_SCENE_IDS,
+  TIMELINE_SCENE_LABELS,
+  TIMELINE_SCENE_THEMES,
+} from '@/config/timelineScenes'
 
 const props = defineProps<{
   /** 从旧到新，已经包含正在试的配色 */
@@ -172,8 +188,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  /** theme 为空表示还原 */
-  preview: [id: string, theme: TimelineStageTheme | null]
+  /** look 为空表示还原 */
+  preview: [id: string, look: Pick<TimelineStage, 'scene' | 'theme'> | null]
   /** 选择阶段后让页面滚动过去 */
   locate: [id: string]
 }>()
@@ -224,10 +240,10 @@ const similarNeighbor = computed(() => {
   )
   return neighbor?.title.zh ?? ''
 })
-/** 与 system_config 的 cvalue 格式一致，可以直接粘贴 */
+/** 与接口下发的阶段格式一致 */
 const configText = computed(() => {
-  const { start, title, theme } = stage.value
-  return JSON.stringify({ start, title, theme })
+  const { start, title, scene, theme } = stage.value
+  return JSON.stringify({ start, title, scene, theme })
 })
 
 function selectStage(id: string) {
@@ -242,7 +258,16 @@ function choose(id: StageCandidateId) {
   const candidate = candidates.value.find((item) => item.id === id)
   if (!candidate) return
   chosenId.value = id
-  emit('preview', stage.value.id, candidate.theme)
+  emit('preview', stage.value.id, { scene: stage.value.scene, theme: candidate.theme })
+}
+
+function chooseScene(value: string) {
+  const scene = isTimelineSceneId(value) ? value : null
+  chosenId.value = null
+  emit('preview', stage.value.id, {
+    scene,
+    theme: scene ? TIMELINE_SCENE_THEMES[scene] : stage.value.theme,
+  })
 }
 
 // 换了底色或强调色，正在预览的那一组跟着更新

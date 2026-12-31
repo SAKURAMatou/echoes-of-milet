@@ -66,7 +66,9 @@
           class="scroll-mt-14 max-md:scroll-mt-36"
           :aria-labelledby="`${stageAnchorId(group.stage.id)}-title`"
         >
-          <header class="pb-12 pl-12 pt-20 md:pb-14 md:pl-0 md:pt-28 md:text-center">
+          <header
+            class="pb-12 pl-12 pt-24 [text-shadow:0_0_4px_var(--tl-halo),0_0_16px_var(--tl-halo)] md:pb-20 md:pl-0 md:pt-36 md:text-center"
+          >
             <p
               class="font-accent text-xs font-semibold tabular-nums tracking-[0.18em] text-[var(--tl-date)] transition-colors duration-700"
             >
@@ -130,7 +132,7 @@
                       class="h-px w-12 shrink-0 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-echo-gold-deep)_14%,transparent),color-mix(in_srgb,var(--color-echo-gold-deep)_72%,transparent))]"
                     ></span>
                     <span
-                      class="font-accent text-sm font-semibold tabular-nums tracking-[0.02em] text-[var(--tl-date)] transition-colors duration-700"
+                      class="font-accent text-sm font-semibold tabular-nums tracking-[0.02em] text-[var(--tl-date)] transition-colors duration-700 [text-shadow:0_0_3px_var(--tl-halo),0_0_10px_var(--tl-halo)]"
                     >
                       {{ entry.item.event_date }}
                     </span>
@@ -207,7 +209,7 @@
       v-if="stageLabReady && activeStage"
       :stages="stages"
       :active-id="activeStage.id"
-      @preview="previewStageTheme"
+      @preview="previewStage"
       @locate="goToStage"
     />
   </section>
@@ -255,10 +257,11 @@ import {
   type TimelineStage,
   type TimelineStageEntry,
   type TimelineStageGroup,
-  type TimelineStageTheme,
 } from '@/composables/timeline/timelineStages'
 import { useTimelineJourney } from '@/composables/timeline/useTimelineJourney'
 import { BUILT_IN_TIMELINE_STAGES, TIMELINE_MILESTONES } from '@/config/timelineStages'
+
+type StageLook = Pick<TimelineStage, 'scene' | 'theme'>
 
 const instance = getCurrentInstance()
 const global = instance?.appContext.config.globalProperties
@@ -305,12 +308,12 @@ const { markScrollContentPending } = usePageScrollPage()
 
 /** 服务端配置的阶段；没有配置时为空，使用内置阶段 */
 const serverStages = ref<TimelineStage[] | null>(cachedTimeline?.stages ?? null)
-/** 取色工具里正在试的配色，只影响当前页面 */
-const previewThemes = reactive(new Map<string, TimelineStageTheme>())
+/** 取色工具里正在试的场景和配色，只影响当前页面 */
+const stagePreviews = reactive(new Map<string, StageLook>())
 const stages = computed(() =>
   (serverStages.value ?? BUILT_IN_TIMELINE_STAGES).map((stage) => ({
     ...stage,
-    theme: previewThemes.get(stage.id) ?? stage.theme,
+    ...stagePreviews.get(stage.id),
   })),
 )
 const stageGroups = computed(() =>
@@ -388,9 +391,9 @@ const TimelineStageLab =
     : null
 const stageLabReady = ref(false)
 
-function previewStageTheme(id: string, theme: TimelineStageTheme | null) {
-  if (theme) previewThemes.set(id, theme)
-  else previewThemes.delete(id)
+function previewStage(id: string, look: StageLook | null) {
+  if (look) stagePreviews.set(id, look)
+  else stagePreviews.delete(id)
 }
 
 function getScrollMetrics() {

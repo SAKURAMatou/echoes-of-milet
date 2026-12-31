@@ -1,0 +1,259 @@
+import { onBeforeUnmount, onMounted, type Ref } from 'vue'
+
+import { usePageScroll } from '@/composables/page-scroll'
+import type { TimelineSceneId } from '@/config/timelineScenes'
+import type { PaintedScene } from './scenes'
+import type { TimelineStageTheme } from './timelineStages'
+
+export interface TimelineSceneTarget {
+  /** 阶段编号，变化时交叉淡入 */
+  key: string
+  scene: TimelineSceneId | null
+  theme: TimelineStageTheme
+}
+
+/** 画面交叉淡入的时间，与底色、文字的过渡一致 */
+const FADE_MS = 700
+/** 远景横移一个来回对应的滚动距离 */
+const PAN_PERIOD = 9000
+/** 一帧超过这个时间算慢。省电模式固定 30 帧（33ms），不能算进来 */
+const SLOW_FRAME_MS = 42
+const MAX_SLOW_FRAMES = 24
+
+interface Slot {
+  root: HTMLElement
+  back: HTMLCanvasElement
+  way: HTMLCanvasElement
+  front: HTMLCanvasElement
+  painted: PaintedScene | null
+}
+
+/**
+ * 在固定的背景里画阶段场景。两组画布轮流使用：新阶段画在空闲的一组上再淡入，
+ * 旧的一组等淡入结束后隐藏。滚动时只重画路面这一层，远景和前景不动。
+ */
+export function useTimelineScene(root: Ref<HTMLElement | null>, target: () => TimelineSceneTarget) {
+  const pageScroll = usePageScroll()
+  let paint: typeof import('./scenes').createTimelineScene | null = null
+  let slots: Slot[] = []
+  let current: Slot | null = null
+  /** 正在显示或正在画的阶段 */
+  let currentKey: string | null = null
+  /** 已经显示出来的阶段 */
+  let shownKey: string | null = null
+  let showRound = 0
+  let size = { width: 0, height: 0 }
+  let retireTimer = 0
+  let resizeObserver: ResizeObserver | null = null
+  let unsubscribe: (() => void) | null = null
+  let idleHandle = 0
+  let disposed = false
+  /** 设备跟不上时路面不再跟着滚动，只保留静止的画面 */
+  let still = false
+  let stillAt = 0
+  let slowFrames = 0
+  let paceHandle = 0
+
+  const travel = () => (still ? stillAt : pageScroll.state.top)
+
+  function createSlot(): Slot {
+    const element = document.createElement('div')
+    element.className = 'timeline-scene__slot'
+    const canvases = ['back', 'way', 'front'].map((name) => {
+      const canvas = document.createElement('canvas')
+      canvas.className = `timeline-scene__${name}`
+      element.append(canvas)
+      return canvas
+    })
+    root.value?.append(element)
+    return {
+      root: element,
+      back: canvases[0],
+      way: canvases[1],
+      front: canvases[2],
+      painted: null,
+    }
+  }
+
+  function fit(canvas: HTMLCanvasElement, width: number, height: number, ratio: number) {
+    canvas.width = Math.round(width * ratio)
+    canvas.height = Math.round(height * ratio)
+    canvas.style.width = `${width}px`
+    const ctx = canvas.getContext('2d')
+    ctx?.setTransform(ratio, 0, 0, ratio, 0, 0)
+    return ctx
+  }
+
+  /**
+   * 画好一组画布的几个步骤。远景和前景只在换阶段、改配色、改尺寸时画；换阶段时分几帧完成，
+   * 避免滚动中卡一下。
+   */
+  function paintSteps(slot: Slot, scene: TimelineSceneId, theme: TimelineStageTheme) {
+    const { width, height } = size
+    const pixelRatio = window.devicePixelRatio || 1
+    const sharp = Math.min(pixelRatio, 1.5)
+    let painted: PaintedScene
+    return [
+      () => {
+        painted = paint!(scene, theme, width, height)
+      },
+      () => {
+        const ctx = fit(slot.back, painted.backWidth, height, sharp)
+        if (ctx) painted.paintBack(ctx)
+      },
+      () => {
+        const ctx = fit(slot.front, width, height, sharp)
+        if (ctx) painted.paintFront?.(ctx)
+      },
+      () => {
+        // 路面每帧重画，手机上用 1 倍分辨率换流畅
+        fit(slot.way, width, height, width < 600 ? 1 : sharp)
+        slot.painted = painted
+        paintWay(slot)
+      },
+    ]
+  }
+
+  function paintWay(slot: Slot) {
+    const { painted, way, back } = slot
+    const ctx = way.getContext('2d')
+    if (!painted || !ctx) return
+    ctx.clearRect(0, 0, size.width, size.height)
+    painted.paintWay(ctx, travel())
+    const spare = painted.backWidth - size.width
+    if (spare > 0) {
+      const phase = (1 - Math.cos((travel() / PAN_PERIOD) * 2 * Math.PI)) / 2
+      back.style.transform = `translate3d(${(-spare * phase).toFixed(1)}px, 0, 0)`
+    } else {
+      back.style.transform = ''
+    }
+  }
+
+  function retire(slot: Slot) {
+    slot.root.classList.remove('is-active', 'is-leaving')
+    slot.painted = null
+  }
+
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
+  async function show() {
+    if (disposed || !paint || !root.value || !size.width) return
+    const next = target()
+    if (next.key === currentKey) return
+    currentKey = next.key
+    showRound += 1
+    const round = showRound
+    window.clearTimeout(retireTimer)
+    const previous = current
+    slots.filter((slot) => slot !== previous).forEach(retire)
+
+    if (!next.scene) {
+      current = null
+      previous?.root.classList.remove('is-active')
+      if (previous) retire(previous)
+      return
+    }
+    let slot = slots.find((item) => item !== previous)
+    if (!slot) {
+      slot = createSlot()
+      slots.push(slot)
+    }
+    for (const step of paintSteps(slot, next.scene, next.theme)) {
+      step()
+      await nextFrame()
+      // 画到一半又换了阶段或离开了页面
+      if (disposed || round !== showRound) return
+    }
+    previous?.root.classList.add('is-leaving')
+    slot.root.classList.add('is-active')
+    current = slot
+    shownKey = next.key
+    retireTimer = window.setTimeout(() => previous && retire(previous), FADE_MS)
+  }
+
+  /** 配色、场景或尺寸变了，原地重画，不做淡入 */
+  function repaint() {
+    if (disposed) return
+    const { key, scene, theme } = target()
+    if (current && scene && key === shownKey && key === currentKey) {
+      paintSteps(current, scene, theme).forEach((step) => step())
+      return
+    }
+    currentKey = null
+    void show()
+  }
+
+  function measure() {
+    const element = root.value
+    if (!element) return
+    const width = element.clientWidth
+    const height = element.clientHeight
+    if (width === size.width && height === size.height) return
+    size = { width, height }
+    if (width && height) repaint()
+  }
+
+  /**
+   * 重画之后多久才到下一帧。不能用两次滚动的间隔来判断：慢慢拖动或滚轮一格一格滚时，
+   * 间隔本来就长。
+   */
+  function watchPace() {
+    if (paceHandle) return
+    const paintedAt = performance.now()
+    paceHandle = requestAnimationFrame(() => {
+      paceHandle = 0
+      const cost = performance.now() - paintedAt
+      // 切到后台再回来会隔很久，不算
+      if (cost > 1000) return
+      slowFrames = Math.max(0, slowFrames + (cost > SLOW_FRAME_MS ? 1 : -1))
+      if (slowFrames < MAX_SLOW_FRAMES || still) return
+      stillAt = travel()
+      still = true
+    })
+  }
+
+  function onFrame() {
+    if (still) return
+    const visible = slots.filter((slot) => slot.painted)
+    if (!visible.length) return
+    watchPace()
+    visible.forEach(paintWay)
+  }
+
+  async function start() {
+    const scenes = await import('./scenes')
+    if (disposed) return
+    paint = scenes.createTimelineScene
+    measure()
+    if (typeof ResizeObserver !== 'undefined' && root.value) {
+      resizeObserver = new ResizeObserver(measure)
+      resizeObserver.observe(root.value)
+    }
+    unsubscribe = pageScroll.subscribeScrollFrame(onFrame)
+    void show()
+  }
+
+  onMounted(() => {
+    still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // 底色已经由首屏给出，画面等浏览器空闲再画，不和正文抢资源
+    if ('requestIdleCallback' in window) {
+      idleHandle = window.requestIdleCallback(() => void start(), { timeout: 1200 })
+    } else {
+      idleHandle = globalThis.setTimeout(() => void start(), 200) as unknown as number
+    }
+  })
+
+  onBeforeUnmount(() => {
+    disposed = true
+    if ('cancelIdleCallback' in window) window.cancelIdleCallback(idleHandle)
+    else globalThis.clearTimeout(idleHandle)
+    cancelAnimationFrame(paceHandle)
+    window.clearTimeout(retireTimer)
+    resizeObserver?.disconnect()
+    unsubscribe?.()
+    slots = []
+    current = null
+  })
+
+  return { show: () => void show(), repaint }
+}

@@ -4,7 +4,11 @@
     class="stage-rail sticky top-0 z-30 border-b border-white/70 bg-white/95 px-4 backdrop-blur-md max-md:top-16 sm:px-6 md:px-8"
     :aria-label="lang === 'jp' ? '時期を選ぶ' : '选择阶段'"
   >
-    <p class="flex items-baseline justify-between gap-3 pt-2 text-xs md:hidden" aria-hidden="true">
+    <p
+      class="flex items-baseline justify-between gap-3 pt-2 text-xs"
+      :class="{ 'md:hidden': !crowded }"
+      aria-hidden="true"
+    >
       <span class="truncate font-display text-base font-semibold text-echo-ink">{{
         stages[activePosition]?.title[lang]
       }}</span>
@@ -16,7 +20,8 @@
       <li
         v-for="(stage, index) in stages"
         :key="stage.id"
-        class="min-w-0 md:min-w-[5.6rem]"
+        class="min-w-0"
+        :class="{ 'md:min-w-[5.6rem]': !crowded }"
         :style="{ flex: `${weights[index].toFixed(2)} 1 0` }"
       >
         <button
@@ -30,6 +35,7 @@
         >
           <span class="stage-rail__bar" aria-hidden="true"></span>
           <span
+            v-if="!crowded"
             class="hidden truncate text-[0.7rem] font-semibold leading-4 md:block"
             :class="index === activePosition ? 'text-echo-ink' : 'text-echo-muted'"
             aria-hidden="true"
@@ -51,6 +57,9 @@ import {
   type TimelineStage,
 } from '@/composables/timeline/timelineStages'
 
+/** 内容区最窄约 750px，每段名称至少 90px */
+const MAX_NAMED_STAGES = 8
+
 const props = defineProps<{
   /** 从旧到新 */
   stages: TimelineStage[]
@@ -60,6 +69,9 @@ const props = defineProps<{
 }>()
 
 defineEmits<{ select: [id: string] }>()
+
+/** 阶段多到放不下名称时，宽屏也用窄屏的排法：上面一行写当前阶段，下面只有色段 */
+const crowded = computed(() => props.stages.length > MAX_NAMED_STAGES)
 
 const weights = computed(() => stageWeights(props.stages, props.today))
 const activePosition = computed(() =>

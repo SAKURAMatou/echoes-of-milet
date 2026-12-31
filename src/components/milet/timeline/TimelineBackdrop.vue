@@ -9,18 +9,21 @@
         :class="{ 'is-active': layer.id === activeId }"
         :style="{ background: stageBackground(layer.theme) }"
       ></div>
+      <!-- 场景只在浏览器里画，画好之前和没有场景的阶段显示上面的渐变 -->
+      <div ref="sceneEl" class="timeline-scene"></div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import {
   DEFAULT_STAGE_THEME,
   stageBackground,
   type TimelineStage,
 } from '@/composables/timeline/timelineStages'
+import { useTimelineScene } from '@/composables/timeline/useTimelineScene'
 
 const props = defineProps<{
   stages: TimelineStage[]
@@ -29,11 +32,23 @@ const props = defineProps<{
 }>()
 
 const layers = computed(() => [
-  { id: '', theme: DEFAULT_STAGE_THEME },
-  ...props.stages.map(({ id, theme }) => ({ id, theme })),
+  { id: '', theme: DEFAULT_STAGE_THEME, scene: null },
+  ...props.stages.map(({ id, theme, scene }) => ({ id, theme, scene })),
 ])
-const theme = computed(
-  () => layers.value.find((layer) => layer.id === props.activeId)?.theme ?? DEFAULT_STAGE_THEME,
+const active = computed(
+  () => layers.value.find((layer) => layer.id === props.activeId) ?? layers.value[0],
+)
+const theme = computed(() => active.value.theme)
+
+const sceneEl = ref<HTMLElement | null>(null)
+const { show, repaint } = useTimelineScene(sceneEl, () => ({
+  key: active.value.id,
+  scene: active.value.scene,
+  theme: active.value.theme,
+}))
+watch(
+  () => [active.value.id, active.value.scene, active.value.theme] as const,
+  ([id], [previousId]) => (id === previousId ? repaint() : show()),
 )
 </script>
 
@@ -55,8 +70,44 @@ const theme = computed(
   opacity: 1;
 }
 
+/* 手机地址栏收起时视口会变高，场景按最高的情况画，避免滚动中反复重画 */
+.timeline-scene {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100%;
+  height: 100lvh;
+}
+
+.timeline-scene :deep(.timeline-scene__slot) {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.timeline-scene :deep(.timeline-scene__slot.is-active) {
+  z-index: 1;
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 700ms var(--echo-ease-standard);
+}
+
+/* 旧画面在新画面下面保持不动，淡入过程中不会透出底色 */
+.timeline-scene :deep(.timeline-scene__slot.is-leaving) {
+  z-index: 0;
+}
+
+.timeline-scene :deep(canvas) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .timeline-backdrop,
+  .timeline-scene :deep(.timeline-scene__slot),
   .timeline-backdrop__layer {
     transition: none;
   }

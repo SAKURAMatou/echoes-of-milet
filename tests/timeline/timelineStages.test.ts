@@ -15,6 +15,7 @@ import {
   TEXT_CONTRAST,
   type TimelineStage,
 } from '@/composables/timeline/timelineStages'
+import { TIMELINE_SCENE_THEMES } from '@/config/timelineScenes'
 import { BUILT_IN_TIMELINE_STAGES, TIMELINE_MILESTONES } from '@/config/timelineStages'
 
 const theme = DEFAULT_STAGE_THEME
@@ -22,6 +23,7 @@ const stage = (id: string, start: string): TimelineStage => ({
   id,
   start,
   title: { zh: id, jp: id },
+  scene: null,
   theme,
 })
 const item = (event_date: string) =>
@@ -69,6 +71,23 @@ test('服务端阶段：丢弃无效的，排序，缺一种语言时用另一�
   for (const empty of [undefined, null, {}, [], [{ id: 'x' }]]) {
     assert.equal(normalizeTimelineStages(empty), null)
   }
+})
+
+test('服务端场景：没有单独配色时用场景配套的颜色，不认识的场景退回底色', () => {
+  const base = { start: '2019-03-06', title: { zh: 'a' } }
+  const stages = normalizeTimelineStages([
+    { ...base, id: 'paired', scene: 'coast' },
+    { ...base, id: 'custom', scene: 'coast', theme },
+    { ...base, id: 'unknown', scene: 'desert' },
+  ])
+  assert.deepEqual(
+    stages?.map(({ id, scene, theme: colors }) => [id, scene, colors]),
+    [
+      ['paired', 'coast', TIMELINE_SCENE_THEMES.coast],
+      ['custom', 'coast', theme],
+      ['unknown', null, DEFAULT_STAGE_THEME],
+    ],
+  )
 })
 
 test('服务端配色：只接受 #rrggbb；看不清的文字换成可读的颜色', () => {

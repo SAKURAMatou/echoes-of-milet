@@ -9,14 +9,14 @@ export interface Oklab {
   b: number
 }
 
-type Rgb = [number, number, number]
+export type Rgb = readonly [number, number, number]
 
 export const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i
 
-const toLinear = (value: number) =>
+export const toLinear = (value: number) =>
   value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
 
-const toGamma = (value: number) =>
+export const toGamma = (value: number) =>
   value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055
 
 /** 各通道 0–1 */
@@ -66,20 +66,21 @@ export function oklchToHex(L: number, chroma: number, hue: number): string {
     const linear = oklabToLinearRgb({ L, a: C * Math.cos(hue), b: C * Math.sin(hue) })
     const displayable = linear.every((value) => value >= -0.0005 && value <= 1.0005)
     if (displayable || C === 0) {
-      return rgbToHex(linear.map((value) => toGamma(Math.min(1, Math.max(0, value)))) as Rgb)
+      return rgbToHex(
+        linear.map((value) => toGamma(Math.min(1, Math.max(0, value)))) as unknown as Rgb,
+      )
     }
     C = Math.max(0, C - 0.004)
   }
 }
 
-function luminance(hex: string) {
-  const [r, g, b] = hexToRgb(hex)
-  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
-}
+/** WCAG 相对亮度，0–1 */
+export const luminance = ([r, g, b]: Rgb) =>
+  0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
 
 /** WCAG 对比度，1–21 */
 export function contrastRatio(first: string, second: string) {
-  const [dark, light] = [luminance(first), luminance(second)].sort((a, b) => a - b)
+  const [dark, light] = [first, second].map((hex) => luminance(hexToRgb(hex))).sort((a, b) => a - b)
   return (light + 0.05) / (dark + 0.05)
 }
 

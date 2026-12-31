@@ -1,6 +1,6 @@
 <template>
   <!-- 路标：没有时间线记录的作品和演出，比记录卡片轻一级 -->
-  <ol class="space-y-3 py-1">
+  <ol class="space-y-3 py-1 [text-shadow:0_0_3px_var(--tl-halo),0_0_10px_var(--tl-halo)]">
     <li
       v-for="milestone in milestones"
       :key="`${milestone.date}-${milestone.title}`"
