@@ -25,7 +25,7 @@ export { DEFAULT_TIMELINE_SCENE }
 
 /** 只有管理端显示 */
 const descriptions: Record<TimelineSceneId, string> = {
-  default: '原野上的路，适合还没想好画面的阶段',
+  default: '清晨的日式街道，适合还没想好画面的阶段',
   'fog-forest': '深色树林，远处一点微光',
   coast: '一侧是海，一侧是山崖，半晴半雨',
   viaduct: '夜色里的高架路，远处群山',
