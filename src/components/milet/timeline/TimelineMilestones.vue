@@ -3,7 +3,7 @@
   <ol class="space-y-3 py-1 [text-shadow:0_0_3px_var(--tl-halo),0_0_10px_var(--tl-halo)]">
     <li
       v-for="milestone in milestones"
-      :key="`${milestone.date}-${milestone.title}`"
+      :key="`${milestone.date}-${milestone.title.zh}`"
       class="relative pl-12 text-sm leading-6 md:grid md:grid-cols-2 md:gap-x-16 md:pl-0"
     >
       <i
@@ -26,9 +26,9 @@
             params: { lang: lang === 'jp' ? 'ja' : 'zh', slug: milestone.slug },
           }"
         >
-          {{ milestone.title }}
+          {{ milestone.title[lang] }}
         </RouterLink>
-        <span v-else class="font-semibold">{{ milestone.title }}</span>
+        <span v-else class="font-semibold">{{ milestone.title[lang] }}</span>
         <span class="ml-2 text-xs text-[var(--tl-date)] transition-colors duration-700">{{
           kindLabels[lang][milestone.kind]
         }}</span>
@@ -48,7 +48,7 @@ defineProps<{
 }>()
 
 const kindLabels: Record<SupportedLang, Record<TimelineMilestone['kind'], string>> = {
-  zh: { album: '专辑', single: '单曲 / EP', live: '演出' },
-  jp: { album: 'アルバム', single: 'シングル / EP', live: 'ライブ' },
+  zh: { album: '专辑', single: '单曲 / EP', video: '演出影像', live: '演出' },
+  jp: { album: 'アルバム', single: 'シングル / EP', video: 'ライブ映像', live: 'ライブ' },
 }
 </script>

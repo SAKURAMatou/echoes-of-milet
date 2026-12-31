@@ -25,14 +25,16 @@ export interface TimelineStage {
   theme: TimelineStageTheme
 }
 
-/** 时间线记录之外的路标：站内已有的作品和演出 */
+/** 时间线记录之外的路标：站内已有的作品和演出，由接口整理好，已经去掉时间线写过的 */
 export interface TimelineMilestone {
   date: string
-  kind: 'album' | 'single' | 'live'
-  title: string
+  kind: 'album' | 'single' | 'video' | 'live'
+  title: Record<SupportedLang, string>
   /** 演出档案的 slug */
   slug?: string
 }
+
+const MILESTONE_KINDS: readonly unknown[] = ['album', 'single', 'video', 'live']
 
 export type TimelineStageEntry =
   | { kind: 'item'; item: PublicTimelineItem; index: number }
@@ -95,6 +97,12 @@ function isCalendarDate(value: unknown): value is string {
   return Number.isFinite(time) && new Date(time).toISOString().startsWith(value)
 }
 
+function localizedTitle(input: Record<string, unknown>): Record<SupportedLang, string> | null {
+  const zh = typeof input.zh === 'string' ? input.zh.trim() : ''
+  const jp = typeof input.jp === 'string' ? input.jp.trim() : ''
+  return zh || jp ? { zh: zh || jp, jp: jp || zh } : null
+}
+
 /** 校验服务端下发的阶段列表，按开始日期从早到晚排列；没有可用的阶段时返回 null，由内置配置兜底 */
 export function normalizeTimelineStages(input: unknown): TimelineStage[] | null {
   if (!Array.isArray(input)) return null
@@ -104,15 +112,14 @@ export function normalizeTimelineStages(input: unknown): TimelineStage[] | null 
     if (!isRecord(raw) || !isCalendarDate(raw.start) || !isRecord(raw.title)) continue
     // id 会用在锚点里
     if (typeof raw.id !== 'string' || !/^[\w.-]{1,64}$/.test(raw.id)) continue
-    const zh = typeof raw.title.zh === 'string' ? raw.title.zh.trim() : ''
-    const jp = typeof raw.title.jp === 'string' ? raw.title.jp.trim() : ''
-    if (!zh && !jp) continue
+    const title = localizedTitle(raw.title)
+    if (!title) continue
     // 服务端可能先配了公开端还没有的场景，这时退回底色渐变
     const scene = isTimelineSceneId(raw.scene) ? raw.scene : null
     stages.set(raw.id, {
       id: raw.id,
       start: raw.start,
-      title: { zh: zh || jp, jp: jp || zh },
+      title,
       scene,
       // 没有单独配色时使用场景配套的颜色
       theme:
@@ -123,6 +130,24 @@ export function normalizeTimelineStages(input: unknown): TimelineStage[] | null 
 
   if (!stages.size) return null
   return [...stages.values()].sort((a, b) => a.start.localeCompare(b.start))
+}
+
+/** 校验接口返回的路标，从新到旧排列；没有返回时是空列表，时间线照常显示 */
+export function normalizeTimelineMilestones(input: unknown): TimelineMilestone[] {
+  if (!Array.isArray(input)) return []
+  const milestones: TimelineMilestone[] = []
+  for (const raw of input) {
+    if (!isRecord(raw) || !isCalendarDate(raw.date) || !isRecord(raw.title)) continue
+    const title = localizedTitle(raw.title)
+    if (!title || !MILESTONE_KINDS.includes(raw.kind)) continue
+    milestones.push({
+      date: raw.date,
+      kind: raw.kind as TimelineMilestone['kind'],
+      title,
+      ...(typeof raw.slug === 'string' && raw.slug ? { slug: raw.slug } : {}),
+    })
+  }
+  return milestones.sort((a, b) => b.date.localeCompare(a.date))
 }
 
 /** 时间线允许只写到年或月（例如 2024-08），比较时按当月 1 日 */

@@ -11,12 +11,13 @@ import {
   groupTimelineByStage,
   japanToday,
   normalizeStageTheme,
+  normalizeTimelineMilestones,
   normalizeTimelineStages,
   TEXT_CONTRAST,
   type TimelineStage,
 } from '@/composables/timeline/timelineStages'
 import { TIMELINE_SCENE_THEMES } from '@/config/timelineScenes'
-import { BUILT_IN_TIMELINE_STAGES, TIMELINE_MILESTONES } from '@/config/timelineStages'
+import { BUILT_IN_TIMELINE_STAGES } from '@/config/timelineStages'
 
 const theme = DEFAULT_STAGE_THEME
 const stage = (id: string, start: string): TimelineStage => ({
@@ -26,6 +27,7 @@ const stage = (id: string, start: string): TimelineStage => ({
   scene: null,
   theme,
 })
+const name = (text: string) => ({ zh: text, jp: text })
 const item = (event_date: string) =>
   ({ event_date, timeline_title: event_date }) as PublicTimelineItem
 /** 每组写成“阶段: 记录日期 / *路标日期”，便于比较顺序 */
@@ -112,11 +114,11 @@ test('按阶段分组：从新到旧，路标插在记录之间，没有记录�
     items: [item('2025-04-01'), item('2024-08'), item('2019-03-06')],
     stages: [stage('debut', '2019-03-06'), stage('eyes', '2020-06-03'), stage('5am', '2023-08-30')],
     milestones: [
-      { date: '2024-09-01', kind: 'live' as const, title: 'a' },
-      { date: '2024-07-26', kind: 'single' as const, title: 'b' },
-      { date: '2024-06-05', kind: 'single' as const, title: 'c' },
-      { date: '2020-06-03', kind: 'album' as const, title: 'd' },
-      { date: '2019-03-06', kind: 'single' as const, title: 'e' },
+      { date: '2024-09-01', kind: 'live' as const, title: name('a') },
+      { date: '2024-07-26', kind: 'single' as const, title: name('b') },
+      { date: '2024-06-05', kind: 'single' as const, title: name('c') },
+      { date: '2020-06-03', kind: 'album' as const, title: name('d') },
+      { date: '2019-03-06', kind: 'single' as const, title: name('e') },
     ],
     hasMore: false,
   }
@@ -139,10 +141,22 @@ test('按阶段分组：从新到旧，路标插在记录之间，没有记录�
   assert.deepEqual(groupTimelineByStage({ ...options, items: [] }), [])
 })
 
-test('内置路标从新到旧，都在时间线的空白期内', () => {
-  const dates = TIMELINE_MILESTONES.map(({ date }) => date)
-  assert.deepEqual(dates, [...dates].sort().reverse())
-  assert.ok(dates.every((date) => date >= '2019-03-06' && date < '2024-08-01'))
+test('接口返回的路标：丢掉无效的，补齐语言，从新到旧', () => {
+  assert.deepEqual(normalizeTimelineMilestones(undefined), [])
+  assert.deepEqual(
+    normalizeTimelineMilestones([
+      { date: '2020-06-03', kind: 'album', title: { zh: 'eyes', jp: 'eyes' } },
+      { date: '2023-11-29', kind: 'live', title: { zh: ' 台北 ', jp: '' }, slug: 'live-taipei' },
+      { date: '2022-02-30', kind: 'album', title: name('日期不存在') },
+      { date: '2022-02-22', kind: 'book', title: name('不认识的类型') },
+      { date: '2022-02-22', kind: 'album', title: {} },
+      null,
+    ]),
+    [
+      { date: '2023-11-29', kind: 'live', title: name('台北'), slug: 'live-taipei' },
+      { date: '2020-06-03', kind: 'album', title: name('eyes') },
+    ],
+  )
 })
 
 test('天数按日本日期计算', () => {

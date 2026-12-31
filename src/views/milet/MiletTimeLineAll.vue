@@ -251,15 +251,17 @@ import {
   DEFAULT_STAGE_THEME,
   groupTimelineByStage,
   japanToday,
+  normalizeTimelineMilestones,
   normalizeTimelineStages,
   stageThemeVars,
   stageWallTint,
+  type TimelineMilestone,
   type TimelineStage,
   type TimelineStageEntry,
   type TimelineStageGroup,
 } from '@/composables/timeline/timelineStages'
 import { useTimelineJourney } from '@/composables/timeline/useTimelineJourney'
-import { BUILT_IN_TIMELINE_STAGES, TIMELINE_MILESTONES } from '@/config/timelineStages'
+import { BUILT_IN_TIMELINE_STAGES } from '@/config/timelineStages'
 
 type StageLook = Pick<TimelineStage, 'scene' | 'theme'>
 
@@ -308,6 +310,8 @@ const { markScrollContentPending } = usePageScrollPage()
 
 /** 服务端配置的阶段；没有配置时为空，使用内置阶段 */
 const serverStages = ref<TimelineStage[] | null>(cachedTimeline?.stages ?? null)
+/** 时间线没有写到的作品和演出，随第一页返回 */
+const milestones = ref<TimelineMilestone[]>(cachedTimeline?.milestones ?? [])
 /** 取色工具里正在试的场景和配色，只影响当前页面 */
 const stagePreviews = reactive(new Map<string, StageLook>())
 const stages = computed(() =>
@@ -320,7 +324,7 @@ const stageGroups = computed(() =>
   groupTimelineByStage({
     items: items.value,
     stages: stages.value,
-    milestones: TIMELINE_MILESTONES,
+    milestones: milestones.value,
     // 中途加载失败时 hasMoreData 也会变成 false，但后面其实还有记录
     hasMore: hasMoreData.value || Boolean(timelineError.value),
   }),
@@ -543,10 +547,13 @@ const getData = async (page: number = 1, signal?: AbortSignal) => {
     timelineError.value = ''
     const response = await axiosInstance.get(`${apiRoutes.miletTimeline}/${page}`, { signal })
     if (signal?.aborted) return { data: { zh: [], jp: [] }, hasMore: false }
-    const { data, hasMore, stages: stageConfig } = response.data
+    const { data, hasMore, stages: stageConfig, milestones: milestoneList } = response.data
 
-    // 阶段配置随第一页一起返回，首屏就有正确的颜色
-    if (page === 1) serverStages.value = normalizeTimelineStages(stageConfig)
+    // 阶段配置和路标随第一页一起返回，首屏就有正确的颜色
+    if (page === 1) {
+      serverStages.value = normalizeTimelineStages(stageConfig)
+      milestones.value = normalizeTimelineMilestones(milestoneList)
+    }
 
     // 恢复滚动位置和滚动加载可能同时请求同一页，只追加一次
     if (page > loadedPage.value) {
@@ -586,6 +593,7 @@ async function loadFirstPage() {
         ...displayedData.value,
         hasMore,
         ...(serverStages.value ? { stages: serverStages.value } : {}),
+        milestones: milestones.value,
       }
     } else if (import.meta.env.SSR) {
       // 服务端据此返回 503，浏览器接手时先还原同样的错误提示，再重新请求

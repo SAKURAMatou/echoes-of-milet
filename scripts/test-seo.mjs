@@ -513,6 +513,7 @@ try {
   // Exercise the actual Vue SSR path with deterministic API fixtures, never the network.
   let fail = false
   let timelineStages
+  let timelineMilestones
   axios.get = async (url) => {
     if (fail) throw new Error('fixture unavailable')
     if (url.endsWith('/public-fixture')) {
@@ -573,7 +574,10 @@ try {
         link_url: '',
       })
       const data = { zh: [event(1, 'zh'), event(2, 'zh')], jp: [event(1, 'jp')], maxPageSize: 2 }
-      return { code: 200, data: { data, hasMore: true, stages: timelineStages } }
+      return {
+        code: 200,
+        data: { data, hasMore: true, stages: timelineStages, milestones: timelineMilestones },
+      }
     }
     if (url.includes('/piclist/'))
       return {
@@ -736,12 +740,25 @@ try {
         },
       },
     ]
+    timelineMilestones = [
+      {
+        date: '2026-10-01',
+        kind: 'live',
+        title: { zh: '服务端路标', jp: 'サーバーの道しるべ' },
+        slug: 'fixture-live',
+      },
+    ]
     const staged = await render('/ja/milet/timeline')
     assert.match(staged.appHtml, /--tl-bg:#0c2416/)
     assert.match(staged.appHtml, /data-timeline-stage="fixture-stage"/)
     assert.ok(staged.appHtml.includes('サーバーの時期'))
     assert.deepEqual(staged.initialState.miletTimelineData.stages, timelineStages)
+    // 路标由接口返回，首屏 HTML 里就有，并链接到演出详情
+    assert.ok(staged.appHtml.includes('サーバーの道しるべ'))
+    assert.match(staged.appHtml, /href="\/ja\/milet\/live\/fixture-live"/)
+    assert.deepEqual(staged.initialState.miletTimelineData.milestones, timelineMilestones)
     timelineStages = undefined
+    timelineMilestones = undefined
   } finally {
     Date.now = realNow
   }
