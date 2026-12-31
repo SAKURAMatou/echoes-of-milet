@@ -39,7 +39,7 @@ export const isTimelineSceneId = (value: unknown): value is TimelineSceneId =>
 
 /** 每个场景配套的颜色。场景也能配别的颜色，画面会跟着变，文字始终保持可读 */
 export const TIMELINE_SCENE_THEMES: Record<TimelineSceneId, TimelineStageTheme> = {
-  // 小城的街道
+  // 电车经过的街道
   default: {
     mode: 'light',
     bg: ['#cfe2ee', '#f6f1e6', '#c8d1d3'],

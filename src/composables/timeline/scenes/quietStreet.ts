@@ -18,9 +18,18 @@ type Ctx = CanvasRenderingContext2D
 type Spot = Point & { scale: number }
 
 /**
- * 默认背景：小城的街道。瓦屋顶的住家、挂着暖帘的小店、电线杆和自动贩卖机，都是哪里都有的
- * 日常景色，不画某个时期特有的东西；颜色以阶段的底色为主，换成任何配色都协调。
+ * 默认背景：电车经过的小城街道。左边是隔着空地的住家和小店，右边沿路是电车轨道，
+ * 房子只占一边，天空是敞开的。都是哪里都有的日常景色，不画某个时期特有的东西；
+ * 颜色以阶段的底色为主，换成任何配色都协调。
  */
+/** 轨道和电车的横向位置，以半个路宽计 */
+const TRACK = 2.2
+const TRAIN = { inner: 1.72, outer: 2.7, car: 3.7, cars: 2, roof: 0.96 }
+/** 电车每隔多远一班；比路面快一倍，往下滚动时从身边驶过，开向远处 */
+const HEADWAY = 27
+/** 平交道每隔多远一处，路口有多宽 */
+const CROSSING = { step: 13, length: 1.05 }
+
 export const quietStreet: SceneDefinition = {
   shape: { horizon: 0.44, halfWidth: 0.31, bend: 2.1, wavelength: 46 },
   create(road, tones) {
@@ -47,52 +56,94 @@ export const quietStreet: SceneDefinition = {
       tones.ramp(mix(tones.axis, bottom, 0.3), middle),
     ]
     const steel = shades('#8d979b', 0.6)
+    // 深色阶段车身压暗，亮着的车窗才跳得出来
+    const body = tones.ramp(
+      mix(mix(tones.axis, bottom, dark ? 0.68 : 0.25), white, dark ? 0 : 0.2),
+      middle,
+    )
+    const cream = shades('#f6eeda', dark ? 0.22 : 0.8)
+    const under = shades('#7d8588', dark ? 0.12 : 0.5)
+    const signal = tones.ramp(mix(rgb('#d9604f'), bottom, 0.1), middle)
     const orange = shades('#e3a67c', dark ? 0.5 : 0.7)
 
-    /** 门口的盆栽 */
-    const pots = Array.from({ length: 5 }, (_, depth) =>
-      [1, 2, 3].map((seed) =>
-        sprite(120, 130, (ctx) => {
-          const haze = depth / 5
-          const shade = (color: Rgb) => css(tone(mix(color, middle, haze)))
-          const line = css(tones.line(mix(ink, middle, 0.08 + haze * 0.7)), 0.85)
-          const leaf = mix(bottom, rgb('#7fa287'), dark ? 0.35 : 0.7)
-          ctx.lineCap = 'round'
-          for (let index = 0; index < 26; index += 1) {
-            const key = seed * 50 + index
-            const angle = random(key) * Math.PI * 2
-            const spread = Math.sqrt(random(key + 9)) * 36
-            ctx.fillStyle = shade(index % 3 ? leaf : mix(leaf, white, 0.3))
-            ctx.beginPath()
-            ctx.ellipse(
-              60 + Math.cos(angle) * spread,
-              54 + Math.sin(angle) * spread * 0.9,
-              11,
-              7,
-              angle,
-              0,
-              7,
-            )
-            ctx.fill()
-          }
-          // 绣球或小花
-          const petal = mix(
-            rgb(['#b9a5d8', '#f0b8b0', '#f4dc9a'][seed - 1]),
-            bottom,
-            dark ? 0.5 : 0.1,
+    /** 一团枝叶：先铺叶子，再点花，最后绕着勾一圈 */
+    const foliage = (
+      ctx: Ctx,
+      haze: number,
+      seed: number,
+      shape: { x: number; y: number; rx: number; ry: number; leaves: number; size: number },
+      petals: { color: string; count: number; size: number } | null,
+    ) => {
+      const { x, y, rx, ry, leaves, size } = shape
+      const shade = (color: Rgb) => css(tone(mix(color, middle, haze)))
+      const line = css(tones.line(mix(ink, middle, 0.08 + haze * 0.7)), 0.85)
+      const leaf = mix(bottom, rgb('#7fa287'), dark ? 0.35 : 0.7)
+      ctx.lineCap = 'round'
+      for (let index = 0; index < leaves; index += 1) {
+        const key = seed * 50 + index
+        const angle = random(key) * Math.PI * 2
+        const spread = Math.sqrt(random(key + 9))
+        ctx.fillStyle = shade(index % 3 ? leaf : mix(leaf, white, 0.3))
+        ctx.beginPath()
+        ctx.ellipse(
+          x + Math.cos(angle) * spread * rx,
+          y + Math.sin(angle) * spread * ry,
+          size,
+          size * 0.64,
+          angle,
+          0,
+          7,
+        )
+        ctx.fill()
+      }
+      if (petals) {
+        const petal = shade(mix(rgb(petals.color), bottom, dark ? 0.5 : 0.1))
+        for (let index = 0; index < petals.count; index += 1) {
+          ctx.fillStyle = petal
+          ctx.beginPath()
+          ctx.arc(
+            x + (random(seed * 70 + index) - 0.5) * rx * 1.8,
+            y + (random(seed * 80 + index) - 0.5) * ry * 1.6,
+            petals.size,
+            0,
+            7,
           )
-          for (let index = 0; index < 7; index += 1) {
-            const x = 60 + (random(seed * 70 + index) - 0.5) * 66
-            const y = 50 + (random(seed * 80 + index) - 0.5) * 52
-            ctx.fillStyle = shade(petal)
-            ctx.beginPath()
-            ctx.arc(x, y, 8, 0, 7)
-            ctx.fill()
-            ctx.strokeStyle = line
-            ctx.lineWidth = 1.4
-            ctx.stroke()
-          }
-          ctx.fillStyle = shade(mix(rgb('#c08a6c'), bottom, dark ? 0.6 : 0.25))
+          ctx.fill()
+          ctx.strokeStyle = line
+          ctx.lineWidth = 1.4
+          ctx.stroke()
+        }
+      }
+      ctx.strokeStyle = line
+      ctx.lineWidth = 1.8
+      ctx.beginPath()
+      const lobes = 16
+      for (let index = 0; index < lobes; index += 1) {
+        const angle = (index / lobes) * Math.PI * 2
+        const edge = (turn: number, reach: number): [number, number] => [
+          x + Math.cos(angle + turn) * (rx + size * reach),
+          y + Math.sin(angle + turn) * (ry + size * reach * 0.8),
+        ]
+        ctx.moveTo(...edge(0, 0))
+        ctx.quadraticCurveTo(...edge(0.16, 1.25), ...edge(0.36, 0.2))
+      }
+      ctx.stroke()
+    }
+    const HAZES = [0, 0.2, 0.4, 0.6, 0.8]
+    /** 门口的盆栽 */
+    const pots = HAZES.map((haze) =>
+      ['#b9a5d8', '#f0b8b0', '#f4dc9a'].map((color, seed) =>
+        sprite(120, 130, (ctx) => {
+          foliage(
+            ctx,
+            haze,
+            seed + 1,
+            { x: 60, y: 54, rx: 36, ry: 33, leaves: 26, size: 11 },
+            { color, count: 7, size: 8 },
+          )
+          ctx.fillStyle = css(
+            tone(mix(mix(rgb('#c08a6c'), bottom, dark ? 0.6 : 0.25), middle, haze)),
+          )
           ctx.beginPath()
           ctx.moveTo(36, 88)
           ctx.lineTo(84, 88)
@@ -100,22 +151,52 @@ export const quietStreet: SceneDefinition = {
           ctx.lineTo(43, 128)
           ctx.closePath()
           ctx.fill()
-          ctx.strokeStyle = line
           ctx.lineWidth = 2.4
           ctx.stroke()
-          ctx.lineWidth = 1.7
-          ctx.beginPath()
-          for (let index = 0; index < 16; index += 1) {
-            const angle = (index / 16) * Math.PI * 2
-            ctx.moveTo(60 + Math.cos(angle) * 36, 53 + Math.sin(angle) * 33)
-            ctx.quadraticCurveTo(
-              60 + Math.cos(angle + 0.16) * 50,
-              53 + Math.sin(angle + 0.16) * 45,
-              60 + Math.cos(angle + 0.36) * 38,
-              53 + Math.sin(angle + 0.36) * 35,
-            )
+        }),
+      ),
+    )
+    /** 轨道边的绣球花丛 */
+    const bushes = HAZES.map((haze) =>
+      ['#a9b4e0', '#c3a9da', '#e8b9c8'].map((color, seed) =>
+        sprite(190, 120, (ctx) =>
+          foliage(
+            ctx,
+            haze,
+            seed + 5,
+            { x: 95, y: 64, rx: 74, ry: 42, leaves: 60, size: 13 },
+            { color, count: 11, size: 12 },
+          ),
+        ),
+      ),
+    )
+    /** 空地上的树 */
+    const trees = HAZES.map((haze) =>
+      [1, 2].map((seed) =>
+        sprite(230, 300, (ctx) => {
+          ctx.lineCap = 'round'
+          for (const [color, weight] of [
+            [css(tones.line(mix(ink, middle, 0.08 + haze * 0.7)), 0.85), 17],
+            [css(tone(mix(mix(rgb('#a98c74'), bottom, dark ? 0.6 : 0.3), middle, haze))), 12],
+          ] as const) {
+            ctx.strokeStyle = color
+            ctx.lineWidth = weight
+            ctx.beginPath()
+            ctx.moveTo(113, 296)
+            ctx.quadraticCurveTo(120, 240, 114, 170)
+            ctx.moveTo(116, 236)
+            ctx.quadraticCurveTo(128, 214, 150, 196)
+            ctx.stroke()
           }
-          ctx.stroke()
+          const crown = { rx: 84, ry: 74, leaves: 110, size: 17 }
+          foliage(ctx, haze, seed + 11, { x: 114, y: 112, ...crown }, null)
+          foliage(
+            ctx,
+            haze,
+            seed + 17,
+            { x: 92 + seed * 14, y: 104, rx: 42, ry: 32, leaves: 16, size: 13 },
+            null,
+          )
         }),
       ),
     )
@@ -352,6 +433,76 @@ export const quietStreet: SceneDefinition = {
           ctx.lineJoin = 'round'
         }
 
+        // 路两边的草地、轨道的碎石和枕木
+        const grass = tone(mix(bottom, rgb('#93b48e'), dark ? 0.22 : 0.56))
+        const lawn = roadFill(ctx, road, tones, grass, mix(middle, bottom, dark ? 0.12 : 0.3))
+        strip(ctx, view, -34, -1.3, lawn)
+        strip(ctx, view, 1.3, 34, lawn)
+        // 草地上一丛丛的草，近处的夹着小花
+        const blades = new Path2D()
+        const buds = new Path2D()
+        view.along(0.24, 0.9, 7, (depth, index) => {
+          const left = random(index + 70) < 0.3
+          const reach = random(index + 80)
+          const foot = at(depth, left ? -1.7 - 2.6 * reach : 3.05 + 5.5 * reach * reach)
+          const h = ground * (0.045 + 0.04 * random(index + 90)) * foot.scale
+          for (let blade = -2; blade <= 2; blade += 1) {
+            const x = foot.x + blade * h * 0.2
+            blades.moveTo(x, foot.y)
+            blades.quadraticCurveTo(
+              x,
+              foot.y - h * 0.6,
+              x + blade * h * 0.22,
+              foot.y - h * (1 - 0.13 * Math.abs(blade)),
+            )
+          }
+          if (index % 3 || depth > 5) return
+          const size = Math.max(1, h * 0.12)
+          buds.moveTo(foot.x + h * 0.5, foot.y - h * 0.95)
+          buds.arc(foot.x + h * 0.5 - size, foot.y - h * 0.95, size, 0, 7)
+          buds.moveTo(foot.x - h * 0.3, foot.y - h * 1.1)
+          buds.arc(foot.x - h * 0.3 - size, foot.y - h * 1.1, size, 0, 7)
+        })
+        ctx.lineCap = 'round'
+        ctx.lineWidth = 1.5
+        ctx.strokeStyle = css(ink, 0.4)
+        ctx.stroke(blades)
+        ctx.fillStyle = css(tone(mix(rgb('#f4dc9a'), bottom, dark ? 0.5 : 0.1)))
+        ctx.fill(buds)
+        const gravel = tone(mix(bottom, rgb('#c9bba8'), dark ? 0.16 : 0.55))
+        strip(ctx, view, TRACK - 0.62, TRACK + 0.62, roadFill(ctx, road, tones, gravel, middle))
+        ctx.fillStyle = css(tone(mix(bottom, rgb('#a08a78'), dark ? 0.2 : 0.55)))
+        ctx.beginPath()
+        view.along(0.21, 0.9, 7, (depth, index) => {
+          const slip = 0.03 * random(index + 7)
+          const [a, b, c, d] = [
+            at(depth, TRACK - 0.42 - slip),
+            at(depth, TRACK + 0.42 + slip),
+            at(depth + 0.085, TRACK + 0.42),
+            at(depth + 0.085, TRACK - 0.42),
+          ]
+          ctx.moveTo(a.x, a.y)
+          for (const p of [b, c, d]) ctx.lineTo(p.x, p.y)
+        })
+        ctx.fill()
+        // 平交道：一条小路横穿过去
+        view.along(CROSSING.step, -CROSSING.length, 20, (depth) => {
+          const near = Math.max(0.6, depth)
+          const end = depth + CROSSING.length
+          if (end <= near) return
+          const color = css(tone(mix(mix(bottom, rgb('#b5b6b4'), dark ? 0.1 : 0.45), middle, 0.2)))
+          fill(ctx, [at(near, 1.2), at(near, 14), at(end, 14), at(end, 1.2)], color)
+          penFor(near, 2.2, 1)
+          ctx.beginPath()
+          rule(ctx, at(near, 1.34), at(near, 5), 3)
+          rule(ctx, at(end, 1.34), at(end, 5), 4)
+          ctx.stroke()
+        })
+        for (const side of [TRACK - 0.25, TRACK + 0.25]) {
+          strip(ctx, view, side - 0.036, side + 0.024, css(ink, 0.75))
+          strip(ctx, view, side - 0.02, side + 0.024, steel[2])
+        }
+
         // 路面：两侧是带盖板的水沟，白线外面走人
         strip(ctx, view, -1.32, 1.32, roadFill(ctx, road, tones, mix(bottom, white, 0.4), middle))
         const asphalt = tone(mix(mix(bottom, middle, 0.25), rgb('#aeb2b6'), dark ? 0.12 : 0.4))
@@ -382,7 +533,7 @@ export const quietStreet: SceneDefinition = {
           }
           row(depth + 2.5, depth + 2.72, -0.76, -0.02)
           // 一条条贴上去，每条按两端的位置倾斜，弯道上也不会断开
-          const rows = 14
+          const rows = 30
           const slice = stop.height / rows
           for (let index = 0; index < rows; index += 1) {
             const from = depth + (2.1 * index) / rows
@@ -427,20 +578,19 @@ export const quietStreet: SceneDefinition = {
         })
 
         /** 一栋房子：0 是带围墙的住家，1 是小店，2 是平房 */
-        const house = (depth: number, side: number, key: number) => {
-          const kind = [0, 1, 0, 2, 1][Math.floor(random(key + 7) * 5)]
+        const house = (depth: number, side: number, key: number, kind: number, setback = 0) => {
           const length = 2.15 + 0.35 * random(key + 1)
-          const inner = side * (kind === 0 ? 1.72 : 1.42)
+          const inner = side * (setback || (kind === 0 ? 1.74 : 1.46))
           const outer = inner + side * 1.7
           const crown = inner + side * 0.85
-          const eave = kind === 2 ? 0.82 : 1.22 + 0.24 * random(key + 3)
-          const peak = eave + 0.36
+          const eave = kind === 2 ? 0.76 : 1.14 + 0.1 * random(key + 3)
+          const peak = eave + 0.3
           const near = Math.max(0.42, depth)
           const end = depth + length
           if (end <= near + 0.05) return
           const tint = hazeIndex(near, 7, 16)
           const material = Math.floor(random(key + 5) * 3)
-          const detailed = near < 9
+          const detailed = near < 8
           /** 沿街立面上的位置，u 是 0（近）到 1（远），按整栋房子算，走近时窗户不会滑动 */
           const face = (u: number, lift: number) =>
             at(Math.max(near, depth + length * u), inner, lift)
@@ -482,7 +632,7 @@ export const quietStreet: SceneDefinition = {
           fill(ctx, panel(0, 1, 0, eave), plaster[material][tint])
           const skirt = kind === 1 ? 0.62 : 0.4
           fill(ctx, panel(0, 1, 0, skirt), timber[tint])
-          if (near < 6) {
+          if (near < 4) {
             // 一条条竖着的木板
             penFor(near, 1.2, 2)
             ctx.beginPath()
@@ -626,8 +776,17 @@ export const quietStreet: SceneDefinition = {
               ctx.stroke()
             }
           }
-          if (kind !== 0) return
-          // 石砖围墙，留一个门口
+          if (kind === 0) blockWall(depth, length, side, key, tint)
+        }
+
+        /** 石砖围墙，留一个门口 */
+        const blockWall = (
+          depth: number,
+          length: number,
+          side: number,
+          key: number,
+          tint: number,
+        ) => {
           const fence = side * 1.4
           for (const [u0, u1] of [
             [0, 0.52],
@@ -653,7 +812,7 @@ export const quietStreet: SceneDefinition = {
               timber[tint],
             )
             fill(ctx, face4, block[tint])
-            if (!detailed) continue
+            if (from > 9) continue
             penFor(from, 2.6)
             ctx.beginPath()
             face4.forEach((a, index) => rule(ctx, a, face4[(index + 1) % 4], key + index))
@@ -674,7 +833,7 @@ export const quietStreet: SceneDefinition = {
             }
             ctx.stroke()
           }
-          if (random(key + 60) > 0.5) catOnWall(depth + length * 0.3, side, key)
+          if (random(key + 60) > 0.35) catOnWall(depth + length * 0.3, side, key)
         }
 
         /** 围墙上坐着的猫 */
@@ -693,7 +852,7 @@ export const quietStreet: SceneDefinition = {
         /** 自动贩卖机 */
         const vending = (depth: number) => {
           const near = Math.max(0.45, depth)
-          const [side, back, tall, long] = [1.17, 1.4, 0.5, 0.34]
+          const [side, back, tall, long] = [-1.38, -1.64, 0.5, 0.36]
           if (depth + long <= near) return
           const tint = hazeIndex(near, 7, 16)
           fill(
@@ -777,7 +936,7 @@ export const quietStreet: SceneDefinition = {
         const span = 3.4
         /** 电线杆：横担、变压器，电线垂到前面一根 */
         const pole = (depth: number, index: number) => {
-          const side = -1.21
+          const side = -1.24
           const tall = 2.3
           const tint = hazeIndex(depth, 8, 16)
           const wires: [number, number][] = [
@@ -800,13 +959,6 @@ export const quietStreet: SceneDefinition = {
               const p = at(d, side + shift, tall * lift - 0.5 * t * (1 - t))
               ctx.lineTo(p.x, p.y)
             }
-          }
-          // 拉到对面人家的一根
-          if (index % 2 === 0) {
-            const a = at(depth, side, tall * 0.8)
-            const b = at(depth + 0.9, 1.5, 1.28)
-            ctx.moveTo(a.x, a.y)
-            ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 + 60 * a.scale, b.x, b.y)
           }
           ctx.stroke()
           if (depth < 0.5) return
@@ -881,30 +1033,394 @@ export const quietStreet: SceneDefinition = {
           ctx.stroke()
         }
 
+        /** 电车离镜头最近的一端；前后两班同时在路上，远的那班已经融进空气里 */
+        const run = ((((1.7 + 2 * view.offset + 9) % HEADWAY) + HEADWAY) % HEADWAY) - 9
+        const trains = [run, run + HEADWAY]
+        const trainLength = TRAIN.car * TRAIN.cars
+
+        /** 一节车厢，下半截用阶段的强调色 */
+        const car = (depth: number, first: boolean, last: boolean) => {
+          const { inner, outer, roof } = TRAIN
+          const near = Math.max(0.42, depth)
+          const end = depth + TRAIN.car - (last ? 0 : 0.1)
+          if (end <= near + 0.02) return
+          const tint = hazeIndex(near, 9, 16)
+          const spot = (u: number, lift: number) =>
+            at(Math.max(near, depth + TRAIN.car * u), inner, lift)
+          const hidden = (u: number) => depth + TRAIN.car * u <= near
+          const panel = (u0: number, u1: number, low: number, high: number) => [
+            spot(u0, low),
+            spot(u1, low),
+            spot(u1, high),
+            spot(u0, high),
+          ]
+          const tail = (end - depth) / TRAIN.car
+          fill(ctx, panel(0.03, tail - 0.03, 0.02, 0.14), under[tint])
+          fill(ctx, panel(0, tail, 0.12, 0.44), body[tint])
+          fill(ctx, panel(0, tail, 0.44, roof - 0.06), cream[tint])
+          fill(ctx, panel(0, tail, roof - 0.06, roof), steel[tint])
+          const doors = [0.1, 0.46, 0.82]
+          const windows: [number, number][] = [
+            [0.21, 0.32],
+            [0.33, 0.44],
+            [0.57, 0.68],
+            [0.69, 0.8],
+          ]
+          const pane = (dark ? lamp : glass)[tint]
+          for (const [u0, u1] of windows) {
+            if (!hidden(u1)) fill(ctx, panel(u0, u1, 0.5, 0.79), pane)
+          }
+          for (const u of doors) {
+            if (hidden(u + 0.08)) continue
+            fill(ctx, panel(u, u + 0.08, 0.14, 0.82), cream[Math.min(15, tint + 2)])
+            fill(ctx, panel(u + 0.01, u + 0.07, 0.48, 0.76), pane)
+          }
+
+          // 朝向镜头的车头
+          const face = depth > 0.42
+          const x0 = at(near, inner).x
+          const x1 = at(near, outer).x
+          const y = (lift: number) => at(near, inner, lift).y
+          const w = x1 - x0
+          if (face) {
+            ctx.fillStyle = under[tint]
+            ctx.fillRect(x0 + w * 0.08, y(0.14), w * 0.84, y(0.02) - y(0.14))
+            ctx.fillStyle = cream[tint]
+            ctx.beginPath()
+            ctx.roundRect(x0, y(roof + 0.03), w, y(0.12) - y(roof + 0.03), [
+              w * 0.16,
+              w * 0.16,
+              0,
+              0,
+            ])
+            ctx.fill()
+            ctx.fillStyle = body[tint]
+            ctx.fillRect(x0, y(0.44), w, y(0.12) - y(0.44))
+            if (first) {
+              ctx.fillStyle = pane
+              ctx.fillRect(x0 + w * 0.08, y(0.8), w * 0.84, y(0.5) - y(0.8))
+              ctx.fillStyle = lamp[tint]
+              ctx.beginPath()
+              for (const side of [0.18, 0.82]) {
+                ctx.moveTo(x0 + w * side, y(0.31))
+                ctx.arc(x0 + w * side, y(0.31), w * 0.075, 0, 7)
+              }
+              ctx.fill()
+              ctx.fillRect(x0 + w * 0.32, y(0.92), w * 0.36, y(0.84) - y(0.92))
+            }
+          }
+          if (near > 11) return
+          penFor(near, 2.7)
+          ctx.beginPath()
+          rule(ctx, spot(0, roof), spot(tail, roof), 1, 4)
+          rule(ctx, spot(0, 0.12), spot(tail, 0.12), 2, 4)
+          rule(ctx, spot(tail, 0.12), spot(tail, roof), 3, 3)
+          if (!hidden(0)) rule(ctx, spot(0, 0.12), spot(0, roof), 4, 3)
+          if (face) {
+            ctx.roundRect(x0, y(roof + 0.03), w, y(0.12) - y(roof + 0.03), [
+              w * 0.16,
+              w * 0.16,
+              0,
+              0,
+            ])
+          }
+          ctx.stroke()
+          penFor(near, 1.9, 1)
+          ctx.beginPath()
+          rule(ctx, spot(0, 0.44), spot(tail, 0.44), 5, 3)
+          rule(ctx, spot(0, roof - 0.06), spot(tail, roof - 0.06), 6, 3)
+          for (const [u0, u1] of windows) {
+            if (hidden(u1)) continue
+            const [a, b, c, d] = panel(u0, u1, 0.5, 0.79)
+            rule(ctx, a, b, 7, 2)
+            rule(ctx, b, c, 8, 2)
+            rule(ctx, c, d, 9, 2)
+            if (!hidden(u0)) rule(ctx, d, a, 10, 2)
+          }
+          for (const u of doors) {
+            for (const edge of [u, u + 0.04, u + 0.08]) {
+              if (!hidden(edge)) rule(ctx, spot(edge, 0.14), spot(edge, 0.82), 11, 2)
+            }
+          }
+          // 车轮
+          for (const u of [0.14, 0.24, 0.74, 0.84]) {
+            if (hidden(u)) continue
+            const hub = spot(u, 0.05)
+            ctx.moveTo(hub.x + 24 * hub.scale, hub.y)
+            ctx.ellipse(hub.x, hub.y, 11 * hub.scale, 24 * hub.scale, 0, 0, 7)
+          }
+          if (face) {
+            rule(ctx, at(near, inner, 0.44), at(near, outer, 0.44), 12, 3)
+            if (first) {
+              ctx.rect(x0 + w * 0.08, y(0.8), w * 0.84, y(0.5) - y(0.8))
+              ctx.rect(x0 + w * 0.32, y(0.92), w * 0.36, y(0.84) - y(0.92))
+              for (const side of [0.36, 0.64]) {
+                ctx.moveTo(x0 + w * side, y(0.8))
+                ctx.lineTo(x0 + w * (side + 0.01), y(0.5))
+              }
+              for (const side of [0.18, 0.82]) {
+                ctx.moveTo(x0 + w * (side + 0.085), y(0.31))
+                ctx.arc(x0 + w * side, y(0.31), w * 0.085, 0, 6.1)
+              }
+              rule(ctx, at(near, inner + 0.12, 0.2), at(near, outer - 0.12, 0.2), 13, 2)
+            }
+          }
+          ctx.stroke()
+          // 车顶的受电弓，顶着上面的电线
+          if (first || depth + 1.4 < 0.5) return
+          const arm = Math.max(0.5, depth + 1.4)
+          penFor(arm, 2.4)
+          ctx.beginPath()
+          rule(ctx, at(arm, TRACK, roof), at(arm + 0.3, TRACK, 1.12), 14, 2)
+          rule(ctx, at(arm + 0.3, TRACK, 1.12), at(arm, TRACK, 1.26), 15, 2)
+          rule(ctx, at(arm, TRACK - 0.26, 1.26), at(arm, TRACK + 0.26, 1.26), 16, 2)
+          ctx.stroke()
+        }
+
+        const catenary = 4.6
+        /** 轨道外侧的架线柱，一根横臂伸到轨道上方 */
+        const mast = (depth: number) => {
+          const side = TRACK + 0.86
+          const from = at(depth, TRACK, 1.27)
+          penFor(depth, 1.8, 1)
+          ctx.beginPath()
+          for (const lift of [1.27, 1.42]) {
+            const a = at(depth, TRACK, lift)
+            const near = Math.max(0.4, depth - catenary)
+            const b = at(near, TRACK, lift)
+            ctx.moveTo(a.x, a.y)
+            const sag = lift > 1.3 ? 0.4 : 0
+            for (let step = 1; step <= 6; step += 1) {
+              const d = 1 / (a.scale + ((b.scale - a.scale) * step) / 6)
+              const t = (depth - d) / catenary
+              const p = at(d, TRACK, lift - sag * t * (1 - t))
+              ctx.lineTo(p.x, p.y)
+            }
+          }
+          ctx.stroke()
+          if (depth < 0.6) return
+          const foot = at(depth, side)
+          const head = at(depth, side, 1.52)
+          const thick = Math.max(1.2, ground * 0.03 * foot.scale)
+          ctx.fillStyle = steel[hazeIndex(depth, 8, 16)]
+          ctx.fillRect(foot.x - thick / 2, head.y, thick, foot.y - head.y)
+          if (depth > 12) return
+          penFor(depth, 2.2)
+          ctx.beginPath()
+          rule(ctx, { ...foot, x: foot.x - thick / 2 }, { ...head, x: head.x - thick / 2 }, 3, 2)
+          rule(ctx, { ...foot, x: foot.x + thick / 2 }, { ...head, x: head.x + thick / 2 }, 5, 2)
+          rule(ctx, at(depth, side, 1.44), at(depth, TRACK - 0.06, 1.42), 6, 2)
+          rule(ctx, at(depth, side, 1.24), { ...from, y: at(depth, TRACK, 1.41).y }, 7, 2)
+          ctx.stroke()
+        }
+
+        /** 路口在不在这个位置：栅栏和花丛要让开 */
+        const open = (depth: number) => {
+          const world = depth - view.offset
+          const past = world - Math.floor(world / CROSSING.step) * CROSSING.step
+          return past < CROSSING.length + 0.12 || past > CROSSING.step - 0.3
+        }
+        /** 平交道的警示灯和栏杆：电车靠近时灯亮，栏杆放下来 */
+        const crossing = (depth: number) => {
+          const middleAt = depth + CROSSING.length / 2
+          const gap = Math.min(
+            ...trains.map((from) => Math.max(from - middleAt, middleAt - from - trainLength, 0)),
+          )
+          const lowered = Math.min(1, Math.max(0, (4.2 - gap) / 2.2))
+          const tint = hazeIndex(depth, 8, 16)
+          const side = 1.45
+          if (depth > 0.55) {
+            const angle = (1 - lowered) * 1.36
+            const pivot = at(depth, side, 0.3)
+            const tip = at(
+              depth + CROSSING.length * 0.94 * Math.cos(angle),
+              side,
+              0.3 + 0.8 * Math.sin(angle),
+            )
+            for (const [color, weight, dash] of [
+              [cream[tint], 0.022, 0],
+              [signal[tint], 0.022, 1],
+            ] as const) {
+              ctx.strokeStyle = color
+              ctx.lineWidth = Math.max(1.2, ground * weight * pivot.scale)
+              ctx.lineCap = 'butt'
+              ctx.beginPath()
+              for (let part = dash; part < 8; part += dash ? 2 : 8) {
+                const until = dash ? part + 1 : 8
+                ctx.moveTo(
+                  pivot.x + ((tip.x - pivot.x) * part) / 8,
+                  pivot.y + ((tip.y - pivot.y) * part) / 8,
+                )
+                ctx.lineTo(
+                  pivot.x + ((tip.x - pivot.x) * until) / 8,
+                  pivot.y + ((tip.y - pivot.y) * until) / 8,
+                )
+              }
+              ctx.stroke()
+            }
+          }
+          if (depth < 0.55) return
+          const foot = at(depth, side)
+          const unit = ground * foot.scale
+          const thick = Math.max(1.4, unit * 0.034)
+          const y = (lift: number) => foot.y - unit * lift
+          ctx.fillStyle = cream[tint]
+          ctx.fillRect(foot.x - thick / 2, y(0.92), thick, unit * 0.92)
+          ctx.fillStyle = orange[tint]
+          for (let band = 0; band < 5; band += 1) {
+            ctx.fillRect(foot.x - thick / 2, y(0.12 + band * 0.17), thick, unit * 0.08)
+          }
+          const reach = unit * 0.12
+          ctx.lineCap = 'butt'
+          ctx.strokeStyle = orange[tint]
+          ctx.lineWidth = Math.max(1.6, unit * 0.034)
+          ctx.beginPath()
+          for (const lean of [-1, 1]) {
+            ctx.moveTo(foot.x - reach, y(0.86) - reach * 0.62 * lean)
+            ctx.lineTo(foot.x + reach, y(0.86) + reach * 0.62 * lean)
+          }
+          ctx.stroke()
+          for (const lamps of [-1, 1]) {
+            const x = foot.x + lamps * unit * 0.075
+            ctx.fillStyle = under[tint]
+            ctx.beginPath()
+            ctx.arc(x, y(0.66), unit * 0.05, 0, 7)
+            ctx.fill()
+            ctx.fillStyle = lowered > 0.3 ? signal[tint] : steel[tint]
+            ctx.beginPath()
+            ctx.arc(x, y(0.66), unit * 0.032, 0, 7)
+            ctx.fill()
+          }
+          if (depth > 9) return
+          penFor(depth, 2)
+          ctx.beginPath()
+          for (const edge of [-1, 1]) {
+            ctx.moveTo(foot.x + (edge * thick) / 2, foot.y)
+            ctx.lineTo(foot.x + (edge * thick) / 2 + edge, y(0.93))
+            ctx.moveTo(foot.x + edge * unit * 0.075 + unit * 0.05, y(0.66))
+            ctx.arc(foot.x + edge * unit * 0.075, y(0.66), unit * 0.05, 0, 6.1)
+          }
+          ctx.stroke()
+        }
+
+        /** 轨道边的矮栅栏，一小段一小段画，花丛才能长在前面 */
+        const picket = (depth: number, index: number) => {
+          const near = Math.max(0.5, depth)
+          if (depth + 0.6 <= near || open(depth) || open(depth + 0.6)) return
+          // 先刷一道白漆，再勾线
+          const unit = ground / near
+          ctx.strokeStyle = cream[hazeIndex(near, 8, 16)]
+          ctx.lineCap = 'round'
+          ctx.lineWidth = Math.max(1.2, unit * 0.02)
+          const foot = at(near, 1.46)
+          const bars = [0.13, 0.25].map(
+            (lift) => [at(near, 1.46, lift), at(depth + 0.6, 1.46, lift)] as const,
+          )
+          ctx.beginPath()
+          for (const [a, b] of bars) {
+            ctx.moveTo(a.x, a.y)
+            ctx.lineTo(b.x, b.y)
+          }
+          if (depth === near) {
+            ctx.moveTo(foot.x, foot.y)
+            ctx.lineTo(foot.x, foot.y - unit * 0.29)
+          }
+          ctx.stroke()
+          if (near > 6) return
+          penFor(near, 1.7)
+          const edge = unit * 0.011
+          ctx.beginPath()
+          for (const [a, b] of bars) {
+            rule(ctx, { ...a, y: a.y + edge }, { ...b, y: b.y + edge * near * b.scale }, index, 2)
+          }
+          if (depth === near) {
+            rule(
+              ctx,
+              { ...foot, x: foot.x + edge },
+              { ...foot, x: foot.x + edge, y: foot.y - unit * 0.3 },
+              index + 9,
+              2,
+            )
+          }
+          ctx.stroke()
+        }
+        /** 按离地的位置放一张贴图，size 是高度 */
+        const plant = (
+          image: HTMLCanvasElement,
+          depth: number,
+          side: number,
+          size: number,
+          sink = 0,
+        ) => {
+          const foot = at(depth, side)
+          const h = ground * size * foot.scale
+          const w = (h * image.width) / image.height
+          ctx.drawImage(image, foot.x - w / 2, foot.y - h * (1 - sink), w, h)
+        }
+
         // 所有立起来的东西按远近排好再画，弯道上近处的房子会挡住远处的路
         const things: { depth: number; draw: () => void }[] = []
         const add = (depth: number, draw: () => void) => things.push({ depth, draw })
-        for (const side of [-1, 1]) {
+        const lot = 2.62
+        view.along(lot, -2.4, 24, (depth, index) => {
+          const key = index * 2 + 500
+          const haze = hazeIndex(depth, 5, HAZES.length)
+          // 五块地一轮：住家、小店、空地、平房、院子。挨着的房子最多两栋，中间能看见天
+          const use = ((index % 5) + 5) % 5
+          const kind = [0, 1, -1, 2, -1][use]
           // 房子按远端排：贩卖机、花盆和电线杆都在它前面
-          view.along(2.62, -2.3, 24, (depth, index) =>
-            add(depth + 2.4, () => house(depth, side, index * 2 + (side > 0 ? 1 : 0) + 500)),
-          )
-        }
-        view.along(5.2, 0.1, 18, (depth, index) =>
-          add(depth, () => (index % 2 ? vending(depth) : mirror(depth))),
-        )
-        view.along(span, 0.4, 25, (depth, index) => add(depth, () => pole(depth, index)))
-        view.along(0.42, NEAR * 0.8, 7, (depth, index) => {
-          for (const side of [-1, 1]) {
-            const key = index * 2 + (side > 0 ? 1 : 0)
-            if (random(key + 300) < 0.62) continue
-            add(depth, () => {
-              const foot = at(depth, side * 1.31)
-              const h = ground * (0.17 + 0.07 * random(key + 320)) * foot.scale
-              const image =
-                pots[hazeIndex(depth, 4, pots.length)][Math.floor(random(key + 340) * 3)]
-              ctx.drawImage(image, foot.x - h * 0.46, foot.y - h * 0.97, h * 0.92, h)
+          if (kind >= 0) return add(depth + 2.4, () => house(depth, -1, key, kind))
+          if (use === 4) {
+            add(depth + 2.41, () => {
+              if (depth + 1.3 > 0.6) plant(trees[haze][index & 1], depth + 1.3, -2.15, 1.12)
             })
+            return add(depth + 2.4, () =>
+              blockWall(depth, 2.3, -1, key, hazeIndex(Math.max(0.42, depth), 7, 16)),
+            )
+          }
+          add(depth + 1.9, () => vending(depth + 1.5))
+          for (const [ahead, side, size] of [
+            [2.2, -2.3, 0.3],
+            [1.2, -2.7, 0.26],
+            [0.5, -2.2, 0.22],
+          ]) {
+            if (depth + ahead < 0.6) continue
+            add(depth + ahead, () =>
+              plant(bushes[haze][(index + (side < -2.5 ? 1 : 0)) & 1], depth + ahead, side, size),
+            )
+          }
+        })
+        // 轨道对面，隔得远远的几栋平房和树
+        view.along(4.7, 0.6, 24, (depth, index) => {
+          const key = index * 2 + 901
+          if (random(key + 4) > 0.42) {
+            add(depth + 9, () => house(depth, 1, key, 2, 4.6 + 1.6 * random(key + 6)))
+          }
+          const haze = hazeIndex(depth, 5, HAZES.length)
+          add(depth + 8, () => plant(trees[haze][index & 1], depth + 1, 3.9, 0.8))
+        })
+        for (const from of trains) {
+          for (let part = 0; part < TRAIN.cars; part += 1) {
+            const depth = from + part * TRAIN.car
+            if (depth > 30) continue
+            add(depth + TRAIN.car, () => car(depth, part === 0, part === TRAIN.cars - 1))
+          }
+        }
+        view.along(catenary, 0.4, 24, (depth) => add(depth + TRAIN.car + 1, () => mast(depth)))
+        view.along(CROSSING.step, 0.3, 20, (depth) => add(depth, () => crossing(depth)))
+        view.along(CROSSING.step, 0.3 - 6, 14, (depth) => add(depth + 6, () => mirror(depth + 6)))
+        view.along(0.6, 0, 7, (depth, index) => add(depth + 0.6, () => picket(depth, index)))
+        view.along(span, 0.4, 25, (depth, index) => add(depth, () => pole(depth, index)))
+        view.along(0.5, NEAR * 0.8, 8, (depth, index) => {
+          const haze = hazeIndex(depth, 5, HAZES.length)
+          const pick = Math.floor(random(index + 340) * 3)
+          if (random(index + 300) > 0.66) {
+            add(depth, () => plant(pots[haze][pick], depth, -1.33, 0.17 + 0.06 * random(index)))
+          }
+          if (random(index + 420) > 0.45 && !open(depth - 0.25) && !open(depth + 0.25)) {
+            add(depth, () =>
+              plant(bushes[haze][pick], depth, 1.44, 0.2 + 0.08 * random(index), 0.1),
+            )
           }
         })
         things.sort((a, b) => b.depth - a.depth).forEach(({ draw }) => draw())
