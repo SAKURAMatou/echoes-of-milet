@@ -1,77 +1,95 @@
-# 时间线的阶段与配色
+# 时间线的阶段、场景与配色
 
-`/:lang/milet/timeline` 按阶段分段，滚动到不同阶段时整页底色随之变化；走到出道之后，用“终点回望”把整条线从出道到今天正着点亮一次。
+`/:lang/milet/timeline` 按阶段分段。每个阶段的背景是同一条路经过的不同地方，路面随滚动移动；走到出道之后，用“终点回望”把整条线从出道到今天正着点亮一次。
 
-## 1. 配色从哪里来
+## 1. 阶段从哪里来
 
 1. 接口 `GET /timelinedata/1` 返回了 `stages`：使用服务端的阶段。
 2. 没有返回，或没有一条有效：使用内置阶段 `src/config/timelineStages.ts`。
 
 两者不合并，服务端一旦配置就要配全。阶段随第一页一起返回，所以 SSR 首屏就有正确的颜色，也不多一次请求。
 
-公开端会校验服务端的值（`normalizeTimelineStages`）：
-
-- 颜色只接受 `#rrggbb`，避免任意内容写进 `style`；
-- `id`、日期或标题无效的阶段会被丢弃；配色无效的阶段保留，改用默认配色；
-- 日期、标题与底色的对比度低于 4.5，或轴线低于 3 时，换成深色 / 白色。配置写错也不会让文字消失。
+日常在管理端维护：时间线 > 阶段管理。没有配置过时，页面以内置阶段为起点，第一次保存会一起写入。保存后清除时间线缓存，公开端才更新。
 
 ## 2. 数据格式
 
 ```json
 {
-  "id": "made-of-glass",
-  "start": "2026-08-19",
-  "title": { "zh": "Made of Glass", "jp": "Made of Glass" },
-  "theme": {
-    "mode": "light",
-    "bg": ["#e6e8e3", "#d5dad7", "#bcc5c2"],
-    "axis": "#4f6860",
-    "date": "#354f46",
-    "title": "#252d2c"
-  }
+  "id": "eyes",
+  "start": "2020-06-03",
+  "title": { "zh": "eyes", "jp": "eyes" },
+  "scene": "coast",
+  "theme": null
 }
 ```
 
 - `start` 是阶段的第一天。结束日期就是下一个阶段的 `start`，不单独保存。
-- `bg` 是从上到下的三段底色；`date`、`title` 直接压在底色上；`axis` 用于轴线和节点。
-- 保存的是最终颜色，不是图片。以后调整取色算法，不会改变已经确认的阶段。
+- `scene` 是背景场景的编号，见下一节；为 `null` 时只显示底色渐变。
+- `theme` 为 `null` 时使用场景配套的颜色。自定义时写全：
 
-## 3. Worker 需要的改动（尚未合入）
-
-沿用 `system_config`，不需要新表、迁移或管理端页面：`code` 为 `milet_timeline_stages`，每个阶段一行，`ckey` 是阶段 `id`，`cvalue` 是上面除 `id` 以外的 JSON。
-
-`MiletAPIHandler.ts` 的 `miletTimelineData`，示意：
-
-```ts
-async function loadTimelineStages(env: Env) {
-  const rows = await getCachedSystemConfigsByCode(env, 'milet_timeline_stages')
-  return rows.flatMap(({ ckey, cvalue }) => {
-    try {
-      return [{ ...JSON.parse(cvalue), id: ckey }]
-    } catch {
-      return []
-    }
-  })
+```json
+{
+  "mode": "light",
+  "bg": ["#c3d9e8", "#dfeef5", "#9cc4da"],
+  "axis": "#17597f",
+  "date": "#07344f",
+  "title": "#04263b"
 }
-
-const stages = page === 1 ? await loadTimelineStages(env) : []
-// data: { data, hasMore, ...(stages.length ? { stages } : {}) }
 ```
 
-同时把 `milet_timeline_stages` 加进 `SystemConfigData.ts` 的 `JSON_CONFIG_CODES`，保存时就会检查 JSON 格式。
+`bg` 是从上到下的三段底色，也是场景里天空、地平线和地面的基调；`date`、`title` 直接压在背景上；`axis` 用于轴线和节点。
 
-配置走现有的缓存：保存后在管理端清除这个分类的缓存立即生效，不清除最长 1 小时后生效。
+公开端会校验服务端的值（`normalizeTimelineStages`）：
 
-## 4. 从主视觉图取色
+- 颜色只接受 `#rrggbb`，避免任意内容写进 `style`；
+- `id`、日期或标题无效的阶段会被丢弃；不认识的场景退回底色渐变；配色无效时用场景配套的颜色，没有场景时用默认配色；
+- 日期、标题与底色的对比度低于 4.5，或轴线低于 3 时，换成深色 / 白色。配置写错也不会让文字消失。
+
+## 3. 场景
+
+| 编号           | 画面           | 内置阶段      |
+| -------------- | -------------- | ------------- |
+| `fog-forest`   | 雾中的林间公路 | 出道          |
+| `coast`        | 海岸公路       | eyes          |
+| `viaduct`      | 山谷高架       | visions       |
+| `city-dawn`    | 凌晨五点的城市 | 5 am          |
+| `cross-border` | 跨越国境的公路 | 漫长的旅途    |
+| `after-rain`   | 雨后的山间道路 | Made of Glass |
+
+场景用 Canvas 画出来，没有图片文件，代码在 `src/composables/timeline/scenes/`，只在浏览器里按需加载。每个场景分三层：远景、道路、前景。滚动时只重画道路这一层。
+
+- **方向与速度**：滚动 1px，画面底边的路面移动 1px，与正文同速，越远越慢。往下滚是往回走，路向远处退去。
+- **文字可读**：场景里的颜色都经过 `createTones`，把亮度限制在日期、标题和轴线看得清的范围内，换任何配色都成立。只有很小的灯芯和星点例外。
+- **流畅度**：手机上道路层用 1 倍分辨率。重画后连续多帧超过 42ms，就停住路面，只保留静止的画面（`useTimelineScene`）。
+
+新增一个场景：
+
+1. 在 `scenes/` 下新建文件，导出 `SceneDefinition`，在 `scenes/index.ts` 登记；
+2. 在 `src/config/timelineScenes.ts` 加编号、名称和配套颜色；
+3. 在管理端 `data-admin` 的 `src/lib/timeline-stage.ts` 加同样的一项，并在 `src/assets/timeline-scenes/` 放一张 480×300 的缩略图。
+
+Worker 只检查编号的格式，不需要改。
+
+## 4. 接口与保存
+
+Worker（`milet-worker-ts`）把全部阶段保存在 `system_config` 的一行里：`code` 为 `milet_timeline_stages`，`ckey` 为 `stages`，`cvalue` 是 `{ "revision": 1, "stages": [...] }`。不需要新表或迁移。
+
+- `GET /admin/timeline/stages`：需要时间线的查看权限。
+- `POST /admin/timeline/stages/save`：`{ expectedRevision, stages }`，需要时间线的修改权限，整份替换；期间有人保存过时返回 409。
+- `POST /admin/timeline/cachereset/timeline`：清除时间线缓存，阶段的缓存一起清除。不清除最长 1 小时后生效。
+
+上线顺序：先 Worker，再管理端和公开端。公开端先上线也没有问题，会使用内置阶段。
+
+## 5. 从主视觉图取色
 
 取色工具只在本地开发时可用。要在构建产物里使用，设置 `VITE_TIMELINE_STAGE_LAB=1` 再构建；默认构建不包含它的代码。
 
-1. 打开时间线，点左下角“阶段取色”，选择阶段。
+1. 打开时间线，点左下角“阶段取色”，选择阶段和背景场景。
 2. 拖入主视觉图。图片只在浏览器里读取，不会上传。
-3. 在“清透、浓郁、深色”三组候选里选一组，整页立即换成这组颜色。底色或强调色取得不对时，点图片的色块或用拾色器更换。
-4. 点“复制配置”，得到的就是 `cvalue` 的内容。
+3. 在“清透、浓郁、深色”三组候选里选一组，整页立即换成这组颜色，场景也重新着色。底色或强调色取得不对时，点图片的色块或用拾色器更换。
+4. 点“复制配置”，在管理端打开这个阶段的“自定义配色”，粘贴到下面的输入框。
 
-没有主视觉的阶段（例如休止）可以不放图，直接用拾色器指定底色和强调色。
+没有主视觉的阶段可以不放图，直接用拾色器指定底色和强调色。
 
 规则在 `src/composables/timeline/stagePalette.ts`：
 
@@ -79,19 +97,20 @@ const stages = page === 1 ? await loadTimelineStages(env) : []
 - 底色取占比最大的颜色，不取平均色（米色墙加蓝衣服的平均色是图里没有的灰绿）；大面积留白不当作底色；
 - 与相邻阶段的底色太接近时，工具会提示。
 
-## 5. 路标
+## 6. 路标
 
 2019-03 到 2024-07 时间线没有记录，用站内已有的作品和演出补成路标（`TIMELINE_MILESTONES`），否则 eyes、visions 两段是空的。它们是写在公开端的固定数据；补录了时间线记录后，删掉对应的路标。
 
-## 6. 滚动与动效
+## 7. 滚动与动效
 
 - 当前记录、当前阶段和轴线由 `useTimelineJourney` 计算。位置只在列表尺寸变化时测量并缓存，滚动时每帧只读一次列表位置。
 - 轴线按“走过多少像素”计算，与总高度无关，加载下一页不会倒退。
 - 视口中线越过阶段标题时，底色用 700ms 交叉淡入。没有做成跟着滚动逐步混色：那样会停在两种底色中间，日期和轴线在中间色上看不清。
 - 桌面端的墙面（`SiteStage`）通过 `--echo-stage-tint` 一起变色，离开页面时清除。
-- `prefers-reduced-motion` 下直接切换，不做过渡。
+- `prefers-reduced-motion` 下直接切换，不做过渡，路面静止。
+- 阶段超过 8 个时，桌面端的总览也改用手机的排法（上面一行写当前阶段，下面只有色段），不会有阶段被裁掉。
 
-## 7. 测试
+## 8. 测试
 
 ```sh
 npm run test:timeline
