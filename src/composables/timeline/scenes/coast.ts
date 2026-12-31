@@ -9,6 +9,7 @@ export const coast: SceneDefinition = {
     const { width, height, horizonY, ground } = road
     const { top, middle, bottom, tone } = tones
     const white = tone([1, 1, 1])
+    const sunlight = tone(rgb('#fffdf2'))
     const storm = tone(mix(top, rgb('#6d8497'), 0.55))
     const deep = tone(mix(bottom, rgb('#2f7296'), 0.62))
     const shallow = tone(mix(bottom, rgb('#a8dcd8'), 0.55))
@@ -28,7 +29,7 @@ export const coast: SceneDefinition = {
         ])
         ctx.fillRect(0, 0, width, horizonY + 1)
         // 右上方放晴，左边压着一片雨云
-        glow(ctx, width * 0.66, horizonY * 0.3, width * 0.5, rgb('#fffaf0'), 0.95)
+        glow(ctx, width * 0.66, horizonY * 0.3, width * 0.5, sunlight, 0.95)
         for (let index = 0; index < 4; index += 1) {
           cloud(
             ctx,
@@ -81,9 +82,9 @@ export const coast: SceneDefinition = {
         for (let index = 0; index < 4; index += 1) {
           const x = width * (0.36 + 0.07 * index)
           ctx.fillStyle = verticalGradient(ctx, horizonY * 0.3, horizonY, [
-            [0, css(rgb('#fffdf2'), 0)],
-            [0.4, css(rgb('#fffdf2'), 0.42)],
-            [1, css(rgb('#fffdf2'), 0.2)],
+            [0, css(sunlight, 0)],
+            [0.4, css(sunlight, 0.42)],
+            [1, css(sunlight, 0.2)],
           ])
           ctx.beginPath()
           ctx.moveTo(x + width * 0.09, horizonY * 0.3)
@@ -217,7 +218,7 @@ export const coast: SceneDefinition = {
         }
       },
       front(ctx) {
-        glow(ctx, width * 0.62, horizonY, width * 0.5, rgb('#fffdf5'), 0.3, 0.3)
+        glow(ctx, width * 0.62, horizonY, width * 0.5, sunlight, 0.3, 0.3)
       },
     }
   },

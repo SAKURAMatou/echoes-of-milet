@@ -1,5 +1,12 @@
-import { colorDistance, lowestContrast, oklchToHex, rgbToOklab, type Oklab } from './stageColor'
-import { GRAPHIC_CONTRAST, TEXT_CONTRAST, type TimelineStageTheme } from './timelineStages'
+import {
+  colorDistance,
+  hexToRgb,
+  lowestContrast,
+  oklchToHex,
+  rgbToOklab,
+  type Oklab,
+} from './stageColor'
+import type { TimelineStageTheme } from './timelineStages'
 
 /**
  * 从主视觉图生成阶段配色。图片只决定色相和鲜艳程度，明暗由规则决定，
@@ -150,27 +157,67 @@ function readableColor(options: {
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
+type Seed = Pick<StageSwatch, 'C' | 'hue'>
+
+/** 手动指定的颜色只取彩度和色相 */
+export function seedColor(hex: string): Seed {
+  const { a, b } = rgbToOklab(hexToRgb(hex))
+  return { C: Math.hypot(a, b), hue: Math.atan2(b, a) }
+}
+
+/** 三段底色依次是场景里的天空、地平线和地面：地平线最亮，才有远处透光的感觉 */
 const CANDIDATE_RULES: Array<{
   id: StageCandidateId
   lightness: [number, number, number]
-  /** 图片底色的彩度乘以 boost，再限制在范围内 */
+  /** 照片颜色的彩度乘以 boost，再限制在范围内 */
   boost: number
   chroma: [number, number]
+  /** 高于看得清的最低要求：文字对比越高，场景里的颜色越不用往底色靠，画面层次越多 */
+  contrast: { axis: number; date: number; title: number }
 }> = [
-  { id: 'airy', lightness: [0.972, 0.944, 0.9], boost: 1, chroma: [0.012, 0.034] },
-  { id: 'rich', lightness: [0.935, 0.885, 0.82], boost: 1.6, chroma: [0.036, 0.085] },
-  { id: 'deep', lightness: [0.24, 0.2, 0.155], boost: 1.2, chroma: [0.028, 0.07] },
+  {
+    id: 'airy',
+    lightness: [0.9, 0.955, 0.84],
+    boost: 0.9,
+    chroma: [0.018, 0.042],
+    contrast: { axis: 4.5, date: 7, title: 9 },
+  },
+  {
+    id: 'rich',
+    lightness: [0.815, 0.915, 0.77],
+    boost: 1.5,
+    chroma: [0.04, 0.085],
+    contrast: { axis: 4, date: 6.5, title: 8 },
+  },
+  {
+    id: 'deep',
+    lightness: [0.25, 0.37, 0.19],
+    boost: 1.2,
+    chroma: [0.03, 0.085],
+    contrast: { axis: 6, date: 9, title: 10.5 },
+  },
 ]
 
-/** 由底色和强调色生成三组候选：清透、浓郁、深色 */
-export function buildStageCandidates(
-  base: Pick<StageSwatch, 'C' | 'hue'>,
-  accent: Pick<StageSwatch, 'C' | 'hue'>,
-): StageCandidate[] {
-  return CANDIDATE_RULES.map(({ id, lightness, boost, chroma }) => {
+/**
+ * 由底色和强调色生成三组候选：清透、浓郁、深色。
+ * 底色决定地平线和地面，强调色决定天空和文字；照片里两种颜色的搭配就留在了画面里。
+ */
+export function buildStageCandidates(base: Seed, accent: Seed): StageCandidate[] {
+  return CANDIDATE_RULES.map(({ id, lightness, boost, chroma, contrast }) => {
     const dark = id === 'deep'
-    const baseChroma = base.C < NEUTRAL_CHROMA ? base.C : clamp(base.C * boost, ...chroma)
-    const bg = lightness.map((L) => oklchToHex(L, baseChroma, base.hue)) as [string, string, string]
+    const shade = (L: number, { C, hue }: Seed, strength = 1) =>
+      oklchToHex(
+        L,
+        // 看起来是灰色的颜色，色相没有意义，不能放大
+        C < NEUTRAL_CHROMA ? C : clamp(C * boost, ...chroma) * strength,
+        hue,
+      )
+    const sky = accent.C < NEUTRAL_CHROMA ? base : accent
+    const bg: [string, string, string] = [
+      shade(lightness[0], sky),
+      shade(lightness[1], base, 0.7),
+      shade(lightness[2], base),
+    ]
     const readable = (maxChroma: number, minimum: number) =>
       readableColor({
         hue: accent.hue,
@@ -184,9 +231,9 @@ export function buildStageCandidates(
       theme: {
         mode: dark ? 'dark' : 'light',
         bg,
-        axis: readable(0.16, GRAPHIC_CONTRAST),
-        date: readable(0.13, TEXT_CONTRAST),
-        title: readable(0.09, 7),
+        axis: readable(0.16, contrast.axis),
+        date: readable(0.13, contrast.date),
+        title: readable(0.09, contrast.title),
       },
     }
   })

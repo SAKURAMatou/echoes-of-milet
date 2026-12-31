@@ -47,6 +47,29 @@ test('场景里的任何颜色经过调整后，日期和标题压在上面都�
   }
 })
 
+test('深色阶段里亮的颜色压暗后仍有明暗差别', () => {
+  const { tone } = createTones(TIMELINE_SCENE_THEMES['fog-forest'])
+  const levels = ['#8899a0', '#b8c6cc', '#ffffff'].map((hex) => luminance(tone(rgb(hex))))
+  assert.ok(levels[0] < levels[1] && levels[1] < levels[2])
+})
+
+test('mode 与文字颜色对不上时画面退成纯色，不会算出无效的颜色', () => {
+  const light = TIMELINE_SCENE_THEMES['after-rain']
+  const dark = TIMELINE_SCENE_THEMES.viaduct
+  for (const theme of [
+    { ...light, mode: 'dark' as const },
+    { ...dark, mode: 'light' as const },
+  ]) {
+    const { tone } = createTones(theme)
+    for (const hex of ['#000000', '#808080', '#ffffff']) {
+      assert.ok(
+        tone(rgb(hex)).every((value) => value >= 0 && value <= 1.001),
+        `${theme.mode} ${hex}`,
+      )
+    }
+  }
+})
+
 test('混合两种颜色时亮度在两者之间', () => {
   const [dark, light] = [rgb('#101820'), rgb('#e0f0ff')]
   const middle = luminance(mix(dark, light, 0.5))

@@ -162,13 +162,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
-import { hexToRgb, rgbToOklab } from '@/composables/timeline/stageColor'
 import {
   buildStageCandidates,
   extractSwatches,
   isThemeTooSimilar,
   pickAccentSwatch,
   pickBaseSwatch,
+  seedColor,
   type StageCandidateId,
   type StageSwatch,
 } from '@/composables/timeline/stagePalette'
@@ -224,11 +224,6 @@ const seeds = reactive<Record<SeedKey, string>>({
   base: stage.value.theme.bg[1],
   accent: stage.value.theme.axis,
 })
-
-function seedColor(hex: string) {
-  const { a, b } = rgbToOklab(hexToRgb(hex))
-  return { C: Math.hypot(a, b), hue: Math.atan2(b, a) }
-}
 
 const candidates = computed(() =>
   buildStageCandidates(seedColor(seeds.base), seedColor(seeds.accent)),

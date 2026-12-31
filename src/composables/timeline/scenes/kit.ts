@@ -43,16 +43,26 @@ export function createTones(theme: TimelineStageTheme) {
     [luminance(rgb(theme.title)), 4.6],
     [luminance(rgb(theme.axis)), 3.1],
   ]
-  const limit = dark
-    ? Math.min(...texts.map(([value, ratio]) => (value + 0.05) / ratio - 0.05))
-    : Math.max(...texts.map(([value, ratio]) => (value + 0.05) * ratio - 0.05))
+  // 文字颜色和 mode 对不上时会超出 0–1，画面退成全黑或全白
+  const limit = clamp01(
+    dark
+      ? Math.min(...texts.map(([value, ratio]) => (value + 0.05) / ratio - 0.05))
+      : Math.max(...texts.map(([value, ratio]) => (value + 0.05) * ratio - 0.05)),
+  )
+
+  // 深色阶段从底色里最亮的一段开始压缩，不直接截断：否则树、海、云会变成同一个亮度
+  const knee = Math.min(limit, Math.max(...theme.bg.map((hex) => luminance(rgb(hex)))))
+  const compress = (value: number) => {
+    const excess = value - knee
+    return knee + (limit - knee) * (excess / (excess + 0.2))
+  }
 
   const tone = (color: Rgb): Rgb => {
     const value = luminance(color)
-    if (dark ? value <= limit : value >= limit) return color
+    if (dark ? value <= knee : value >= limit) return color
     // 深色阶段整体压暗，浅色阶段往白色靠，都保持原来的色相
     const fit = dark
-      ? (channel: number) => toLinear(channel) * (Math.max(0, limit) / value)
+      ? (channel: number) => toLinear(channel) * (compress(value) / value)
       : (channel: number) => {
           const lift = clamp01((limit - value) / (1 - value))
           return toLinear(channel) * (1 - lift) + lift
