@@ -9,7 +9,7 @@
         :class="{ 'is-active': layer.id === activeId }"
         :style="{ background: stageBackground(layer.theme) }"
       ></div>
-      <!-- 场景只在浏览器里画，画好之前和没有场景的阶段显示上面的渐变 -->
+      <!-- 场景只在浏览器里画，画好之前显示上面的渐变 -->
       <div ref="sceneEl" class="timeline-scene"></div>
     </div>
   </div>
@@ -18,6 +18,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
+import { DEFAULT_TIMELINE_SCENE } from '@/config/timelineScenes'
 import {
   DEFAULT_STAGE_THEME,
   stageBackground,
@@ -27,27 +28,30 @@ import { useTimelineScene } from '@/composables/timeline/useTimelineScene'
 
 const props = defineProps<{
   stages: TimelineStage[]
-  /** 为空时（读取中、读取失败）使用默认底色 */
+  /** 为空时（读取中、读取失败）使用默认背景 */
   activeId: string
+  /** 正在读取第一页。这时只显示底色，免得默认背景刚出现就换掉 */
+  loading: boolean
 }>()
 
 const layers = computed(() => [
-  { id: '', theme: DEFAULT_STAGE_THEME, scene: null },
+  { id: '', theme: DEFAULT_STAGE_THEME, scene: DEFAULT_TIMELINE_SCENE },
   ...props.stages.map(({ id, theme, scene }) => ({ id, theme, scene })),
 ])
 const active = computed(
   () => layers.value.find((layer) => layer.id === props.activeId) ?? layers.value[0],
 )
 const theme = computed(() => active.value.theme)
+const scene = computed(() => (props.loading ? null : active.value.scene))
 
 const sceneEl = ref<HTMLElement | null>(null)
 const { show, repaint } = useTimelineScene(sceneEl, () => ({
   key: active.value.id,
-  scene: active.value.scene,
+  scene: scene.value,
   theme: active.value.theme,
 }))
 watch(
-  () => [active.value.id, active.value.scene, active.value.theme] as const,
+  () => [active.value.id, scene.value, active.value.theme] as const,
   ([id], [previousId]) => (id === previousId ? repaint() : show()),
 )
 </script>

@@ -7,12 +7,14 @@ import { crossBorder } from './crossBorder'
 import { fogForest } from './fogForest'
 import { createTones } from './kit'
 import { lakesideNight } from './lakesideNight'
+import { openField } from './openField'
 import { createRoad } from './road'
 import { paper } from './sketch'
 import type { SceneDefinition } from './types'
 import { viaduct } from './viaduct'
 
 const SCENES: Record<TimelineSceneId, SceneDefinition> = {
+  default: openField,
   'fog-forest': fogForest,
   coast,
   viaduct,

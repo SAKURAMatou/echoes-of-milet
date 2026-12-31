@@ -3,6 +3,7 @@
  * 改动这里导出的任何东西之后运行 npm run export:timeline-kit，把结果提交到 data-admin。
  */
 import {
+  DEFAULT_TIMELINE_SCENE,
   TIMELINE_SCENE_IDS,
   TIMELINE_SCENE_LABELS,
   TIMELINE_SCENE_THEMES,
@@ -19,10 +20,12 @@ export {
   pickBaseSwatch,
   seedColor,
 } from './stagePalette'
-export { DEFAULT_STAGE_THEME, GRAPHIC_CONTRAST, TEXT_CONTRAST } from './timelineStages'
+export { GRAPHIC_CONTRAST, TEXT_CONTRAST } from './timelineStages'
+export { DEFAULT_TIMELINE_SCENE }
 
 /** 只有管理端显示 */
 const descriptions: Record<TimelineSceneId, string> = {
+  default: '原野上的路，适合还没想好画面的阶段',
   'fog-forest': '深色树林，远处一点微光',
   coast: '一侧是海，一侧是山崖，半晴半雨',
   viaduct: '夜色里的高架路，远处群山',

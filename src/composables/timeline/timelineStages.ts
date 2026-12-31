@@ -1,5 +1,6 @@
 import type { PublicTimelineItem } from '@/composables/publicPageData'
 import {
+  DEFAULT_TIMELINE_SCENE,
   isTimelineSceneId,
   TIMELINE_SCENE_THEMES,
   type TimelineSceneId,
@@ -20,8 +21,7 @@ export interface TimelineStage {
   /** YYYY-MM-DD；结束日期就是下一个阶段的开始日期，不单独保存 */
   start: string
   title: Record<SupportedLang, string>
-  /** 背景场景；为空时只显示底色渐变 */
-  scene: TimelineSceneId | null
+  scene: TimelineSceneId
   theme: TimelineStageTheme
 }
 
@@ -51,14 +51,8 @@ export interface TimelineStageGroup {
 export const TEXT_CONTRAST = 4.5
 export const GRAPHIC_CONTRAST = 3
 
-/** 没有阶段或配色无效时使用，与改版前的时间线底色一致 */
-export const DEFAULT_STAGE_THEME: TimelineStageTheme = {
-  mode: 'light',
-  bg: ['#f7fcff', '#ebf8ff', '#cfe8f7'],
-  axis: '#317f8d',
-  date: '#2f5f88',
-  title: '#143d63',
-}
+/** 还没有阶段时使用 */
+export const DEFAULT_STAGE_THEME = TIMELINE_SCENE_THEMES[DEFAULT_TIMELINE_SCENE]
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -114,17 +108,15 @@ export function normalizeTimelineStages(input: unknown): TimelineStage[] | null 
     if (typeof raw.id !== 'string' || !/^[\w.-]{1,64}$/.test(raw.id)) continue
     const title = localizedTitle(raw.title)
     if (!title) continue
-    // 服务端可能先配了公开端还没有的场景，这时退回底色渐变
-    const scene = isTimelineSceneId(raw.scene) ? raw.scene : null
+    // 服务端可能先配了公开端还没有的场景，这时用默认背景
+    const scene = isTimelineSceneId(raw.scene) ? raw.scene : DEFAULT_TIMELINE_SCENE
     stages.set(raw.id, {
       id: raw.id,
       start: raw.start,
       title,
       scene,
       // 没有单独配色时使用场景配套的颜色
-      theme:
-        normalizeStageTheme(raw.theme) ??
-        (scene ? TIMELINE_SCENE_THEMES[scene] : DEFAULT_STAGE_THEME),
+      theme: normalizeStageTheme(raw.theme) ?? TIMELINE_SCENE_THEMES[scene],
     })
   }
 

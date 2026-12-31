@@ -4,7 +4,11 @@
     class="relative mx-auto min-h-[calc(100svh-5rem)] overflow-clip rounded-lg px-4 py-8 text-echo-text-strong sm:px-6 md:px-8 md:py-9"
     :style="stageThemeVars(activeTheme)"
   >
-    <TimelineBackdrop :stages="stages" :active-id="activeStage?.id ?? ''" />
+    <TimelineBackdrop
+      :stages="stages"
+      :active-id="activeStage?.id ?? ''"
+      :loading="isLoading && !hasLoadedOnce"
+    />
 
     <header
       class="timeline-hero relative isolate -mx-4 -mt-8 overflow-hidden rounded-t-lg bg-white px-4 py-8 sm:-mx-6 sm:px-6 md:-mx-8 md:-mt-9 md:px-8 md:py-9"
@@ -37,11 +41,13 @@
     />
 
     <EchoAsyncState
+      class="relative mt-6"
       v-if="isLoading && !hasLoadedOnce"
       state="loading"
       :title="currentLang === 'jp' ? 'タイムラインを読み込んでいます' : '正在读取时间线'"
     />
     <EchoAsyncState
+      class="relative mt-6"
       v-else-if="timelineError && items.length === 0"
       state="error"
       :title="currentLang === 'jp' ? 'タイムラインを表示できません' : '暂时无法显示时间线'"
@@ -51,6 +57,7 @@
       @action="retryInitial"
     />
     <EchoAsyncState
+      class="relative mt-6"
       v-else-if="!isLoading && items.length === 0"
       state="empty"
       :title="currentLang === 'jp' ? '公開中の記録はまだありません' : '还没有公开的时间线记录'"

@@ -24,7 +24,7 @@ const stage = (id: string, start: string): TimelineStage => ({
   id,
   start,
   title: { zh: id, jp: id },
-  scene: null,
+  scene: 'default',
   theme,
 })
 const name = (text: string) => ({ zh: text, jp: text })
@@ -75,19 +75,21 @@ test('服务端阶段：丢弃无效的，排序，缺一种语言时用另一�
   }
 })
 
-test('服务端场景：没有单独配色时用场景配套的颜色，不认识的场景退回底色', () => {
+test('服务端场景：没有单独配色时用场景配套的颜色，没选或不认识的场景用默认背景', () => {
   const base = { start: '2019-03-06', title: { zh: 'a' } }
   const stages = normalizeTimelineStages([
     { ...base, id: 'paired', scene: 'coast' },
     { ...base, id: 'custom', scene: 'coast', theme },
     { ...base, id: 'unknown', scene: 'desert' },
+    { ...base, id: 'none', scene: null, theme: TIMELINE_SCENE_THEMES.coast },
   ])
   assert.deepEqual(
     stages?.map(({ id, scene, theme: colors }) => [id, scene, colors]),
     [
       ['paired', 'coast', TIMELINE_SCENE_THEMES.coast],
       ['custom', 'coast', theme],
-      ['unknown', null, DEFAULT_STAGE_THEME],
+      ['unknown', 'default', DEFAULT_STAGE_THEME],
+      ['none', 'default', TIMELINE_SCENE_THEMES.coast],
     ],
   )
 })

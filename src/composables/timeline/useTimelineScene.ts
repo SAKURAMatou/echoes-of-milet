@@ -8,6 +8,7 @@ import type { TimelineStageTheme } from './timelineStages'
 export interface TimelineSceneTarget {
   /** 阶段编号，变化时交叉淡入 */
   key: string
+  /** 为空时先不画，只显示底色 */
   scene: TimelineSceneId | null
   theme: TimelineStageTheme
 }

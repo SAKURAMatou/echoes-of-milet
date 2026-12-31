@@ -7,6 +7,7 @@ import type { TimelineStageTheme } from '@/composables/timeline/timelineStages'
  * 编号会保存在服务端，不要改名。增删后运行 npm run export:timeline-kit 同步给管理端。
  */
 export const TIMELINE_SCENE_IDS = [
+  'default',
   'fog-forest',
   'coast',
   'viaduct',
@@ -18,8 +19,12 @@ export const TIMELINE_SCENE_IDS = [
 
 export type TimelineSceneId = (typeof TIMELINE_SCENE_IDS)[number]
 
+/** 场景编号认不出来，或者阶段读不出来时用它 */
+export const DEFAULT_TIMELINE_SCENE: TimelineSceneId = 'default'
+
 /** 取色工具和管理端里显示的名称 */
 export const TIMELINE_SCENE_LABELS: Record<TimelineSceneId, string> = {
+  default: '默认背景',
   'fog-forest': '雾中的林间公路',
   coast: '海岸公路',
   viaduct: '山谷高架',
@@ -34,6 +39,14 @@ export const isTimelineSceneId = (value: unknown): value is TimelineSceneId =>
 
 /** 每个场景配套的颜色。场景也能配别的颜色，画面会跟着变，文字始终保持可读 */
 export const TIMELINE_SCENE_THEMES: Record<TimelineSceneId, TimelineStageTheme> = {
+  // 原野上的路
+  default: {
+    mode: 'light',
+    bg: ['#d0e3ef', '#f4f3e9', '#bfd4cd'],
+    axis: '#2c6b78',
+    date: '#1d4a5e',
+    title: '#133750',
+  },
   // 雾中的陌生公路
   'fog-forest': {
     mode: 'dark',

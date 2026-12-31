@@ -4,7 +4,7 @@ import test from 'node:test'
 import { createTones, mix, random, rgb } from '@/composables/timeline/scenes/kit'
 import { createRoad, FAR, NEAR } from '@/composables/timeline/scenes/road'
 import { contrastRatio, lowestContrast, luminance } from '@/composables/timeline/stageColor'
-import { DEFAULT_STAGE_THEME, normalizeStageTheme } from '@/composables/timeline/timelineStages'
+import { normalizeStageTheme } from '@/composables/timeline/timelineStages'
 import {
   TIMELINE_SCENE_IDS,
   TIMELINE_SCENE_LABELS,
@@ -31,8 +31,7 @@ test('每个场景都有名称和能通过校验的配套颜色', () => {
 })
 
 test('场景里的任何颜色经过调整后，日期和标题压在上面都看得清', () => {
-  const themes = [DEFAULT_STAGE_THEME, ...TIMELINE_SCENE_IDS.map((id) => TIMELINE_SCENE_THEMES[id])]
-  for (const theme of themes) {
+  for (const theme of TIMELINE_SCENE_IDS.map((id) => TIMELINE_SCENE_THEMES[id])) {
     const { tone } = createTones(theme)
     for (let index = 0; index < 300; index += 1) {
       const color = [random(index), random(index + 400), random(index + 800)] as const

@@ -44,11 +44,10 @@
       <label class="mt-3 block">
         <span class="text-xs text-echo-muted">背景场景（同时换成配套的颜色）</span>
         <select
-          :value="stage.scene ?? ''"
+          :value="stage.scene"
           class="mt-1 min-h-10 w-full rounded-control border border-echo-line bg-white px-2"
           @change="chooseScene(($event.target as HTMLSelectElement).value)"
         >
-          <option value="">不用场景，只显示底色</option>
           <option v-for="id in TIMELINE_SCENE_IDS" :key="id" :value="id">
             {{ TIMELINE_SCENE_LABELS[id] }}
           </option>
@@ -257,12 +256,9 @@ function choose(id: StageCandidateId) {
 }
 
 function chooseScene(value: string) {
-  const scene = isTimelineSceneId(value) ? value : null
+  if (!isTimelineSceneId(value)) return
   chosenId.value = null
-  emit('preview', stage.value.id, {
-    scene,
-    theme: scene ? TIMELINE_SCENE_THEMES[scene] : stage.value.theme,
-  })
+  emit('preview', stage.value.id, { scene: value, theme: TIMELINE_SCENE_THEMES[value] })
 }
 
 // 换了底色或强调色，正在预览的那一组跟着更新

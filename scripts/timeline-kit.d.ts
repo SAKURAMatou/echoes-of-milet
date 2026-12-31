@@ -34,7 +34,8 @@ export const BUILT_IN_STAGES: {
   scene: string
   theme: null
 }[]
-export const DEFAULT_STAGE_THEME: StageTheme
+/** 没有选场景，或编号认不出来时使用 */
+export const DEFAULT_TIMELINE_SCENE: string
 export const TEXT_CONTRAST: number
 export const GRAPHIC_CONTRAST: number
 
