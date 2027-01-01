@@ -5,6 +5,7 @@
     :class="{ 'is-wide': wide }"
     aria-hidden="true"
   >
+    <div class="site-stage__tint"></div>
     <div class="site-stage__figure"></div>
     <div class="site-stage__wash"></div>
     <p
@@ -123,6 +124,14 @@ onBeforeUnmount(() => {
   mask-composite: intersect;
 }
 
+/* 页面可以临时给墙面加一层颜色，放在人物照片下面：时间线按阶段设置 --echo-stage-tint，离开时清除 */
+.site-stage__tint {
+  position: absolute;
+  inset: 0;
+  background-color: var(--echo-stage-tint, transparent);
+  transition: background-color 700ms ease;
+}
+
 .site-stage__wash {
   position: absolute;
   inset: 0;
@@ -225,6 +234,7 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .site-stage__tint,
   .site-stage__poster {
     transition: none;
   }

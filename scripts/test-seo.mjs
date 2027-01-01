@@ -512,6 +512,8 @@ try {
 
   // Exercise the actual Vue SSR path with deterministic API fixtures, never the network.
   let fail = false
+  let timelineStages
+  let timelineMilestones
   axios.get = async (url) => {
     if (fail) throw new Error('fixture unavailable')
     if (url.endsWith('/public-fixture')) {
@@ -572,7 +574,10 @@ try {
         link_url: '',
       })
       const data = { zh: [event(1, 'zh'), event(2, 'zh')], jp: [event(1, 'jp')], maxPageSize: 2 }
-      return { code: 200, data: { data, hasMore: true } }
+      return {
+        code: 200,
+        data: { data, hasMore: true, stages: timelineStages, milestones: timelineMilestones },
+      }
     }
     if (url.includes('/piclist/'))
       return {
@@ -710,11 +715,50 @@ try {
       assert.equal(appHtml.split(`SSR timeline fixture ${key}`).length - 1, count)
       const records = [...appHtml.matchAll(/<li [^>]*data-page-scroll-anchor="timeline-[^>]*>/g)]
       assert.equal(records.length, count)
-      assert.ok(records.every(([tag]) => tag.includes('opacity-100') && !tag.includes('opacity-0')))
+      assert.ok(records.every(([tag]) => !/opacity-0|translate-y-4/.test(tag)))
       assert.match(appHtml, /2019 — 2027/)
       const { zh, jp, hasMore } = initialState.miletTimelineData
       assert.deepEqual([zh.length, jp.length, hasMore], [2, 1, true])
+      // 接口没有下发阶段：使用内置阶段，也不把它们重复写进初始状态
+      assert.match(appHtml, /data-timeline-stage="made-of-glass"/)
+      assert.equal(initialState.miletTimelineData.stages, undefined)
     }
+
+    // 接口下发阶段：首屏 HTML 直接带上对应的标题和配色
+    timelineStages = [
+      {
+        id: 'fixture-stage',
+        start: '2026-01-01',
+        title: { zh: '服务端阶段', jp: 'サーバーの時期' },
+        scene: 'coast',
+        theme: {
+          mode: 'dark',
+          bg: ['#12331f', '#0c2416', '#07170d'],
+          axis: '#4fa56b',
+          date: '#7fd39a',
+          title: '#d8f5e2',
+        },
+      },
+    ]
+    timelineMilestones = [
+      {
+        date: '2026-10-01',
+        kind: 'live',
+        title: { zh: '服务端路标', jp: 'サーバーの道しるべ' },
+        slug: 'fixture-live',
+      },
+    ]
+    const staged = await render('/ja/milet/timeline')
+    assert.match(staged.appHtml, /--tl-bg:#0c2416/)
+    assert.match(staged.appHtml, /data-timeline-stage="fixture-stage"/)
+    assert.ok(staged.appHtml.includes('サーバーの時期'))
+    assert.deepEqual(staged.initialState.miletTimelineData.stages, timelineStages)
+    // 路标由接口返回，首屏 HTML 里就有，并链接到演出详情
+    assert.ok(staged.appHtml.includes('サーバーの道しるべ'))
+    assert.match(staged.appHtml, /href="\/ja\/milet\/live\/fixture-live"/)
+    assert.deepEqual(staged.initialState.miletTimelineData.milestones, timelineMilestones)
+    timelineStages = undefined
+    timelineMilestones = undefined
   } finally {
     Date.now = realNow
   }

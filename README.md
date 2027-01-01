@@ -85,6 +85,7 @@ VITE_TURNSTILE_SITE_KEY=your-turnstile-site-key
 - `MILET_SOURCE_GUARD_TOKEN`：请求后端时附加的来源保护 token。Cloudflare Pages Function 缺少该变量时会返回 500。
 - `API_WORKER`：不是环境变量，而是 Cloudflare Pages 的 Service Binding，指向 `api-worker-production`。SSR 取数通过它直接调用 Worker；没有配置时退回请求公开端域名的 `/api/*`。本地不需要配置。
 - `VITE_TURNSTILE_SITE_KEY`：前端 Turnstile 站点 key，用于留言/反馈等需要人机验证的交互。
+- `VITE_TIMELINE_STAGE_LAB`：可选。构建时设为 `1` 会包含时间线的阶段取色工具，正式环境不要设置。见 [docs/timeline-stages.md](./docs/timeline-stages.md)。
 
 ## 常用脚本
 
@@ -185,6 +186,7 @@ Cloudflare Pages Functions 只允许代理配置中的路径，未在白名单�
 - [网站整体架构，功能](./docs/echoes%20of%20milet网站.md)
 - [milet 周年模块数据契约](./docs/milet-anniversary-data-contract.md)
 - [圣地巡礼地图实现计划](./docs/pilgrimage-map-implementation-plan.md)
+- [时间线的阶段、场景与路标](./docs/timeline-stages.md)
 - [壁纸制作](./docs/wallpaper-studio.md)
 
 ## 版权说明

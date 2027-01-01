@@ -1,6 +1,7 @@
 import type { RelatedArticleGroup } from './articleType'
 import type { ExtraInformationGroup } from './extraInformation'
 import type { Work } from './releaseType'
+import type { TimelineMilestone, TimelineStage } from './timeline/timelineStages'
 
 export interface GalleryImage {
   storage?: 'milet' | 'blog'
@@ -77,6 +78,10 @@ export interface TimelinePageData {
   zh: PublicTimelineItem[]
   jp: PublicTimelineItem[]
   hasMore: boolean
+  /** 服务端配置的阶段与配色，已经过校验；没有配置时为空，页面使用内置阶段 */
+  stages?: TimelineStage[]
+  /** 时间线没有写到的作品和演出，已经过校验 */
+  milestones: TimelineMilestone[]
 }
 
 export interface ReleasePageData {

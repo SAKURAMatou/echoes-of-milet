@@ -136,11 +136,12 @@ SSR 阶段会请求首页数据并注入 initial state，客户端 hydrate 后�
 - 多语言标题和正文。
 - 事件链接跳转，区分站内链接和外部链接。
 - 滚动监听当前画面中心 item。
+- 按阶段变换背景场景，路面随滚动移动；没有记录的作品和演出显示为路标。见《timeline-stages.md》。
 
 页面使用 SSR：
 
 - 第一页（每种语言 10 条）由服务端取好，两种语言一起写入 initial state，浏览器接手后不再重复请求；后续页滚动到底部时再加载。
-- 服务端输出的记录直接可见，不必等脚本运行；浏览器接手后，还在屏幕下方的记录才恢复为滚动到时淡入。
+- 服务端输出的记录直接可见，不必等脚本运行；浏览器接手后，还在屏幕下方的记录滚动到时轻微上移，始终不透明。
 - 页头年份按日本时间计算，避免跨年前后服务端和访客浏览器算出不同的年份。
 - 第一页取数失败时显示错误提示并返回 503，浏览器接手后自动重新请求。
 
@@ -377,6 +378,7 @@ Pages Function 对百度验证路径做特殊响应。静态资源请求优先�
 - 可选跳转链接。
 - 新增和修改。
 - 缓存清理。
+- 阶段管理（`/timeline/stages`）：阶段的名称、开始日期、背景场景和配色，可以从照片取色。
 
 ### 5.7 发布物 `/music`
 
@@ -612,7 +614,7 @@ Pages Function 对百度验证路径做特殊响应。静态资源请求优先�
 - `POST /homedata`
 - `GET /piclist/current/:current/:galleryId`
 - `POST /piclist/current/:current`
-- `GET /timelinedata/:page`
+- `GET /timelinedata/:page`：第 1 页另外返回阶段 `stages` 和路标 `milestones`，见《timeline-stages.md》
 - `GET /bulletin`：公告栏的站务公告、日程和新闻，直接读 D1，不进 KV
 - `GET /news`
 - `GET /news/topics`
