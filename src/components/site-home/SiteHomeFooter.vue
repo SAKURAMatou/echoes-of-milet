@@ -44,7 +44,7 @@
             </li>
             <li>
               <!-- 首页顶栏没有语言菜单，这里提供切换；不执行脚本时也能直接打开另一种语言的首页 -->
-              <a :href="`/${otherLang}`" :hreflang="otherLang" @click.prevent="switchLang">
+              <a :href="`/${otherLang}`" :hreflang="otherLang" @click.prevent="switchLang(otherLang === 'ja' ? 'jp' : 'zh')">
                 <span :lang="otherLang">{{ copy.footer.switchLang }}</span>
                 <em>{{ copy.footer.switchLangHint }}</em>
               </a>
@@ -62,8 +62,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import axiosInstance from '@/AxiosUtil'
 import type { MiletLang } from '@/components/milet/home/types'
@@ -72,9 +71,9 @@ import {
   officialViewSection,
   resolveMiletHomePayload,
 } from '@/composables/miletHomeV2'
-import { useSiteInteraction } from '@/composables/site-interaction'
 import { useAppState } from '@/composables/useAppState'
 import { withLangParam } from '@/composables/useLangRoute'
+import { useSwitchLang } from '@/composables/useSwitchLang'
 import { usePageAnchorScroll } from '@/composables/usePageAnchorScroll'
 import { apiRoutes } from '@/config/api'
 import { siteHomeCopy } from '@/config/siteHome'
@@ -139,18 +138,8 @@ const officialLinks = computed(() => {
   return links
 })
 
-const global = getCurrentInstance()?.appContext.config.globalProperties
-const router = useRouter()
-const interaction = useSiteInteraction()
+const switchLang = useSwitchLang()
 const otherLang = computed<MiletLang>(() => (props.lang === 'ja' ? 'zh' : 'ja'))
-
-/** 与 LanguageSelect 相同：先切换全局语言，再替换路由里的语言参数 */
-async function switchLang() {
-  const next = otherLang.value === 'ja' ? 'jp' : 'zh'
-  global?.$toggleLang(next)
-  await router.replace(withLangParam({ name: 'home' }, otherLang.value))
-  interaction.announce(next === 'jp' ? '表示言語を日本語に切り替えました' : '显示语言已切换为中文')
-}
 
 function scrollToTracklist() {
   scrollToPageAnchor('#tracklist', { behavior: 'smooth', history: 'none' })

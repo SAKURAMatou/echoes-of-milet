@@ -7,16 +7,9 @@
       class="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-lg:mb-4 xl:mb-4 xl:shrink-0 xl:flex-nowrap"
     >
       <div>
-        <div class="text-[0.76rem] font-bold uppercase tracking-[0.16em] text-echo-teal">
-          <RouterLink
-            :to="{ name: 'miletEchoRoom', params: { lang: route.params.lang || 'zh' } }"
-            class="hover:underline"
-            >echo room</RouterLink
-          >
-          / wallpaper
-        </div>
+        <EchoRoomBack section="wallpaper" />
         <h1
-          class="mt-1.5 font-serif text-[clamp(1.9rem,5vw,2.9rem)] leading-tight text-echo-text-strong xl:mt-0.5 xl:text-[2rem]"
+          class="mt-3 font-serif text-[clamp(1.9rem,5vw,2.9rem)] leading-tight text-echo-text-strong xl:mt-1.5 xl:text-[2rem]"
         >
           {{ text.title }}
         </h1>
@@ -1033,9 +1026,10 @@ import {
   toRaw,
   watch,
 } from 'vue'
-import { onBeforeRouteLeave, RouterLink, useRoute } from 'vue-router'
+import { onBeforeRouteLeave, useRoute } from 'vue-router'
 
 import EchoButton from '@/components/interaction/EchoButton.vue'
+import EchoRoomBack from '@/components/milet/interactive/EchoRoomBack.vue'
 import WallpaperAlbumPicker, {
   type AlbumImage,
 } from '@/components/milet/wallpaper/WallpaperAlbumPicker.vue'

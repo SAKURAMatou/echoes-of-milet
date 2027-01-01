@@ -149,8 +149,14 @@ export default defineConfig(({ mode }) => {
       noExternal: ['vue3-lazyload'],
     },
     optimizeDeps: {
-      // 壁纸抠图按需加载；不提前打包的话，开发时第一次点击会触发整页刷新，丢掉已放好的照片
-      include: ['onnxruntime-web/wasm', '@mediapipe/tasks-vision'],
+      // 壁纸抠图、表情包的 GIF 编码和立体卡的 3D 库按需加载；不提前打包的话，开发时第一次点击会触发整页刷新，丢掉已放好的照片
+      include: [
+        'onnxruntime-web/wasm',
+        '@mediapipe/tasks-vision',
+        'gifenc',
+        'three',
+        'three/examples/jsm/environments/RoomEnvironment.js',
+      ],
       exclude: ['@jsquash/webp'],
     },
     worker: {

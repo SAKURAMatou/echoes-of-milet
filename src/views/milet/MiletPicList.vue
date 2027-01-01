@@ -5,11 +5,11 @@
     >
       <div class="min-w-0 justify-self-start">
         <a
-          :href="albumListHref"
+          :href="router.resolve(albumListRoute).href"
           v-echo-press
           class="group relative inline-flex min-h-12 max-w-full cursor-pointer items-stretch overflow-hidden rounded-r-[1.375rem] rounded-tl-[0.875rem] rounded-bl-[0.45rem] border border-l-2 border-sky-200/80 border-l-sky-300/80 bg-[linear-gradient(135deg,rgba(255,255,255,0.96),rgba(240,249,255,0.82))] text-sm font-semibold text-echo-teal shadow-[0_16px_38px_-30px_color-mix(in_srgb,var(--color-echo-ink)_78%,transparent)] backdrop-blur-xl transition-[border-color,background-color,box-shadow] duration-200 ease-out hover:border-sky-300 hover:bg-[linear-gradient(135deg,rgba(255,255,255,1),rgba(224,242,254,0.78))] hover:shadow-[0_18px_40px_-28px_color-mix(in_srgb,var(--color-echo-ink)_72%,transparent)] active:bg-sky-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-200/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white/60 motion-reduce:transition-none"
           :aria-label="pageText.backToAlbums"
-          @click="returnToAlbumList"
+          @click="returnTo($event, albumListRoute)"
         >
           <span
             class="grid w-11 shrink-0 place-items-center border-r border-sky-100/90 bg-[linear-gradient(180deg,rgba(240,249,255,0.92),rgba(255,255,255,0.62))]"
@@ -56,10 +56,12 @@ import MiletAlbumViewer from '@/components/milet/gallery/MiletAlbumViewer.vue'
 import { MILET_PIC_TEXT } from '@/composables/lang/miletPic'
 import { fetchMiletGalleryPage } from '@/composables/miletGalleryPage'
 import { useAppState } from '@/composables/useAppState'
+import { useReturnTo } from '@/composables/useReturnTo'
 import { pageSeoOptions } from '@/server/page-seo'
 
 const route = useRoute()
 const router = useRouter()
+const returnTo = useReturnTo()
 const appState = useAppState()
 const galleryId = computed(() => String(route.params.galleryId || ''))
 const routeLang = computed(() => (String(route.params.lang) === 'ja' ? 'ja' : 'zh'))
@@ -75,9 +77,10 @@ const albumDescription = computed(() => {
   const description = albumSeo.value.galleryDescription?.trim() || ''
   return description === albumTitle.value.trim() ? '' : description
 })
-const albumListHref = computed(
-  () => router.resolve({ name: 'miletPicAlbum', params: { lang: routeLang.value } }).href,
-)
+const albumListRoute = computed(() => ({
+  name: 'miletPicAlbum',
+  params: { lang: routeLang.value },
+}))
 
 async function prefetchAlbumPage() {
   const requestedGalleryId = galleryId.value
@@ -107,24 +110,4 @@ async function prefetchAlbumPage() {
 }
 
 onServerPrefetch(prefetchAlbumPage)
-
-function returnToAlbumList(event: MouseEvent) {
-  // 新标签页打开等操作交给浏览器
-  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-  event.preventDefault()
-
-  const previousLocation = router.options.history.state.back
-  if (typeof previousLocation === 'string') {
-    const previousRoute = router.resolve(previousLocation)
-    if (
-      previousRoute.name === 'miletPicAlbum' &&
-      String(previousRoute.params.lang) === routeLang.value
-    ) {
-      router.back()
-      return
-    }
-  }
-
-  router.push({ name: 'miletPicAlbum', params: { lang: routeLang.value } })
-}
 </script>

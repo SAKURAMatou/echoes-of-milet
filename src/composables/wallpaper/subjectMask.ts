@@ -4,6 +4,7 @@ import type { ImageSegmenter } from '@mediapipe/tasks-vision'
 import wasmBinaryPath from '../../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm?url'
 import wasmLoaderPath from '../../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.js?url'
 
+import { boxBlur } from './boxBlur'
 import { keepMainSubjects } from './maskShapes'
 import { context2d, createCanvas } from './photoSource'
 import type { WallpaperRect } from './types'
@@ -37,31 +38,6 @@ function loadSegmenter() {
       throw error
     })
   return segmenterTask
-}
-
-function boxBlur(input: Float32Array, width: number, height: number, radius: number) {
-  const pass = new Float32Array(input.length)
-  const output = new Float32Array(input.length)
-  for (let y = 0; y < height; y += 1) {
-    const row = y * width
-    let sum = 0
-    for (let x = 0; x < Math.min(radius, width); x += 1) sum += input[row + x]
-    for (let x = 0; x < width; x += 1) {
-      if (x + radius < width) sum += input[row + x + radius]
-      if (x - radius - 1 >= 0) sum -= input[row + x - radius - 1]
-      pass[row + x] = sum / (Math.min(width - 1, x + radius) - Math.max(0, x - radius) + 1)
-    }
-  }
-  for (let x = 0; x < width; x += 1) {
-    let sum = 0
-    for (let y = 0; y < Math.min(radius, height); y += 1) sum += pass[y * width + x]
-    for (let y = 0; y < height; y += 1) {
-      if (y + radius < height) sum += pass[(y + radius) * width + x]
-      if (y - radius - 1 >= 0) sum -= pass[(y - radius - 1) * width + x]
-      output[y * width + x] = sum / (Math.min(height - 1, y + radius) - Math.max(0, y - radius) + 1)
-    }
-  }
-  return output
 }
 
 /** 引导滤波：让 256px 模型输出的粗糙边缘贴合照片里的头发和衣服轮廓 */

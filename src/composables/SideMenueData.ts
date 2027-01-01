@@ -32,7 +32,7 @@ export const menuSubLabels: Record<string, [string, string]> = {
   'live-archive': ['演出档案', 'ライブの記録'],
   news: ['新闻与采访', 'ニュース・インタビュー'],
   pilgrimage: ['巡礼地图', '聖地巡礼マップ'],
-  'echo-room': ['壁纸与猜歌', '壁紙とクイズ'],
+  'echo-room': ['壁纸、卡片与猜歌', '壁紙・カード・クイズ'],
   anniversary: ['周年纪念', '周年記念'],
   about: ['关于本站与反馈', 'サイト紹介・ご意見'],
 }
@@ -180,13 +180,15 @@ export function getMenu(now = new Date()): MenuItem[] {
       routerName: 'miletEchoRoom',
       activeRouteNames: [
         'miletWallpaper',
+        'miletSticker',
+        'miletPopCard',
         'miletSongGuess',
         'miletSongGuessPlay',
         'miletSongGuessResult',
       ],
       description: [
-        '做一张自己的壁纸，或听一段音频猜歌。',
-        '自分だけの壁紙を作ったり、曲の一部を聴いて当てたり。',
+        '做壁纸、聊天表情、立体卡，或听一段音频猜歌。',
+        '壁紙・スタンプ・立体カードを作ったり、曲の一部を聴いて当てたり。',
       ],
       shown: true,
     },
