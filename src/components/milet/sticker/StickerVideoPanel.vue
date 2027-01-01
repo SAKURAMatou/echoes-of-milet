@@ -69,8 +69,10 @@
         :suffix="text.video.seconds"
         @update:model-value="setRange('length', $event)"
       />
-      <StickerCutoutToggle
+      <StickerCutoutPicker
         :on="source.cutout.value"
+        :method="source.method.value"
+        :frames="source.pictures.value.length"
         :issue="cutoutIssue"
         @change="source.setCutout($event)"
       />
@@ -111,9 +113,10 @@ import WallpaperSlider from '@/components/milet/wallpaper/WallpaperSlider.vue'
 import { useStickerText } from '@/composables/lang/sticker'
 import { fillText } from '@/composables/lang/wallpaper'
 import { formatTime } from '@/composables/sticker/clipRange'
-import type { StickerVideo } from '@/composables/sticker/useStickerVideo'
+import type { CutoutIssue } from '@/composables/sticker/cutoutMethods'
+import type { StickerVideo, VideoIssue } from '@/composables/sticker/useStickerVideo'
 import StickerChip from './StickerChip.vue'
-import StickerCutoutToggle from './StickerCutoutToggle.vue'
+import StickerCutoutPicker from './StickerCutoutPicker.vue'
 
 const props = defineProps<{ source: StickerVideo }>()
 defineEmits<{ choose: []; clip: []; crop: [] }>()
@@ -146,13 +149,15 @@ const cropStyle = computed(() => {
     height: percent(crop.height),
   }
 })
+const isCutoutIssue = (issue: VideoIssue | null): issue is CutoutIssue =>
+  issue === 'no-person' || issue === 'cutout' || issue === 'fine'
 const cutoutIssue = computed(() => {
   const issue = props.source.issue.value
-  return issue === 'no-person' || issue === 'cutout' ? issue : null
+  return isCutoutIssue(issue) ? issue : null
 })
 const videoIssue = computed(() => {
   const issue = props.source.issue.value
-  return issue && issue !== 'no-person' && issue !== 'cutout' ? issue : null
+  return isCutoutIssue(issue) ? null : issue
 })
 
 function bindVideo(element: Element | ComponentPublicInstance | null) {

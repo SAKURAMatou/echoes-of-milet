@@ -223,6 +223,7 @@ import { jeanBounds, loadJeanFrames, type JeanAction } from '@/composables/stick
 import { layoutLines, linesWidth } from '@/composables/sticker/lineStrips'
 import { areaOf } from '@/composables/sticker/renderSticker'
 import { motionLength, weaveSteps } from '@/composables/sticker/textMotion'
+import { releaseFine } from '@/composables/sticker/cutoutMethods'
 import type { TextPatch } from '@/composables/sticker/textPatch'
 import { motionPoses, pingPong, STILL } from '@/composables/sticker/timeline'
 import {
@@ -550,9 +551,15 @@ function resetPlacement() {
 const stageNote = computed(() => {
   if (dropping.value) return text.value.stage.drop
   if (mode.value === 'video' && video.busy.value) {
-    const status = video.status.value as 'opening' | 'reading' | 'cutting'
-    return fillText(text.value.video.statuses[status], {
+    const status = video.status.value as 'opening' | 'reading' | 'downloading' | 'cutting'
+    const { statuses } = text.value.video
+    const total = video.pictures.value.length
+    const fine = status === 'cutting' && video.method.value === 'fine'
+    return fillText(fine ? statuses.refining : statuses[status], {
       percent: Math.round(video.progress.value * 100),
+      done: Math.round(video.progress.value * total),
+      total,
+      minutes: Math.max(1, Math.ceil(video.remaining.value / 60)),
     })
   }
   if (frames.value.length || mode.value === 'jean') return ''
@@ -671,5 +678,6 @@ onBeforeUnmount(() => {
   images.dispose()
   video.dispose()
   lines.dispose()
+  releaseFine()
 })
 </script>

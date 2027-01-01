@@ -16,7 +16,7 @@
         >
           <WallpaperThumb :source="image.patched ?? image.preview" />
           <span
-            v-if="image.status === 'cutting'"
+            v-if="image.status !== 'idle'"
             class="absolute inset-0 animate-pulse bg-white/60"
           ></span>
         </button>
@@ -75,7 +75,7 @@
         </StickerChip>
         <StickerChip
           :active="false"
-          :disabled="selected.status === 'cutting'"
+          :disabled="selected.status !== 'idle'"
           @click="$emit('repair')"
         >
           {{ text.image.repair }}
@@ -91,9 +91,11 @@
         </p>
       </div>
 
-      <StickerCutoutToggle
+      <StickerCutoutPicker
         :on="selected.cutout"
-        :working="selected.status === 'cutting'"
+        :method="selected.method"
+        :status="selected.status"
+        :percent="selected.percent"
         :issue="selected.issue"
         @change="source.setCutout(selected, $event)"
       />
@@ -136,7 +138,7 @@ import { STICKER_MOTIONS } from '@/composables/sticker/timeline'
 import { MAX_IMAGES } from '@/composables/sticker/types'
 import type { StickerImages } from '@/composables/sticker/useStickerImages'
 import StickerChip from './StickerChip.vue'
-import StickerCutoutToggle from './StickerCutoutToggle.vue'
+import StickerCutoutPicker from './StickerCutoutPicker.vue'
 
 const props = defineProps<{ source: StickerImages }>()
 defineEmits<{ choose: []; repair: []; rewrite: [] }>()

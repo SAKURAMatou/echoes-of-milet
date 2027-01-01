@@ -2,6 +2,7 @@ import { computed, markRaw, ref } from 'vue'
 
 import { loadImage, PhotoError, scaledCopy } from '@/composables/wallpaper/photoSource'
 import { createId, type WallpaperRect } from '@/composables/wallpaper/types'
+import { extractBy, type CutoutChoice, type CutoutIssue, type CutoutMethod } from './cutoutMethods'
 import { tightenMask } from './tightenMask'
 import type { TextPatch } from './textPatch'
 import type { StickerMotion } from './timeline'
@@ -9,6 +10,11 @@ import { createPlacement, MAX_IMAGES, type StickerPlacement } from './types'
 
 /** 保留原图比例的静态图最大到这么大；截图太小字会糊 */
 const IMAGE_EDGE = 1600
+
+interface ImageCut {
+  mask: HTMLCanvasElement
+  subject: WallpaperRect
+}
 
 export interface StickerImage {
   id: string
@@ -21,8 +27,13 @@ export interface StickerImage {
   patches: TextPatch[]
   patched: HTMLCanvasElement | null
   cutout: boolean
-  status: 'idle' | 'cutting'
-  issue: 'no-person' | 'cutout' | null
+  method: CutoutMethod
+  /** 两种抠图的结果都留着，来回切换对比时不用重算；手动修补算在当前的方式里 */
+  cuts: Partial<Record<CutoutMethod, ImageCut>>
+  status: 'idle' | 'cutting' | 'downloading'
+  /** 下载模型的进度 */
+  percent: number
+  issue: CutoutIssue | null
   placement: StickerPlacement
 }
 
@@ -40,8 +51,12 @@ export function useStickerImages() {
   const selected = computed(
     () => images.value.find((image) => image.id === selectedId.value) ?? images.value[0] ?? null,
   )
-  /** 同一时间只抠一张 */
-  let queue: Promise<unknown> = Promise.resolve()
+  /** 每种方式同一时间只抠一张。快速的不用等精细的 */
+  const queues: Record<CutoutMethod, Promise<unknown>> = {
+    fast: Promise.resolve(),
+    fine: Promise.resolve(),
+  }
+  const waiting = new Set<string>()
 
   async function add(files: File[]) {
     issue.value = null
@@ -64,7 +79,10 @@ export function useStickerImages() {
             patches: [],
             patched: null,
             cutout: false,
+            method: 'fast',
+            cuts: {},
             status: 'idle',
+            percent: 0,
             issue: null,
             placement: createPlacement(),
           }
@@ -81,42 +99,81 @@ export function useStickerImages() {
     }
   }
 
-  function setCutout(image: StickerImage, on: boolean) {
+  function setCutout(image: StickerImage, choice: CutoutChoice) {
+    const on = choice !== 'off'
+    // 换一种抠法时人物还在原来的位置，只有开关时才重新摆放
+    if (on !== image.cutout) Object.assign(image.placement, createPlacement())
     image.cutout = on
     image.issue = null
-    Object.assign(image.placement, createPlacement())
-    if (!on || image.mask || image.status === 'cutting') return
+    if (on) image.method = choice
+    request(image)
+  }
+
+  /** 这张图现在要用的那种结果还在算 */
+  const wants = (image: StickerImage, method: CutoutMethod) =>
+    image.cutout && image.method === method && images.value.includes(image)
+
+  function request(image: StickerImage) {
+    const { method } = image
+    const ready = image.cuts[method]
+    image.status = 'idle'
+    if (!image.cutout) return
+    if (ready) {
+      Object.assign(image, ready)
+      return
+    }
+    // 算好之前先用另一种方式的结果
     image.status = 'cutting'
-    queue = queue.then(async () => {
-      try {
-        const { extractSubject } = await import('@/composables/wallpaper/subjectMask')
-        if (!images.value.includes(image)) return
-        const { mask, subject } = await extractSubject(image.preview)
-        if (subject) {
-          tightenMask(mask)
-          image.mask = markRaw(mask)
-          image.subject = subject
-        } else {
-          image.cutout = false
-          image.issue = 'no-person'
-        }
-      } catch (error) {
-        console.error('sticker cutout failed', error)
-        image.cutout = false
-        image.issue = 'cutout'
-      } finally {
-        image.status = 'idle'
-      }
+    const key = `${image.id}:${method}`
+    if (waiting.has(key)) return
+    waiting.add(key)
+    queues[method] = queues[method].then(async () => {
+      // 排队的时候又改了主意
+      if (wants(image, method)) await cut(image, method)
+      waiting.delete(key)
     })
+  }
+
+  async function cut(image: StickerImage, method: CutoutMethod) {
+    try {
+      const { mask, subject } = await extractBy(method, image.preview, (percent) => {
+        if (!wants(image, method)) return
+        image.status = percent === null ? 'cutting' : 'downloading'
+        image.percent = percent ?? 0
+      })
+      if (!images.value.includes(image)) return
+      if (subject) {
+        tightenMask(mask)
+        // 抠的过程中手动修补过，以修补的为准
+        image.cuts[method] ??= { mask: markRaw(mask), subject }
+      }
+      if (!wants(image, method)) return
+      if (!subject) {
+        image.cutout = false
+        image.issue = 'no-person'
+      }
+      request(image)
+    } catch (error) {
+      console.error(`sticker ${method} cutout failed`, error)
+      if (!wants(image, method)) return
+      if (method === 'fine') image.method = 'fast'
+      else image.cutout = false
+      request(image)
+      image.issue = method === 'fine' ? 'fine' : 'cutout'
+    }
   }
 
   /** 手动修补后的遮罩；没抠出人物的图片也可以从头涂 */
   async function saveMask(image: StickerImage, mask: HTMLCanvasElement) {
     const { measureSubject } = await import('@/composables/wallpaper/subjectMask')
-    image.mask = markRaw(mask)
-    image.subject = measureSubject(mask)
-    image.cutout = true
+    const subject = measureSubject(mask)
     image.issue = null
+    if (subject) image.cuts[image.method] = { mask: markRaw(mask), subject }
+    else delete image.cuts[image.method]
+    image.mask = markRaw(mask)
+    image.subject = subject
+    image.cutout = true
+    image.status = 'idle'
   }
 
   function savePatches(
@@ -130,7 +187,8 @@ export function useStickerImages() {
   }
 
   function release(image: StickerImage) {
-    for (const canvas of [image.preview, image.mask, image.patched]) {
+    const masks = Object.values(image.cuts).map((item) => item.mask)
+    for (const canvas of [image.preview, image.mask, image.patched, ...masks]) {
       if (canvas) canvas.width = canvas.height = 0
     }
   }

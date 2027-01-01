@@ -67,6 +67,8 @@ const zh = {
       opening: '正在打开视频…',
       reading: '正在截取画面 {percent}%',
       cutting: '正在逐帧抠图 {percent}%',
+      refining: '正在逐帧精细抠图 {done} / {total}，大约还要 {minutes} 分钟',
+      downloading: '正在下载精细抠图模型 {percent}%…',
     },
     issues: {
       unsupported:
@@ -162,10 +164,17 @@ const zh = {
   },
   cutout: {
     label: '抠出人物',
-    note: '适合人物清楚、背景简单的画面。舞台灯光或多人画面抠不干净时，关掉它效果更好。',
-    working: '正在抠图…',
+    choices: { off: '不抠', fast: '快速', fine: '精细' },
+    note: '快速适合人物清楚、背景简单的画面；头发、手抠不完整时，换成精细。',
+    noteMobile: '适合人物清楚、背景简单的画面。抠不干净时可以修补，或用电脑打开，改用精细抠图。',
+    fineNote: '头发、手指和手里的东西更完整。首次要下载约 50 MB，之后每张约 10 秒。',
+    fineVideoNote:
+      '逐帧精细抠图，现在的 {frames} 帧约要 {minutes} 分钟，首次还要下载约 50 MB。建议先选好片段；等待时随时可以换回快速。',
+    working: { fast: '正在抠图…', fine: '正在精细抠图，约 10 秒…' },
+    downloading: '正在下载精细抠图模型 {percent}%…',
     'no-person': '没有找到人物，已保留原背景。',
     cutout: '抠图失败，请检查网络后再试。已保留原背景。',
+    fine: '精细抠图暂时用不了，请检查网络后重试。这次先用快速抠图。',
   },
   caption: {
     label: '写点什么',
@@ -339,6 +348,8 @@ const ja: StickerText = {
       opening: '動画を開いています…',
       reading: '画面を取り込み中 {percent}%',
       cutting: '1コマずつ切り抜き中 {percent}%',
+      refining: '1コマずつ高精度で切り抜き中 {done} / {total}、残り約{minutes}分',
+      downloading: '高精度モデルをダウンロード中 {percent}%…',
     },
     issues: {
       unsupported:
@@ -435,10 +446,19 @@ const ja: StickerText = {
   },
   cutout: {
     label: '人物を切り抜く',
-    note: '人物がはっきり写り、背景がシンプルな画面向きです。ステージ照明や複数人でうまく抜けないときは、オフにするときれいです。',
-    working: '切り抜き中…',
+    choices: { off: 'しない', fast: 'クイック', fine: '高精度' },
+    note: 'クイックは人物がはっきり写り、背景がシンプルな画面向きです。髪や手が欠けるときは高精度にしてください。',
+    noteMobile:
+      '人物がはっきり写り、背景がシンプルな画面向きです。うまく抜けないときは手で直すか、パソコンで開いて高精度を選んでください。',
+    fineNote:
+      '髪や指、手に持った物まできれいに残します。初回は約 50 MB をダウンロードし、1枚に約10秒かかります。',
+    fineVideoNote:
+      '1コマずつ高精度で切り抜きます。今の{frames}コマで約{minutes}分、初回は約 50 MB のダウンロードも必要です。先に使う部分を決めておくのがおすすめです。待っている間もクイックに戻せます。',
+    working: { fast: '切り抜き中…', fine: '高精度で切り抜き中、約10秒かかります…' },
+    downloading: '高精度モデルをダウンロード中 {percent}%…',
     'no-person': '人物が見つからなかったため、元の背景のままにしました。',
     cutout: '切り抜けませんでした。通信状態を確認してお試しください。元の背景のままにしています。',
+    fine: '高精度の切り抜きを使えませんでした。通信状態を確認してください。今回はクイックで切り抜きました。',
   },
   caption: {
     label: '文字を入れる',
