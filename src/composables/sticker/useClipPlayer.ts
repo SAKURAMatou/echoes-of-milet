@@ -13,6 +13,7 @@ export function useClipPlayer(url: string, range: () => { start: number; end: nu
   const time = ref(range().start)
   /** 一帧多少秒 */
   const frameTime = ref(1 / 30)
+  const duration = ref(0)
   const seek = createSeeker(() => element.value)
   let request = 0
 
@@ -69,7 +70,7 @@ export function useClipPlayer(url: string, range: () => { start: number; end: nu
     const video = element.value
     if (!video) return
     try {
-      await openVideo(video, url)
+      duration.value = await openVideo(video, url)
       frameTime.value = await measureFrameTime(video)
       await seek(time.value)
       status.value = 'ready'
@@ -86,5 +87,5 @@ export function useClipPlayer(url: string, range: () => { start: number; end: nu
     video?.load()
   })
 
-  return { element, status, mode, time, frameTime, play, pause, show, onEnded }
+  return { element, status, mode, time, frameTime, duration, play, pause, show, onEnded }
 }

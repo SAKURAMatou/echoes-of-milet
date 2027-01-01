@@ -14,7 +14,7 @@
           :aria-pressed="image.id === selected?.id"
           @click="source.selectedId.value = image.id"
         >
-          <WallpaperThumb :source="image.preview" />
+          <WallpaperThumb :source="image.patched ?? image.preview" />
           <span
             v-if="image.status === 'cutting'"
             class="absolute inset-0 animate-pulse bg-white/60"
@@ -82,6 +82,15 @@
         </StickerChip>
       </div>
 
+      <div>
+        <EchoButton variant="outline" @click="$emit('rewrite')">{{
+          text.image.rewrite
+        }}</EchoButton>
+        <p class="mt-1.5 text-[0.78rem] leading-relaxed text-echo-muted">
+          {{ text.image.rewriteNote }}
+        </p>
+      </div>
+
       <StickerCutoutToggle
         :on="selected.cutout"
         :working="selected.status === 'cutting'"
@@ -130,7 +139,7 @@ import StickerChip from './StickerChip.vue'
 import StickerCutoutToggle from './StickerCutoutToggle.vue'
 
 const props = defineProps<{ source: StickerImages }>()
-defineEmits<{ choose: []; repair: [] }>()
+defineEmits<{ choose: []; repair: []; rewrite: [] }>()
 
 const text = useStickerText()
 const images = computed(() => props.source.images.value)

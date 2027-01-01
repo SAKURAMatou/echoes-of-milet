@@ -5,6 +5,8 @@ import {
   frameOf,
   MAX_ZOOM,
   movePlacement,
+  shapeOf,
+  shapePixels,
   unionRect,
   zoomPlacement,
 } from '@/composables/sticker/framing'
@@ -81,4 +83,35 @@ test('多帧人物范围取并集，忽略没找到人物的帧', () => {
   assert.ok(Math.abs(rect.x - 0.2) < 1e-9 && Math.abs(rect.y - 0.1) < 1e-9)
   assert.ok(Math.abs(rect.width - 0.5) < 1e-9 && Math.abs(rect.height - 0.4) < 1e-9)
   assert.equal(unionRect([null, null]), null)
+})
+
+test('保留原图比例：画面形状和图片一致，刚好铺满', () => {
+  for (const [width, height] of [
+    [1920, 1080],
+    [1080, 2400],
+  ]) {
+    const stage = shapeOf(width, height)
+    assert.equal(Math.min(stage.width, stage.height), 1)
+    const frame = frameOf(width, height, 'cover', null, createPlacement(), stage)
+    const at = locate(width, height, frame)
+    const [start, end] = [at(0, 0), at(1, 1)]
+    assert.ok(Math.abs(start.x) < 1e-9 && Math.abs(start.y) < 1e-9)
+    assert.ok(Math.abs(end.x - stage.width) < 1e-9 && Math.abs(end.y - stage.height) < 1e-9)
+  }
+  assert.deepEqual(shapePixels(shapeOf(1920, 1080), 320), { width: 320, height: 180 })
+  assert.deepEqual(shapePixels(shapeOf(1080, 2400), 320), { width: 144, height: 320 })
+})
+
+test('长方形画面里缩放，手指着的地方也不动', () => {
+  const stage = shapeOf(1600, 900)
+  const placement = createPlacement()
+  const point = { x: 1.4, y: 0.3 }
+  const spot = () => {
+    const framing = frameOf(1600, 900, 'cover', null, placement, stage)
+    return [(point.x - framing.x) / framing.scale, (point.y - framing.y) / framing.scale]
+  }
+  const before = spot()
+  zoomPlacement(placement, 1.8, point, stage)
+  const after = spot()
+  assert.ok(Math.hypot(after[0] - before[0], after[1] - before[1]) < 1e-6)
 })

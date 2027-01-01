@@ -225,7 +225,7 @@ SSR 阶段会请求首页数据并注入 initial state，客户端 hydrate 后�
 
 壁纸制作（`/:lang/milet/interactive/wallpaper`）：用自己的照片或站内相册拼接手机、电脑壁纸，图片处理都在浏览器里完成。用户可以上传不含照片和文字的“设计”，由管理端选出后公开展示。详见《wallpaper-studio.md》。
 
-表情包制作（`/:lang/milet/interactive/sticker`）：用 Jean 的动作、自己的图片或一小段视频生成 GIF、PNG 表情，全部在浏览器里处理，没有后端接口。详见《sticker-maker.md》。
+表情包制作（`/:lang/milet/interactive/sticker`）：用 Jean 的动作、自己的图片或一小段视频生成 GIF、PNG 表情，可以换掉图里的字、把台词拼成长图，全部在浏览器里处理，没有后端接口。详见《sticker-maker.md》。
 
 立体卡与立牌（`/:lang/milet/interactive/pop-card`）：把照片装进画框，人物从里面探出来，可以转动和翻面；也可以做成亚克力立牌预览。花纹由照片、名字和日期决定，可以保存成 GIF、PNG，没有后端接口。详见《pop-card.md》。
 
@@ -817,7 +817,7 @@ API 白名单来自 `api-proxy.config.json`，生产环境 upstream 为 `https:/
 - 新闻公开展示和 topic 分类。
 - 猜歌互动模块。
 - 壁纸制作：格子拼接、自由图层、抠图、设计参考。
-- 表情包制作：Jean 动作、图片、视频截取、抠图，导出 GIF / PNG。
+- 表情包制作：Jean 动作、图片、视频截取、抠图、换字、多段文字和文字动效、台词拼图，导出 GIF / PNG / 长图。
 - 立体卡与立牌：画框立体卡、亚克力立牌预览、随内容变化的花纹，导出 GIF / PNG。
 - 圣地巡礼地图、路线、marker 个性化、批量导入和缓存。
 - 文章管理数据结构、编辑器、发布 HTML 和公开 API 预留。

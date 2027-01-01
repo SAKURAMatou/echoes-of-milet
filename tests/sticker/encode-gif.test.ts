@@ -4,6 +4,7 @@ import test from 'node:test'
 import { encodeGif, encodeWithin, type GifFrame } from '@/composables/sticker/encodeGif'
 
 const SIZE = 48
+const SQUARE = { width: SIZE, height: SIZE }
 
 /** 读出 GIF 的尺寸、色表和每帧的时间、清除方式、是否有透明色 */
 function inspect(bytes: Uint8Array) {
@@ -66,7 +67,7 @@ test('透明底：每帧先清空再画，时间和循环都写对', () => {
     pixels: square(offset, [0, 0, 0, 0]),
     delay: 100,
   }))
-  const gif = inspect(encodeGif(frames, SIZE, 64))
+  const gif = inspect(encodeGif(frames, SQUARE, 64))
   assert.deepEqual([gif.width, gif.height, gif.loops], [SIZE, SIZE, true])
   assert.equal(gif.frames.length, 3)
   assert.ok(gif.frames.every((frame) => frame.dispose === 2 && frame.transparent))
@@ -77,8 +78,8 @@ test('不透明的画面只记录变化，静止背景几乎不占体积', () =>
   const random = noise(7)
   const background = picture(() => [random(), random(), random(), 255])
   const still = Array.from({ length: 10 }, () => ({ pixels: background, delay: 100 }))
-  const one = encodeGif(still.slice(0, 1), SIZE, 128).length
-  const ten = encodeGif(still, SIZE, 128)
+  const one = encodeGif(still.slice(0, 1), SQUARE, 128).length
+  const ten = encodeGif(still, SQUARE, 128)
   const extra = (ten.length - one) / 9
   assert.ok(extra < one * 0.1, `静止的一帧占 ${extra} 字节，第一帧 ${one} 字节`)
   const gif = inspect(ten)
@@ -92,15 +93,15 @@ test('四周固定透明时也只记录变化，体积不会变大', () => {
     y < 12 || y >= 36 ? [0, 0, 0, 0] : [random(), random(), random(), 255],
   )
   const frames = Array.from({ length: 10 }, () => ({ pixels: banded, delay: 100 }))
-  const one = encodeGif(frames.slice(0, 1), SIZE, 128).length
-  const ten = encodeGif(frames, SIZE, 128)
+  const one = encodeGif(frames.slice(0, 1), SQUARE, 128).length
+  const ten = encodeGif(frames, SQUARE, 128)
   assert.ok((ten.length - one) / 9 < one * 0.15)
   assert.ok(inspect(ten).frames.every((frame) => frame.transparent && frame.dispose === 1))
 })
 
 test('全部透明的画面也能编码', () => {
   const pixels = picture(() => [0, 0, 0, 0])
-  assert.equal(inspect(encodeGif([{ pixels, delay: 1000 }], SIZE, 255)).frames.length, 1)
+  assert.equal(inspect(encodeGif([{ pixels, delay: 1000 }], SQUARE, 255)).frames.length, 1)
 })
 
 test('超出体积时先减颜色再抽帧，总时长不变', () => {
@@ -109,14 +110,14 @@ test('超出体积时先减颜色再抽帧，总时长不变', () => {
     pixels: picture(() => [random(), random(), random(), 255]),
     delay: 100,
   }))
-  const best = encodeWithin(frames, SIZE, Infinity)
+  const best = encodeWithin(frames, SQUARE, Infinity)
   assert.deepEqual([best.frames, best.colors, best.oversize], [12, 255, false])
 
-  const limited = encodeWithin(frames, SIZE, best.bytes.length * 0.45)
+  const limited = encodeWithin(frames, SQUARE, best.bytes.length * 0.45)
   assert.equal(limited.oversize, false)
   assert.ok(limited.colors < 255 && limited.frames < 12)
   const time = inspect(limited.bytes).frames.reduce((sum, { delay }) => sum + delay, 0)
   assert.equal(time, 1200)
 
-  assert.equal(encodeWithin(frames, SIZE, 100).oversize, true)
+  assert.equal(encodeWithin(frames, SQUARE, 100).oversize, true)
 })

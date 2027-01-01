@@ -1,5 +1,6 @@
 /// <reference lib="es2022.intl" />
 // Intl.Segmenter 的类型不在项目默认的 lib 里
+import { MAX_CAPTION_LINES } from './types'
 
 /** 一行超过这么多个字宽就折成两行；再长的话，240 像素的表情里字会小到看不清 */
 export const MAX_LINE_EMS = 10
@@ -37,4 +38,12 @@ export function wrapCaption(text: string, widthOf: (line: string) => number, em:
     if (widest < shortest) [best, shortest] = [pair, widest]
   }
   return best
+}
+
+/** 行数太多时把多余的换行去掉 */
+export function limitLines(text: string): string {
+  const lines = text.split('\n')
+  if (lines.length <= MAX_CAPTION_LINES) return text
+  const kept = lines.slice(0, MAX_CAPTION_LINES - 1)
+  return [...kept, lines.slice(MAX_CAPTION_LINES - 1).join('')].join('\n')
 }

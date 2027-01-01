@@ -8,6 +8,11 @@ export interface GifFrame {
   delay: number
 }
 
+export interface GifSize {
+  width: number
+  height: number
+}
+
 export interface GifResult {
   bytes: Uint8Array<ArrayBuffer>
   frames: number
@@ -69,7 +74,7 @@ function inspectHoles(frames: GifFrame[]) {
   return { hasHoles, moving }
 }
 
-export function encodeGif(frames: GifFrame[], size: number, colors: number) {
+export function encodeGif(frames: GifFrame[], { width, height }: GifSize, colors: number) {
   const { hasHoles, moving } = inspectHoles(frames)
   const palette = buildPalette(frames, colors)
   const hole = palette.length
@@ -89,7 +94,7 @@ export function encodeGif(frames: GifFrame[], size: number, colors: number) {
       for (let i = 0; i < index.length; i += 1)
         output[i] = index[i] === previous[i] ? hole : index[i]
     }
-    encoder.writeFrame(output, size, size, {
+    encoder.writeFrame(output, width, height, {
       palette: position ? undefined : table,
       delay: delays[position],
       transparent: hasHoles || position > 0,
@@ -104,7 +109,7 @@ export function encodeGif(frames: GifFrame[], size: number, colors: number) {
 }
 
 /** 从最好的画质开始，找到第一个不超过 maxBytes 的 */
-export function encodeWithin(frames: GifFrame[], size: number, maxBytes: number): GifResult {
+export function encodeWithin(frames: GifFrame[], size: GifSize, maxBytes: number): GifResult {
   let result: GifResult | null = null
   for (const [colors, keep] of QUALITY_STEPS) {
     const kept = thinSteps(frames, keep)

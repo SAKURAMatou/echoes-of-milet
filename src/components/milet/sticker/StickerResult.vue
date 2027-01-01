@@ -24,8 +24,8 @@
         :src="result.image ?? result.url"
         :alt="text.title"
         :width="size"
-        :height="size"
-        class="h-auto max-w-[86%] [-webkit-touch-callout:default]"
+        :height="height ?? size"
+        class="h-auto max-h-[56dvh] w-auto max-w-[86%] object-contain [-webkit-touch-callout:default]"
       />
     </div>
     <div class="grid gap-3 px-5 pb-5 pt-4">
@@ -83,8 +83,13 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import EchoButton from '@/components/interaction/EchoButton.vue'
 import { fillText } from '@/composables/lang/wallpaper'
 
-/** size 是预览的边长 */
-const props = defineProps<{ result: StickerOutput; text: ResultText; size: number }>()
+/** size 是预览的边长；不是正方形时为宽，另给 height */
+const props = defineProps<{
+  result: StickerOutput
+  text: ResultText
+  size: number
+  height?: number
+}>()
 defineEmits<{ close: [] }>()
 
 const dialogRef = ref<HTMLDialogElement | null>(null)

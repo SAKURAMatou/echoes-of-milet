@@ -15,7 +15,8 @@ export async function exportPopPng(stage: PopStage) {
 export async function exportPopGif(stage: PopStage) {
   const { bytes, oversize, colors } = await encodeInWorker({
     frames: stage.turntable(GIF_EDGE),
-    size: GIF_EDGE,
+    width: GIF_EDGE,
+    height: GIF_EDGE,
     maxBytes: GIF_BYTES,
   })
   return { blob: new Blob([bytes], { type: 'image/gif' }), oversize, reduced: colors < 128 }

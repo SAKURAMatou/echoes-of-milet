@@ -44,7 +44,8 @@ const zh: EchoRoomText = {
       key: 'sticker',
       routeName: 'miletSticker',
       title: '表情包制作',
-      description: '用 Jean 的动作、自己的图片或一小段视频，加上一句话，做成聊天里能用的动态表情。',
+      description:
+        '用 Jean、自己的图片或一小段视频配上文字做成表情，还能换掉图里的字、拼接台词长图。',
       meta: '文件不上传 / 手机也能做',
       cta: '做一个表情',
     },
@@ -90,7 +91,7 @@ const ja: EchoRoomText = {
       routeName: 'miletSticker',
       title: 'スタンプメーカー',
       description:
-        'Jean の動きや手持ちの画像、短い動画にひとことを添えて、チャット用の動くスタンプを作れます。',
+        'Jean や手持ちの画像、短い動画に文字を添えてスタンプに。画像の文字の書き換えや、セリフの縦長画像も作れます。',
       meta: 'ファイルは送信されません / スマホでも',
       cta: 'スタンプを作る',
     },

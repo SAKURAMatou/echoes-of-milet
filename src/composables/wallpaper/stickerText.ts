@@ -27,13 +27,19 @@ function loadScriptFont({ family, url }: { family: string; url: string }) {
   return loading
 }
 
-/** 加载这段文字用到的字体，返回画布用的字体写法 */
-export async function resolveFont(font: WallpaperStickerFont, content: string, bold = false) {
+/** 加载这段文字用到的字体，返回画布用的字体写法。黑体默认加粗，light 为真时按 bold 决定 */
+export async function resolveFont(
+  font: WallpaperStickerFont,
+  content: string,
+  bold = false,
+  light = false,
+) {
   const script = SCRIPT_FONTS[font]
   const token = script ? 'display' : font
   const styles = getComputedStyle(document.documentElement)
   const base = styles.getPropertyValue(`--font-${token}`).trim() || 'sans-serif'
-  const weight = script ? 400 : bold || font === 'sans' ? 700 : 500
+  const regular = font === 'sans' ? (light ? 400 : 700) : 500
+  const weight = script ? 400 : bold ? 700 : regular
   const style = `${weight} ${TEXT_SIZE}px ${script ? `'${script.family}', ` : ''}${base}`
   try {
     if (script) await loadScriptFont(script)

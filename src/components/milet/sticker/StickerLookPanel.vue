@@ -1,5 +1,10 @@
 <template>
   <div class="grid gap-4">
+    <div v-if="ratioReady" class="grid gap-1.5">
+      <p class="text-[0.86rem]">{{ text.look.ratio }}</p>
+      <WallpaperSegmented v-model="ratio" :label="text.look.ratio" :items="ratios" />
+    </div>
+    <slot />
     <div>
       <p class="text-[0.86rem]">{{ text.look.background }}</p>
       <div class="mt-2 flex flex-wrap items-center gap-2">
@@ -40,18 +45,33 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+
+import WallpaperSegmented from '@/components/milet/wallpaper/WallpaperSegmented.vue'
 import WallpaperSlider from '@/components/milet/wallpaper/WallpaperSlider.vue'
 import { useStickerText } from '@/composables/lang/sticker'
 import { fillText } from '@/composables/lang/wallpaper'
 import { MAX_ZOOM, MIN_ZOOM, zoomPlacement } from '@/composables/sticker/framing'
 import { BACKGROUNDS } from '@/composables/sticker/palette'
-import type { StickerLook, StickerPlacement } from '@/composables/sticker/types'
+import type { StickerLook, StickerPlacement, StickerRatio } from '@/composables/sticker/types'
 import StickerChip from './StickerChip.vue'
 import StickerSwatch from './StickerSwatch.vue'
 
 /** 直接修改传入的画面设置和位置 */
-defineProps<{ look: StickerLook; placement: StickerPlacement }>()
+defineProps<{
+  look: Omit<StickerLook, 'captions' | 'mark'>
+  placement: StickerPlacement
+  /** 素材有自己的比例时才能选 */
+  ratioReady: boolean
+}>()
+const ratio = defineModel<StickerRatio>('ratio', { required: true })
 defineEmits<{ reset: [] }>()
 
 const text = useStickerText()
+const ratios = computed(() =>
+  (['square', 'original'] as StickerRatio[]).map((id) => ({
+    id,
+    label: text.value.look.ratios[id],
+  })),
+)
 </script>

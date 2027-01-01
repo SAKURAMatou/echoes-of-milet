@@ -20,14 +20,19 @@
       <section
         class="z-10 gap-3 max-lg:sticky max-lg:top-16 max-lg:-mx-4 max-lg:grid max-lg:grid-cols-2 max-lg:border-b max-lg:border-echo-line-soft max-lg:bg-white max-lg:px-4 max-lg:py-3 sm:max-lg:-mx-6 sm:max-lg:grid-cols-[16rem_1fr] sm:max-lg:px-6 md:max-lg:top-0 lg:sticky lg:top-6"
       >
+        <StickerLinesStage v-if="mode === 'lines'" :source="lines" :mark="mark" />
         <StickerStage
+          v-else
           v-model:current="current"
           :frames="frames"
           :look="look"
-          :layout="layout"
+          :layouts="layouts"
+          :shape="shape"
+          :selected-id="texts.selectedId.value"
           :backdrop="backdrop"
           @move="(dx, dy) => movePlacement(placement, dx, dy)"
-          @zoom="(factor, point) => zoomPlacement(placement, factor, point)"
+          @zoom="(factor, point) => zoomPlacement(placement, factor, point, shape)"
+          @select="texts.selectedId.value = $event"
           @move-caption="moveCaption"
         >
           <p
@@ -39,17 +44,17 @@
           </p>
         </StickerStage>
         <div class="grid content-start gap-2.5 lg:mt-3">
-          <WallpaperSegmented
-            v-model="backdrop"
-            :label="text.stage.backdrop"
-            :items="backdropItems"
-          />
-          <WallpaperSegmented v-model="format" :label="text.format" :items="formatItems" />
-          <p class="text-[0.76rem] leading-snug text-echo-muted">
-            {{ text.formatNotes[format] }}
-          </p>
+          <template v-if="mode !== 'lines'">
+            <WallpaperSegmented
+              v-model="backdrop"
+              :label="text.stage.backdrop"
+              :items="backdropItems"
+            />
+            <WallpaperSegmented v-model="format" :label="text.format" :items="formatItems" />
+          </template>
+          <p class="text-[0.76rem] leading-snug text-echo-muted">{{ sizeNote }}</p>
           <EchoButton track="sky" :disabled="!canSave" class="w-full" @click="save">
-            {{ saving ? text.saving : text.save }}
+            {{ saving ? text.saving : mode === 'lines' ? text.lines.save : text.save }}
           </EchoButton>
           <p v-if="saveFailed" role="alert" class="text-[0.82rem] font-bold text-echo-rose">
             {{ text.failed }}
@@ -77,6 +82,7 @@
             :source="images"
             @choose="imageInput?.click()"
             @repair="repairing = images.selected.value"
+            @rewrite="rewriting = images.selected.value"
           />
           <StickerVideoPanel
             v-show="mode === 'video'"
@@ -85,15 +91,42 @@
             @clip="trimming = true"
             @crop="cropping = true"
           />
+          <StickerLinesPanel
+            v-if="mode === 'lines'"
+            :source="lines"
+            :has-video="shotUrl !== ''"
+            @pick="picking = true"
+            @choose-video="videoInput?.click()"
+            @choose-images="imageInput?.click()"
+          />
         </section>
-        <section class="border-t border-echo-line-soft pt-6">
-          <h2 :class="HEADING">{{ text.sections.caption }}</h2>
-          <StickerCaptionPanel :caption="look.caption" />
+        <section
+          v-if="mode === 'lines' && lines.shots.value.length"
+          class="border-t border-echo-line-soft pt-6"
+        >
+          <h2 :class="HEADING">{{ text.sections.lines }}</h2>
+          <StickerLinesText :source="lines"
+            ><StickerMarkToggle v-model="marked"
+          /></StickerLinesText>
         </section>
-        <section class="border-t border-echo-line-soft pt-6">
-          <h2 :class="HEADING">{{ text.sections.look }}</h2>
-          <StickerLookPanel :look="look" :placement="placement" @reset="resetPlacement" />
-        </section>
+        <template v-if="mode !== 'lines'">
+          <section class="border-t border-echo-line-soft pt-6">
+            <h2 :class="HEADING">{{ text.sections.caption }}</h2>
+            <StickerCaptionPanel :source="texts" :captions="captions" @arrange="arrangeCaption" />
+          </section>
+          <section class="border-t border-echo-line-soft pt-6">
+            <h2 :class="HEADING">{{ text.sections.look }}</h2>
+            <StickerLookPanel
+              v-model:ratio="ratio"
+              :look="settings"
+              :placement="placement"
+              :ratio-ready="nativeSize !== null"
+              @reset="resetPlacement"
+            >
+              <StickerMarkToggle v-if="rewritten" v-model="marked" />
+            </StickerLookPanel>
+          </section>
+        </template>
         <p
           class="border-t border-echo-line-soft pt-4 text-[0.78rem] leading-relaxed text-echo-muted"
         >
@@ -129,11 +162,26 @@
       @close="cropping = false"
       @save="onCropSaved"
     />
+    <StickerRewriteEditor
+      v-if="rewriting"
+      :image="rewriting"
+      :captions="texts.captions.value.filter(({ imageId }) => imageId === rewriting?.id)"
+      @close="rewriting = null"
+      @save="onRewritten"
+    />
+    <StickerShotPicker
+      v-if="picking"
+      :url="shotUrl"
+      :room="lines.room.value"
+      @close="picking = false"
+      @save="onPicked"
+    />
     <StickerResult
       v-if="result"
       :result="result"
-      :text="text.result"
-      :size="240"
+      :text="resultText"
+      :size="resultSize.width"
+      :height="resultSize.height"
       @close="result = null"
     />
   </article>
@@ -156,29 +204,41 @@ import EchoRoomBack from '@/components/milet/interactive/EchoRoomBack.vue'
 import StickerCaptionPanel from '@/components/milet/sticker/StickerCaptionPanel.vue'
 import StickerImagePanel from '@/components/milet/sticker/StickerImagePanel.vue'
 import StickerJeanPanel from '@/components/milet/sticker/StickerJeanPanel.vue'
+import StickerLinesPanel from '@/components/milet/sticker/StickerLinesPanel.vue'
+import StickerLinesStage from '@/components/milet/sticker/StickerLinesStage.vue'
+import StickerLinesText from '@/components/milet/sticker/StickerLinesText.vue'
 import StickerLookPanel from '@/components/milet/sticker/StickerLookPanel.vue'
+import StickerMarkToggle from '@/components/milet/sticker/StickerMarkToggle.vue'
 import StickerResult, { type StickerOutput } from '@/components/milet/sticker/StickerResult.vue'
 import StickerStage from '@/components/milet/sticker/StickerStage.vue'
 import StickerVideoPanel from '@/components/milet/sticker/StickerVideoPanel.vue'
 import WallpaperSegmented from '@/components/milet/wallpaper/WallpaperSegmented.vue'
 import { useStickerText } from '@/composables/lang/sticker'
 import { fillText } from '@/composables/lang/wallpaper'
-import { captionBox, layoutCaption, type CaptionLayout } from '@/composables/sticker/caption'
+import { anchorAt, hasText, placeCaption } from '@/composables/sticker/caption'
 import type { Clip } from '@/composables/sticker/clipRange'
-import { exportGif, exportPng } from '@/composables/sticker/exportSticker'
-import { movePlacement, zoomPlacement } from '@/composables/sticker/framing'
+import { exportGif, exportStill, outputSize } from '@/composables/sticker/exportSticker'
+import { movePlacement, shapeOf, zoomPlacement } from '@/composables/sticker/framing'
 import { jeanBounds, loadJeanFrames, type JeanAction } from '@/composables/sticker/jeanFrames'
-import { CAPTION_COLORS } from '@/composables/sticker/palette'
+import { layoutLines, linesWidth } from '@/composables/sticker/lineStrips'
+import { areaOf } from '@/composables/sticker/renderSticker'
+import { motionLength, weaveSteps } from '@/composables/sticker/textMotion'
+import type { TextPatch } from '@/composables/sticker/textPatch'
 import { motionPoses, pingPong, STILL } from '@/composables/sticker/timeline'
 import {
   createPlacement,
+  SQUARE,
   VIDEO_FPS,
+  type StickerCaption,
   type StickerFrame,
   type StickerLook,
   type StickerMode,
   type StickerPicture,
+  type StickerRatio,
 } from '@/composables/sticker/types'
+import { useStickerCaptions } from '@/composables/sticker/useStickerCaptions'
 import { useStickerImages, type StickerImage } from '@/composables/sticker/useStickerImages'
+import { useStickerLines } from '@/composables/sticker/useStickerLines'
 import { useStickerVideo } from '@/composables/sticker/useStickerVideo'
 import type { WallpaperRect } from '@/composables/wallpaper/types'
 
@@ -193,6 +253,13 @@ const StickerCropEditor = defineAsyncComponent(
   () => import('@/components/milet/sticker/StickerCropEditor.vue'),
 )
 
+const StickerRewriteEditor = defineAsyncComponent(
+  () => import('@/components/milet/sticker/StickerRewriteEditor.vue'),
+)
+const StickerShotPicker = defineAsyncComponent(
+  () => import('@/components/milet/sticker/StickerShotPicker.vue'),
+)
+
 const HEADING = 'mb-3 font-serif text-[1.25rem] text-echo-text-strong'
 
 const text = useStickerText()
@@ -202,6 +269,8 @@ const text = useStickerText()
 const mode = ref<StickerMode>('jean')
 const images = useStickerImages()
 const video = useStickerVideo()
+const lines = useStickerLines()
+const texts = useStickerCaptions(text.value.caption.phrases[0])
 
 const action = ref<JeanAction>('happy')
 const jeanFailed = ref(false)
@@ -230,15 +299,21 @@ const dropping = ref(false)
 /** 选择、拖放、粘贴都走这里；图片和视频混在一起时以视频为准 */
 function takeFiles(files: File[]) {
   const clip = files.find((file) => file.type.startsWith('video/'))
+  const pictures = files.filter((file) => file.type.startsWith('image/'))
+  if (mode.value === 'lines') {
+    if (clip) {
+      lines.openVideo(clip)
+      picking.value = true
+    } else if (pictures.length) void lines.add(pictures)
+    return
+  }
   if (clip) {
     mode.value = 'video'
     void video.open(clip)
-    return
+  } else if (pictures.length) {
+    mode.value = 'image'
+    void images.add(pictures)
   }
-  const pictures = files.filter((file) => file.type.startsWith('image/'))
-  if (!pictures.length) return
-  mode.value = 'image'
-  void images.add(pictures)
 }
 
 function onChoose(event: Event) {
@@ -265,6 +340,39 @@ function onMaskSaved(mask: HTMLCanvasElement) {
   repairing.value = null
 }
 
+const rewriting = shallowRef<StickerImage | null>(null)
+
+function onRewritten(
+  patches: TextPatch[],
+  next: StickerCaption[],
+  patched: HTMLCanvasElement | null,
+) {
+  const image = rewriting.value
+  rewriting.value = null
+  if (!image) return
+  // 第一次换字：截图通常要完整保留，默认的那句话也用不上
+  if (patches.length && !images.images.value.some((item) => item.patches.length)) {
+    ratio.value = 'original'
+    texts.dropUntouched()
+    if (imageFrames.value.length === 1) format.value = 'png'
+  }
+  images.savePatches(image, patches, patched)
+  texts.replaceFor(image.id, next)
+}
+watch(
+  () => images.images.value.map(({ id }) => id),
+  (ids) => texts.keepFor(ids),
+)
+
+const picking = ref(false)
+/** 已经在“视频”里选过的视频可以直接用 */
+const shotUrl = computed(() => lines.url.value || video.url.value)
+
+function onPicked(sources: HTMLCanvasElement[]) {
+  picking.value = false
+  lines.addShots(sources)
+}
+
 const trimming = ref(false)
 const cropping = ref(false)
 
@@ -280,30 +388,42 @@ function onCropSaved(crop: WallpaperRect | null) {
 
 /* ---------- 画面 ---------- */
 
-const look = reactive<StickerLook>({
+const settings = reactive<Omit<StickerLook, 'captions' | 'mark'>>({
   background: null,
   outline: 12,
   outlineColor: '#ffffff',
-  caption: {
-    text: text.value.caption.phrases[0],
-    font: 'sans',
-    color: CAPTION_COLORS[0][0],
-    stroke: CAPTION_COLORS[0][1],
-    size: 17,
-    x: 0.5,
-    y: 0.88,
-  },
 })
-const layout = shallowRef<CaptionLayout | null>(null)
-watch(
-  () => [look.caption.text, look.caption.font] as const,
-  async ([content, font]) => {
-    const next = await layoutCaption(content, font)
-    // 字体下载慢时，只用最后一次输入的结果
-    if (content === look.caption.text && font === look.caption.font) layout.value = next
-  },
-  { immediate: true },
+const { layouts } = texts
+/** 当前素材上看得到的文字；换上去的字只属于它那张图 */
+const captions = computed(() =>
+  texts.captions.value.filter(({ imageId }) => imageId === null || mode.value === 'image'),
 )
+const rewritten = computed(() => captions.value.some(({ imageId }) => imageId !== null))
+/** 换过字、写过台词的图，默认在角落标明是自制的 */
+const marked = ref(true)
+const mark = computed(() => {
+  const needed = mode.value === 'lines' ? lines.written.value : rewritten.value
+  return needed && marked.value ? text.value.look.markText : ''
+})
+const look = computed<StickerLook>(() => ({
+  ...settings,
+  captions: captions.value,
+  mark: mark.value,
+}))
+
+const ratio = ref<StickerRatio>('square')
+/** 素材原来的尺寸；Jean 没有这个选项 */
+const nativeSize = computed(() => {
+  if (mode.value === 'image') return images.images.value[0]?.preview ?? null
+  return (mode.value === 'video' && video.pictures.value[0]) || null
+})
+const outline = computed(() => {
+  const native = ratio.value === 'original' ? nativeSize.value : null
+  return native
+    ? { shape: shapeOf(native.width, native.height), ratio: 'original' as const }
+    : { shape: SQUARE, ratio: 'square' as const }
+})
+const shape = computed(() => outline.value.shape)
 
 const imageFrames = computed<StickerFrame[]>(() => {
   const list = images.images.value
@@ -311,7 +431,7 @@ const imageFrames = computed<StickerFrame[]>(() => {
     const cut = image.cutout && image.mask !== null
     return {
       picture: {
-        source: image.preview,
+        source: image.patched ?? image.preview,
         x: 0,
         y: 0,
         width: image.preview.width,
@@ -321,6 +441,7 @@ const imageFrames = computed<StickerFrame[]>(() => {
       fit: cut ? ('subject' as const) : ('cover' as const),
       subject: image.subject,
       placement: image.placement,
+      imageId: image.id,
     }
   }
   if (list.length === 1) {
@@ -354,7 +475,8 @@ const videoFrames = computed<StickerFrame[]>(() => {
   return video.boomerang.value ? pingPong(steps) : steps
 })
 
-const frames = computed<StickerFrame[]>(() => {
+const sourceFrames = computed<StickerFrame[]>(() => {
+  if (mode.value === 'lines') return []
   if (mode.value === 'image') return imageFrames.value
   if (mode.value === 'video') return videoFrames.value
   return jeanFrames.value.map((step) => ({
@@ -365,6 +487,21 @@ const frames = computed<StickerFrame[]>(() => {
     placement: jeanPlacement,
   }))
 })
+const format = ref<'gif' | 'png'>('gif')
+/** 动图里编进文字的动效；静态图不需要 */
+const frames = computed<StickerFrame[]>(() => {
+  const list = sourceFrames.value
+  if (format.value === 'png') return list
+  const need = Math.max(
+    0,
+    ...captions.value.map(({ id, motion }) => motionLength(motion, layouts.get(id)?.letters ?? 0)),
+  )
+  if (!need) return list
+  return weaveSteps(
+    list.map(({ delay }) => delay),
+    need,
+  ).map(({ index, delay, clock }) => ({ ...list[index], delay, clock }))
+})
 const current = ref(0)
 
 /** 当前素材的位置；图片每张各有一份 */
@@ -373,18 +510,41 @@ const placement = computed(() => {
   return mode.value === 'video' ? video.placement : jeanPlacement
 })
 
-function moveCaption(dx: number, dy: number) {
-  const { caption } = look
-  if (!layout.value) return
-  const box = captionBox(caption, layout.value)
+/** 文字此刻的位置，以及它可以放的范围 */
+function locateCaption(caption: StickerCaption) {
+  const layout = layouts.get(caption.id)
+  const frame =
+    caption.imageId === null
+      ? sourceFrames.value[0]
+      : sourceFrames.value.find(({ imageId }) => imageId === caption.imageId)
+  if (!frame || !hasText(layout)) return null
+  const area = areaOf(caption, frame, shape.value)
+  return { area, place: placeCaption(caption, layout, area) }
+}
+
+function moveCaption(id: string, dx: number, dy: number) {
+  const caption = captions.value.find((item) => item.id === id)
+  const found = caption && locateCaption(caption)
+  if (!found) return
   // 从实际显示的位置算起，拖到边上再往回拖时立刻跟手
-  caption.x = box.x + box.width / 2 + dx
-  caption.y = box.y + box.height / 2 + dy
+  const center = { x: found.place.x + dx, y: found.place.y + dy }
+  Object.assign(caption, anchorAt(caption, found.place, found.area, center))
+}
+
+/** 换对齐或横竖方向时，文字留在原处 */
+function arrangeCaption(
+  caption: StickerCaption,
+  change: Partial<Pick<StickerCaption, 'align' | 'vertical'>>,
+) {
+  const found = locateCaption(caption)
+  const place = found && anchorAt(caption, found.place, found.area, found.place, change)
+  Object.assign(caption, place, change)
 }
 
 function resetPlacement() {
   Object.assign(placement.value, createPlacement())
-  Object.assign(look.caption, { x: 0.5, y: 0.88 })
+  const free = captions.value.filter(({ imageId }) => imageId === null)
+  if (free.length === 1) Object.assign(free[0], { x: 0.5, y: 0.88, align: 'center', rotate: 0 })
 }
 
 const stageNote = computed(() => {
@@ -402,13 +562,36 @@ const stageNote = computed(() => {
 /* ---------- 选项 ---------- */
 
 const backdrop = ref<'checker' | 'light' | 'dark'>('checker')
-const format = ref<'gif' | 'png'>('gif')
 const itemsOf = <T extends string>(ids: T[], labels: Record<T, string>) =>
   ids.map((id) => ({ id, label: labels[id] }))
-const modeItems = computed(() => itemsOf(['jean', 'image', 'video'], text.value.modes))
+const modeItems = computed(() => itemsOf(['jean', 'image', 'video', 'lines'], text.value.modes))
 const formatItems = computed(() => itemsOf(['gif', 'png'], text.value.formats))
 const backdropItems = computed(() =>
   itemsOf(['checker', 'light', 'dark'], text.value.stage.backdrops),
+)
+
+const size = computed(() => {
+  const { width, height } = nativeSize.value ?? SQUARE
+  return outputSize(format.value, outline.value, Math.max(width, height))
+})
+const sizeNote = computed(() => {
+  if (mode.value === 'lines') {
+    const shots = lines.shots.value
+    if (!shots.length) return ''
+    const width = linesWidth(shots, lines.band.value)
+    const { height } = layoutLines(shots, lines.band.value, width)
+    return fillText(text.value.lines.note, { width, height })
+  }
+  const notes = text.value.formatNotes
+  if (format.value === 'gif' && frames.value.length === 1) return notes.still
+  return fillText(notes[format.value], size.value)
+})
+// 动效只在动图里有，选了就切过去
+watch(
+  () => captions.value.some(({ motion }) => motion !== 'none'),
+  (moving) => {
+    if (moving) format.value = 'gif'
+  },
 )
 
 /* ---------- 保存 ---------- */
@@ -416,9 +599,16 @@ const backdropItems = computed(() =>
 const saving = ref(false)
 const saveFailed = ref(false)
 const result = shallowRef<StickerOutput | null>(null)
-const canSave = computed(
-  () => frames.value.length > 0 && !saving.value && !(mode.value === 'video' && video.busy.value),
-)
+const resultSize = shallowRef({ width: 240, height: 240 })
+const resultText = computed(() => {
+  const { result: base, lines: own } = text.value
+  return mode.value === 'lines' ? { ...base, title: own.title, app: own.app } : base
+})
+const canSave = computed(() => {
+  if (saving.value) return false
+  if (mode.value === 'lines') return lines.shots.value.length > 0
+  return frames.value.length > 0 && !(mode.value === 'video' && video.busy.value)
+})
 
 function readDataUrl(blob: Blob) {
   return new Promise<string>((resolve, reject) => {
@@ -437,18 +627,27 @@ async function save() {
   await new Promise((resolve) => window.setTimeout(resolve, 30))
   try {
     let blob: Blob
+    let pixels = size.value
     let [oversize, reduced] = [false, false]
-    if (format.value === 'gif') {
-      const gif = await exportGif(frames.value, look, layout.value)
+    if (mode.value === 'lines') {
+      const long = await lines.exportLines(mark.value)
+      blob = long.blob
+      pixels = long.size
+    } else if (format.value === 'gif') {
+      const gif = await exportGif(frames.value, look.value, layouts, pixels)
       blob = gif.blob
       oversize = gif.oversize
       // 128 色以上肉眼看不出差别，不用提醒
       reduced = gif.colors < 128
     } else {
       const frame = frames.value[Math.min(current.value, frames.value.length - 1)]
-      blob = await exportPng(frame, look, layout.value)
+      blob = await exportStill(frame, look.value, layouts, pixels)
     }
-    const name = `echoes-sticker-${mode.value}-${Date.now()}.${format.value}`
+    // 动图按原尺寸看，静态图缩小到放得进窗口
+    const shrink = Math.min(1, 320 / pixels.width)
+    resultSize.value = { width: pixels.width * shrink, height: pixels.height * shrink }
+    const extension = { 'image/gif': 'gif', 'image/png': 'png' }[blob.type] ?? 'jpg'
+    const name = `echoes-sticker-${mode.value}-${Date.now()}.${extension}`
     result.value = {
       url: await readDataUrl(blob),
       file: new File([blob], name, { type: blob.type }),
@@ -471,5 +670,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('paste', onPaste)
   images.dispose()
   video.dispose()
+  lines.dispose()
 })
 </script>

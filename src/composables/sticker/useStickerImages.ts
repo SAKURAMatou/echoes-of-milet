@@ -3,11 +3,12 @@ import { computed, markRaw, ref } from 'vue'
 import { loadImage, PhotoError, scaledCopy } from '@/composables/wallpaper/photoSource'
 import { createId, type WallpaperRect } from '@/composables/wallpaper/types'
 import { tightenMask } from './tightenMask'
+import type { TextPatch } from './textPatch'
 import type { StickerMotion } from './timeline'
 import { createPlacement, MAX_IMAGES, type StickerPlacement } from './types'
 
-/** 成品最大 512，留出放大取景的余地 */
-const IMAGE_EDGE = 1080
+/** 保留原图比例的静态图最大到这么大；截图太小字会糊 */
+const IMAGE_EDGE = 1600
 
 export interface StickerImage {
   id: string
@@ -16,6 +17,9 @@ export interface StickerImage {
   preview: HTMLCanvasElement
   mask: HTMLCanvasElement | null
   subject: WallpaperRect | null
+  /** 换字时盖掉的地方，以及盖好之后的画面 */
+  patches: TextPatch[]
+  patched: HTMLCanvasElement | null
   cutout: boolean
   status: 'idle' | 'cutting'
   issue: 'no-person' | 'cutout' | null
@@ -57,6 +61,8 @@ export function useStickerImages() {
             preview: markRaw(preview),
             mask: null,
             subject: null,
+            patches: [],
+            patched: null,
             cutout: false,
             status: 'idle',
             issue: null,
@@ -113,8 +119,18 @@ export function useStickerImages() {
     image.issue = null
   }
 
+  function savePatches(
+    image: StickerImage,
+    patches: TextPatch[],
+    patched: HTMLCanvasElement | null,
+  ) {
+    if (image.patched) image.patched.width = image.patched.height = 0
+    image.patches = patches
+    image.patched = patched && markRaw(patched)
+  }
+
   function release(image: StickerImage) {
-    for (const canvas of [image.preview, image.mask]) {
+    for (const canvas of [image.preview, image.mask, image.patched]) {
       if (canvas) canvas.width = canvas.height = 0
     }
   }
@@ -154,6 +170,7 @@ export function useStickerImages() {
     add,
     setCutout,
     saveMask,
+    savePatches,
     remove,
     move,
     dispose,
