@@ -1,20 +1,15 @@
-/** 换字：在框里认出原来的字，用周围的颜色盖掉。只适合纯色、渐变这类平滑的背景 */
+/** 换字：在选区里认出原来的字，用周围的颜色盖掉。只适合纯色、渐变这类平滑的背景 */
 
-export type Rgb = [number, number, number]
-
-/** 一块画面的像素，RGBA */
-export interface PixelArea {
-  data: Uint8ClampedArray
-  width: number
-  height: number
-}
-
-interface PixelRect {
-  x: number
-  y: number
-  width: number
-  height: number
-}
+import { findPanels, type TextPanel } from './colorPanel'
+import {
+  dilate,
+  edgePixels,
+  median,
+  spread,
+  type PixelArea,
+  type PixelRect,
+  type Rgb,
+} from './pixels'
 
 export interface TextReading {
   /** 背景平滑，盖掉后看不出痕迹 */
@@ -25,6 +20,8 @@ export interface TextReading {
   strong: Uint8Array
   /** 字的实际范围；没认出字时为 null */
   ink: PixelRect | null
+  /** 字本身的像素，不含虚边 */
+  letters: Uint8Array
   /** 一行字有多高，竖排时为一列有多宽 */
   lineHeight: number
   lines: number
@@ -40,15 +37,6 @@ export interface TextReading {
   noise: number
   /** 字写在气泡、字幕条这样的色块上时才有 */
   panel: TextPanel | null
-}
-
-export interface TextPanel {
-  /** 色块的范围；碰到画面边缘时可能还有一部分在外面 */
-  rect: PixelRect
-  /** 色块和它围住的字，长度为宽 × 高 */
-  inside: Uint8Array
-  /** 色块本身的像素 */
-  ground: number[]
 }
 
 /** 背景的颜色用位置的二次式表示，直线渐变、暗角、柔光都能拟合 */
@@ -75,12 +63,6 @@ function solve(matrix: number[][], targets: number[][]): number[][] | null {
     }
   }
   return rows.map((row, index) => row.slice(size).map((value) => value / row[index]))
-}
-
-function median(values: number[]) {
-  if (!values.length) return 0
-  values.sort((a, b) => a - b)
-  return values[values.length >> 1]
 }
 
 /** 最多用这么多像素来拟合，够准也不慢 */
@@ -148,26 +130,6 @@ function residuals({ data, width, height }: PixelArea, model: Float32Array) {
     }
   }
   return off
-}
-
-/** 向外扩 radius 个像素；先横后竖 */
-export function dilate(mask: Uint8Array, width: number, height: number, radius: number) {
-  const grow = (source: Uint8Array, count: number, length: number, at: number, next: number) => {
-    const target = new Uint8Array(source.length)
-    for (let line = 0; line < count; line += 1) {
-      let reach = -1
-      for (let pass = 0; pass < 2; pass += 1) {
-        reach = -1
-        for (let step = 0; step < length; step += 1) {
-          const index = line * at + (pass ? length - 1 - step : step) * next
-          if (source[index]) reach = step + radius
-          if (step <= reach) target[index] = 1
-        }
-      }
-    }
-    return target
-  }
-  return grow(grow(mask, height, width, width, 1), width, height, 1, width)
 }
 
 /** 有字的行（或列）连成一段一段，就是一行一行的字 */
@@ -256,142 +218,6 @@ function readColors(area: PixelArea, strong: Uint8Array, depth: Int32Array, back
     : { color: second, stroke: first }
 }
 
-/** 和色块颜色差这么多以内都算同一种颜色 */
-const PANEL_TOLERANCE = 12
-/** 差这么多以内仍可能是色块上的压缩杂色 */
-const PANEL_HALO = 40
-
-/** 框里最多的几种颜色，彼此有明显差别 */
-function commonColors({ data, width }: PixelArea, box: PixelRect): Rgb[] {
-  const bins = new Map<number, { count: number; sum: Rgb }>()
-  for (let y = box.y; y < box.y + box.height; y += 1) {
-    for (let x = box.x; x < box.x + box.width; x += 1) {
-      const at = (y * width + x) * 4
-      const key = ((data[at] >> 3) << 10) | ((data[at + 1] >> 3) << 5) | (data[at + 2] >> 3)
-      let bin = bins.get(key)
-      if (!bin) bins.set(key, (bin = { count: 0, sum: [0, 0, 0] }))
-      bin.count += 1
-      for (let c = 0; c < 3; c += 1) bin.sum[c] += data[at + c]
-    }
-  }
-  const colors: Rgb[] = []
-  for (const { count, sum } of [...bins.values()].sort((m, n) => n.count - m.count).slice(0, 12)) {
-    const color = sum.map((value) => value / count) as Rgb
-    const known = colors.some((other) =>
-      other.every((value, c) => Math.abs(value - color[c]) <= PANEL_TOLERANCE),
-    )
-    if (!known) colors.push(color)
-    if (colors.length === 3) break
-  }
-  return colors
-}
-
-/** 从 starts 出发，走遍满足条件的相连像素 */
-function spread(
-  { width, height }: PixelArea,
-  starts: number[],
-  open: (index: number) => boolean,
-  seen: Uint8Array,
-) {
-  const visited: number[] = []
-  for (const start of starts) {
-    if (seen[start] || !open(start)) continue
-    seen[start] = 1
-    visited.push(start)
-  }
-  for (const index of visited) {
-    const x = index % width
-    for (const next of [
-      x > 0 ? index - 1 : -1,
-      x < width - 1 ? index + 1 : -1,
-      index - width,
-      index + width,
-    ]) {
-      if (next < 0 || next >= width * height || seen[next] || !open(next)) continue
-      seen[next] = 1
-      visited.push(next)
-    }
-  }
-  return visited
-}
-
-/** 以 base 为底色的色块；和外面没有清楚的界线时返回 null */
-function panelOf(area: PixelArea, box: PixelRect, base: Rgb) {
-  const { data, width, height } = area
-  const offBase = (index: number) =>
-    Math.max(...base.map((value, c) => Math.abs(data[index * 4 + c] - value)))
-  const seen = new Uint8Array(width * height)
-  let ground: number[] = []
-  for (let index = 0; index < seen.length; index += 1) {
-    if (seen[index]) continue
-    const part = spread(area, [index], (at) => offBase(at) <= PANEL_TOLERANCE, seen)
-    if (part.length > ground.length) ground = part
-  }
-  if (ground.length < box.width * box.height * 0.08) return null
-  const solid = new Uint8Array(width * height)
-  for (const index of ground) solid[index] = 1
-
-  // 从四边走进来能到的都在色块外面；到不了的是色块围住的字
-  const border: number[] = []
-  for (let x = 0; x < width; x += 1) border.push(x, (height - 1) * width + x)
-  for (let y = 0; y < height; y += 1) border.push(y * width, y * width + width - 1)
-  const outside = new Uint8Array(width * height)
-  if (!spread(area, border, (index) => !solid[index], outside).length) return null
-
-  // 界线两侧颜色相差明显才是色块；渐变里的颜色是慢慢变的
-  const jumps: number[] = []
-  let [left, top, right, bottom] = [width, height, 0, 0]
-  for (const index of ground) {
-    const [x, y] = [index % width, Math.floor(index / width)]
-    left = Math.min(left, x)
-    right = Math.max(right, x + 1)
-    top = Math.min(top, y)
-    bottom = Math.max(bottom, y + 1)
-    for (const [dx, dy] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ]) {
-      const [fx, fy, bx, by] = [x + dx * 3, y + dy * 3, x - dx, y - dy]
-      if (Math.min(fx, fy, bx, by) < 0 || Math.max(fx, bx) >= width) continue
-      if (Math.max(fy, by) >= height || !outside[index + dx + dy * width]) continue
-      const [far, back] = [(fy * width + fx) * 4, (by * width + bx) * 4]
-      jumps.push(Math.max(...[0, 1, 2].map((c) => Math.abs(data[far + c] - data[back + c]))))
-    }
-  }
-  if (jumps.length < 8 || median(jumps) < 8) return null
-
-  // 色块围住了多少别的颜色，以及底色占整块的比例
-  let [held, plain] = [0, 0]
-  for (let index = 0; index < outside.length; index += 1) {
-    if (outside[index]) continue
-    if (offBase(index) > PANEL_HALO) held += 1
-    else plain += 1
-  }
-  const rect = { x: left, y: top, width: right - left, height: bottom - top }
-  return {
-    panel: { rect, inside: outside.map((value) => 1 - value), ground },
-    large: ground.length >= box.width * box.height * 0.3,
-    // “国”“口”这样的字也围着一块地方，但笔画占不到这么多
-    framed: held > ground.length * 0.005 && plain >= rect.width * rect.height * 0.58,
-  }
-}
-
-/**
- * 找出字下面的色块，例如聊天气泡、字幕条。气泡的留白很窄，框稍大就会越过边缘，
- * 认出色块后就只处理里面的字。一层套一层时取最里面、确实围着字的那层。
- * 整片都是同一种背景、渐变或花纹时返回 null
- */
-function findPanel(area: PixelArea, box: PixelRect): TextPanel | null {
-  const [first, ...rest] = commonColors(area, box).map((color) => panelOf(area, box, color))
-  const areaOf = ({ panel }: typeof first) => panel.rect.width * panel.rect.height
-  const framed = [first, ...rest]
-    .filter((found) => found?.framed)
-    .sort((m, n) => areaOf(m) - areaOf(n))
-  return (framed[0] ?? (first?.large ? first : null))?.panel ?? null
-}
-
 /** 一行字的笔画高度占字号的比例 */
 const INK_RATIO = 0.98
 /** 描边让笔画高度多出来的部分 */
@@ -399,24 +225,64 @@ const STROKE_RATIO = 0.88
 /** JPEG 以 8 个像素为一格压缩，字的淡影最多扩散这么远 */
 const HALO = 8
 
+/** 色块边缘的过渡色有几个像素宽，不能当成字 */
+const RIM = 3
+
+/** 选区不是横平竖直的长方形时，用遮罩说明哪些像素在里面 */
+export interface TextShape {
+  mask: Uint8Array
+  /** 选区正好是一整个色块，里面除了字都是底色 */
+  solid: boolean
+}
+
+/** 整个选区就是色块时，不用再找 */
+function solidPanel({ mask }: TextShape, { data, width, height }: PixelArea): TextPanel {
+  const outer = mask.map((value, index) => (value && data[index * 4 + 3] > 250 ? 0 : 1))
+  const inside = dilate(outer, width, height, RIM).map((value) => 1 - value)
+  // 碰到画布边缘的地方也要让开
+  for (const index of edgePixels(width, height)) inside[index] = 0
+  const ground: number[] = []
+  let [left, top, right, bottom] = [width, height, 0, 0]
+  for (let index = 0; index < inside.length; index += 1) {
+    if (!inside[index]) continue
+    ground.push(index)
+    const [x, y] = [index % width, Math.floor(index / width)]
+    left = Math.min(left, x)
+    right = Math.max(right, x + 1)
+    top = Math.min(top, y)
+    bottom = Math.max(bottom, y + 1)
+  }
+  return { rect: { x: left, y: top, width: right - left, height: bottom - top }, inside, ground }
+}
+
 /**
- * 认出 box 里的字。area 要比 box 大一圈，外圈的像素用来判断背景。
+ * 认出 box 里的字。area 要比 box 大一圈，外圈的像素用来判断背景；透明的像素在图片外面，不看。
  * 认的是“和平滑背景不一样的像素”，不识别内容
  */
-export function readText(area: PixelArea, box: PixelRect): TextReading {
+export function readText(
+  area: PixelArea,
+  box: PixelRect,
+  shape: TextShape | null = null,
+): TextReading {
   const { data, width, height } = area
-  const inBox = (x: number, y: number) =>
-    x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height
-  const panel = findPanel(area, box)
+  const inBox = (x: number, y: number, slack = 0) =>
+    x >= box.x - slack &&
+    x < box.x + box.width + slack &&
+    y >= box.y - slack &&
+    y < box.y + box.height + slack
+  const panel = shape?.solid ? solidPanel(shape, area) : (findPanels(area, box)[0] ?? null)
   const ring: number[] = []
   const all: number[] = []
+  const inTarget = new Uint8Array(width * height)
   for (let index = 0; index < width * height; index += 1) {
-    if (panel && !panel.inside[index]) continue
+    if ((panel && !panel.inside[index]) || data[index * 4 + 3] <= 250) continue
     all.push(index)
-    if (!inBox(index % width, Math.floor(index / width))) ring.push(index)
+    const inside = inBox(index % width, Math.floor(index / width))
+    if (inside && (!shape || shape.mask[index])) inTarget[index] = 1
+    else ring.push(index)
   }
   // 框贴着画面边缘时外圈可能不够，改用整块
-  const around = panel?.ground ?? (ring.length >= 40 ? ring : all)
+  const around = panel?.ground.length ? panel.ground : ring.length >= 40 ? ring : all
   const rough = fitBackground(area, around, true)
   const model =
     (rough &&
@@ -436,20 +302,26 @@ export function readText(area: PixelArea, box: PixelRect): TextReading {
   const edge = around.map((index) => off[index])
   const quiet = median(edge.filter((value) => value < 24))
   const noise = Math.min(12, quiet * 1.2)
-  const flat = edge.filter((value) => value < 24).length >= edge.length * 0.85 && quiet < 8
+  // 整个色块都拿来判断时，字也算在里面，要求放宽
+  const calm = edge.filter((value) => value < 24).length / Math.max(1, edge.length)
+  const flat = calm >= (shape?.solid ? 0.5 : 0.85) && quiet < 8
   const background = [0, 1, 2].map((channel) =>
     median(around.map((index) => data[index * 4 + channel])),
   ) as Rgb
 
   const threshold = Math.min(44, Math.max(20, quiet * 5))
-  // 色块外面的像素一律不碰，也不拿来填色
-  const strong = panel ? panel.inside.map((value) => 1 - value) : new Uint8Array(width * height)
-  const inside: number[] = []
-  for (const index of all) {
-    if (off[index] <= threshold) continue
-    strong[index] = 1
-    if (inBox(index % width, Math.floor(index / width))) inside.push(index)
+  // 色块外面、图片外面的像素一律不碰，也不拿来填色
+  const strong = new Uint8Array(width * height).fill(1)
+  for (const index of all) if (off[index] <= threshold) strong[index] = 0
+  // 连着色块边缘的是边框、阴影，不是字
+  const rim = new Uint8Array(width * height)
+  if (shape?.solid && panel) {
+    const starts = all.filter((index) =>
+      [index - 1, index + 1, index - width, index + width].some((next) => !panel.inside[next]),
+    )
+    spread(width, height, starts, (index) => Boolean(strong[index] && panel.inside[index]), rim)
   }
+  const inside = all.filter((index) => strong[index] && inTarget[index] && !rim[index])
   // 量字的大小时用更严的标准，虚边和压缩的淡影不算
   const contrast = inside.map((index) => off[index]).sort((x, y) => x - y)
   const firm = Math.max(threshold, (contrast[Math.floor(contrast.length * 0.9)] ?? 0) * 0.45)
@@ -492,6 +364,9 @@ export function readText(area: PixelArea, box: PixelRect): TextReading {
   const core = new Uint8Array(width * height)
   // 框画得紧时字会露出一点在外面，顺着连在一起的像素补上
   const slack = Math.round(lineInk * 0.12) + 2
+  const nearShape = shape
+    ? dilate(shape.mask, width, height, slack)
+    : new Uint8Array(width * height).fill(1)
   const queue = [...inside]
   for (const index of queue) core[index] = 1
   while (queue.length) {
@@ -504,12 +379,9 @@ export function readText(area: PixelArea, box: PixelRect): TextReading {
       [x, y + 1],
     ]) {
       const next = ny * width + nx
-      const near =
-        nx >= Math.max(0, box.x - slack) &&
-        nx < Math.min(width, box.x + box.width + slack) &&
-        ny >= Math.max(0, box.y - slack) &&
-        ny < Math.min(height, box.y + box.height + slack)
-      if (!near || !strong[next] || core[next]) continue
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height || !inBox(nx, ny, slack)) continue
+      if (!strong[next] || core[next] || rim[next] || data[next * 4 + 3] <= 250) continue
+      if (!nearShape[next] || (panel && !panel.inside[next])) continue
       core[next] = 1
       queue.push(next)
     }
@@ -523,6 +395,7 @@ export function readText(area: PixelArea, box: PixelRect): TextReading {
     mask,
     strong,
     ink,
+    letters,
     lineHeight: (lineInk / INK_RATIO) * (stroke ? STROKE_RATIO : 1),
     lines: Math.max(1, lines.length),
     vertical,
@@ -537,8 +410,17 @@ export function readText(area: PixelArea, box: PixelRect): TextReading {
   }
 }
 
-/** 把空缺处填成四周颜色的平滑过渡：先在缩小的图上填，再逐级放大修正 */
-function fillSmooth(values: Float32Array, holes: Uint8Array, width: number, height: number) {
+/**
+ * 把空缺处填成四周颜色的平滑过渡：先在缩小的图上填，再逐级放大修正。
+ * wanted 是真正要用的像素，其余空缺只填个大概
+ */
+function fillSmooth(
+  values: Float32Array,
+  holes: Uint8Array,
+  width: number,
+  height: number,
+  wanted = holes,
+) {
   if (!holes.includes(1)) return
   if (Math.min(width, height) > 4) {
     const [w, h] = [Math.ceil(width / 2), Math.ceil(height / 2)]
@@ -579,7 +461,7 @@ function fillSmooth(values: Float32Array, holes: Uint8Array, width: number, heig
     }
   }
   const spots: number[] = []
-  for (let index = 0; index < holes.length; index += 1) if (holes[index]) spots.push(index)
+  for (let index = 0; index < holes.length; index += 1) if (wanted[index]) spots.push(index)
   // 起点已经很接近，大块的地方少修几遍，不让页面卡住
   const rounds = spots.length > 150_000 ? 6 : 24
   for (let round = 0; round < rounds; round += 1) {
@@ -631,7 +513,7 @@ export function coverPixels(
       if (holes[index]) values.fill(0, index * 3, index * 3 + 3)
     }
   }
-  fillSmooth(values, holes, width, height)
+  fillSmooth(values, holes, width, height, mask)
   const data = new Uint8ClampedArray(area.data)
   const grain = grains()
   for (let index = 0; index < mask.length; index += 1) {
@@ -644,13 +526,25 @@ export function coverPixels(
   return { data, width, height }
 }
 
-/** 整块都盖掉时用的遮罩；四周要留出没盖的像素，碰到画面边缘除外 */
-export function boxMask(area: PixelArea, box: PixelRect, panel: TextPanel | null = null) {
-  const mask = new Uint8Array(area.width * area.height)
+/** 整块都盖掉时用的遮罩；色块外面、图片外面不动 */
+export function boxMask(
+  area: PixelArea,
+  box: PixelRect,
+  shape: TextShape | null = null,
+  panel: TextPanel | null = null,
+) {
+  const { data, width, height } = area
+  const mask = new Uint8Array(width * height)
   for (let y = box.y; y < box.y + box.height; y += 1) {
-    mask.fill(1, y * area.width + box.x, y * area.width + box.x + box.width)
+    mask.fill(1, y * width + box.x, y * width + box.x + box.width)
   }
-  return panel ? mask.map((value, index) => value & panel.inside[index]) : mask
+  return mask.map(
+    (value, index) =>
+      value &
+      (shape?.mask[index] ?? 1) &
+      (panel?.inside[index] ?? 1) &
+      Number(data[index * 4 + 3] > 250),
+  )
 }
 
 export const toHex = (color: Rgb) =>

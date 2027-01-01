@@ -31,36 +31,55 @@
           role="img"
           :aria-label="text.rewrite.canvas"
         ></canvas>
-        <div
-          v-for="(patch, index) in patches"
-          :key="patch.id"
-          class="absolute outline outline-1 outline-black/40"
-          :class="
-            patch.id === selectedId
-              ? 'border-2 border-echo-teal'
-              : 'border border-dashed border-echo-teal/80'
-          "
-          :style="styleOf(patch.id === held?.id && held.box ? held.box : patch.box)"
-          role="group"
-          tabindex="0"
-          :aria-label="fillText(text.rewrite.box, { no: index + 1 })"
-          @focus="selectedId = patch.id"
-          @keydown="onKey($event, patch)"
+        <svg
+          class="absolute inset-0 h-full w-full overflow-visible"
+          viewBox="0 0 1 1"
+          preserveAspectRatio="none"
         >
-          <template v-if="patch.id === selectedId">
-            <i
-              v-for="place in CORNERS"
-              :key="place"
-              class="absolute h-2.5 w-2.5 rounded-[3px] border border-black/40 bg-white"
-              :class="place"
-            ></i>
-          </template>
-        </div>
-        <div
-          v-if="held && !held.id && held.box"
-          class="absolute border-2 border-white outline outline-1 outline-black/40"
-          :style="styleOf(held.box)"
-        ></div>
+          <g
+            v-for="(item, index) in patches"
+            :key="item.id"
+            class="rewrite-shape"
+            role="group"
+            tabindex="0"
+            :aria-label="fillText(text.rewrite.box, { no: index + 1 })"
+            @focus="selectedId = item.id"
+            @keydown="onKey($event, item)"
+          >
+            <polygon
+              v-if="cornersShown(item)"
+              :points="pointsOf(item.quad)"
+              class="rewrite-line stroke-echo-teal/70"
+              stroke-width="1"
+              stroke-dasharray="3 3"
+            />
+            <polygon
+              :points="lineOf(item)"
+              class="rewrite-line stroke-black/35"
+              :stroke-width="item.id === selectedId ? 4 : 3"
+            />
+            <polygon
+              :points="lineOf(item)"
+              class="rewrite-line stroke-echo-teal"
+              :stroke-width="item.id === selectedId ? 2 : 1.25"
+              :stroke-dasharray="item.id === selectedId ? undefined : '5 4'"
+            />
+          </g>
+          <polygon
+            v-if="held?.box"
+            :points="pointsOf(rectQuad(held.box))"
+            class="rewrite-line stroke-white"
+            stroke-width="2"
+          />
+        </svg>
+        <template v-if="patch">
+          <i
+            v-for="(corner, index) in quadOf(patch)"
+            :key="index"
+            class="pointer-events-none absolute -ml-[6px] -mt-[6px] h-3 w-3 rounded-[3px] border border-black/40 bg-white"
+            :style="{ left: `${corner.x * 100}%`, top: `${corner.y * 100}%` }"
+          ></i>
+        </template>
       </div>
       <div class="absolute bottom-2 right-2 flex gap-1.5" @pointerdown.stop>
         <button
@@ -81,7 +100,18 @@
       class="grid max-h-[48dvh] shrink-0 gap-3 overflow-y-auto border-t border-echo-line-soft px-4 py-3 sm:px-5"
     >
       <template v-if="patch && caption">
-        <p v-if="note" role="status" class="text-[0.82rem] font-bold text-echo-rose">{{ note }}</p>
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p
+            role="status"
+            class="min-w-0 flex-1 text-[0.82rem]"
+            :class="note && 'font-bold text-echo-rose'"
+          >
+            {{ note || text.rewrite.shapes[shapeKind] }}
+          </p>
+          <StickerChip :active="patch.auto" @click="refit(patch)">{{
+            text.rewrite.fit
+          }}</StickerChip>
+        </div>
         <div class="grid gap-1.5 text-[0.86rem]">
           <div class="flex items-center justify-between gap-3">
             <label :for="inputId">{{ text.rewrite.input }}</label>
@@ -152,8 +182,15 @@
             :min="1"
             :max="40"
             :step="0.1"
-            class="sm:col-span-2"
             @update:model-value="setSize"
+          />
+          <WallpaperSlider
+            :model-value="caption.rotate"
+            :label="text.rewrite.angle"
+            :min="-180"
+            :max="180"
+            :step="0.5"
+            @update:model-value="setAngle"
           />
         </div>
       </template>
@@ -162,6 +199,7 @@
           <template v-if="patches.length >= MAX_PATCHES">
             {{ fillText(text.rewrite.full, { max: MAX_PATCHES }) }}
           </template>
+          <span v-else-if="missed" role="status">{{ text.rewrite.missed }}</span>
         </p>
         <EchoButton @click="save">{{ text.crop.done }}</EchoButton>
       </div>
@@ -179,22 +217,31 @@ import WallpaperSlider from '@/components/milet/wallpaper/WallpaperSlider.vue'
 import { useStickerText } from '@/composables/lang/sticker'
 import { fillText } from '@/composables/lang/wallpaper'
 import { drawCaption } from '@/composables/sticker/caption'
-import {
-  actionAt,
-  moveBox,
-  resizeBox,
-  spanBox,
-  type CropAction,
-} from '@/composables/sticker/cropBox'
+import { spanBox } from '@/composables/sticker/cropBox'
 import { toHex } from '@/composables/sticker/eraseText'
 import { shapeOf } from '@/composables/sticker/framing'
 import {
+  boundsOf,
+  insidePolygon,
+  partAt,
+  polygonArea,
+  pullQuad,
+  rectQuad,
+  scalePoints,
+  type Point,
+  type Quad,
+  type QuadPart,
+} from '@/composables/sticker/quad'
+import {
   applyPatches,
+  fitShape,
   matchStyle,
   MAX_PATCHES,
-  readBox,
+  plainShape,
+  readPatch,
   type PatchCache,
   type PatchCover,
+  type PatchShape,
   type TextPatch,
 } from '@/composables/sticker/textPatch'
 import {
@@ -210,28 +257,12 @@ import StickerChip from './StickerChip.vue'
 
 const COVERS: PatchCover[] = ['text', 'box', 'color']
 const FONTS: StickerFont[] = ['sans', 'hand', 'display']
-const CORNERS = [
-  '-left-1.5 -top-1.5',
-  '-right-1.5 -top-1.5',
-  '-bottom-1.5 -left-1.5',
-  '-bottom-1.5 -right-1.5',
-]
-const CURSORS: Partial<Record<CropAction, string>> = {
-  draw: 'crosshair',
-  move: 'move',
-  n: 'ns-resize',
-  s: 'ns-resize',
-  e: 'ew-resize',
-  w: 'ew-resize',
-  ne: 'nesw-resize',
-  sw: 'nesw-resize',
-  nw: 'nwse-resize',
-  se: 'nwse-resize',
-}
 /** 框最小的边长，屏幕像素 */
 const MIN_SIDE = 14
 /** 移动不到这么远算点了一下 */
 const TAP = 5
+/** 点一下时看多大一块，屏幕像素 */
+const TAP_SPOT = 9
 
 const props = defineProps<{
   image: { id: string; preview: HTMLCanvasElement; patches: TextPatch[] }
@@ -252,7 +283,7 @@ const patches = ref<TextPatch[]>(
     // 文字在页面上被删掉过，补一段空的
     if (captions.value.some(({ id }) => id === item.captionId)) return { ...item }
     const blank = createCaption({ imageId: props.image.id })
-    Object.assign(blank, styleFor(item.box).style)
+    Object.assign(blank, styleFor(item).style)
     captions.value.push(blank)
     return { ...item, captionId: blank.id }
   }),
@@ -270,15 +301,28 @@ const note = computed(() => {
   const kind = patch.value && notes.get(patch.value.id)
   return kind ? text.value.rewrite[kind] : ''
 })
-/** 自己调过字号、颜色后，再动框时保留 */
-const tuned = new Map<string, Set<'size' | 'color'>>()
+/** 自己调过字号、颜色、角度后，再动选区时保留 */
+const tuned = new Map<string, Set<'size' | 'color' | 'rotate'>>()
 
 const aspect = props.image.preview.width / props.image.preview.height
 
-function styleOf({ x, y, width, height }: WallpaperRect) {
-  const percent = (value: number) => `${value * 100}%`
-  return { left: percent(x), top: percent(y), width: percent(width), height: percent(height) }
-}
+const pointsOf = (points: Point[]) => points.map(({ x, y }) => `${x},${y}`).join(' ')
+/** 正在拖的选区还没定下来，先画拖到的样子 */
+const isHeld = (item: TextPatch) => Boolean(held.value?.quad) && item.id === held.value?.id
+const quadOf = (item: TextPatch) => (isHeld(item) && held.value?.quad) || item.quad
+/** 有轮廓时画轮廓，拖动时画四个角连成的框 */
+const lineOf = (item: TextPatch) => pointsOf((!isHeld(item) && item.outline) || quadOf(item))
+/** 轮廓是圆的、有尾巴时，再用虚线标出四个角围住的范围 */
+const cornersShown = (item: TextPatch) =>
+  item.id === selectedId.value &&
+  item.outline !== null &&
+  !isHeld(item) &&
+  polygonArea(item.outline) < polygonArea(item.quad) * 0.92
+/** 现在的选区是贴着底板、贴着字，还是自己调的 */
+const shapeKind = computed(() => {
+  if (!patch.value?.auto) return 'manual'
+  return patch.value.outline ? 'panel' : 'text'
+})
 
 /* ---------- 画面 ---------- */
 
@@ -321,22 +365,19 @@ onBeforeUnmount(() => {
 
 /* ---------- 认字 ---------- */
 
-function styleFor(box: WallpaperRect) {
+function styleFor(shape: PatchShape) {
   const { preview } = props.image
-  const { inner, outer, reading } = readBox(preview, box)
-  return {
-    reading,
-    style: matchStyle(reading, box, inner, outer, preview.width, preview.height),
-  }
+  const { reading, view: local } = readPatch(preview, shape)
+  return { reading, style: matchStyle(reading, local, shape, preview.width, preview.height) }
 }
 
-/** 新画了一个框 */
-function addPatch(box: WallpaperRect) {
-  const { reading, style } = styleFor(box)
+/** 新画了一个框，或点中了一个气泡 */
+function addPatch(shape: PatchShape) {
+  const { reading, style } = styleFor(shape)
   const added = createCaption({ imageId: props.image.id, ...style })
   const next: TextPatch = {
+    ...shape,
     id: createId('patch'),
-    box,
     cover: reading.flat ? 'text' : 'color',
     color: toHex(reading.background),
     captionId: added.id,
@@ -351,20 +392,33 @@ function addPatch(box: WallpaperRect) {
   }
 }
 
-/** 框移动或改了大小，重新认一遍 */
-function reshape(item: TextPatch, box: WallpaperRect) {
-  const { reading, style } = styleFor(box)
-  item.box = box
+/** 选区变了，重新认一遍 */
+function reshape(item: TextPatch, shape: PatchShape) {
+  const { reading, style } = styleFor(shape)
+  Object.assign(item, shape)
   const target = captions.value.find(({ id }) => id === item.captionId)
   const kept = tuned.get(item.id)
   if (target) {
     Object.assign(target, style, {
       ...(kept?.has('size') && { size: target.size }),
       ...(kept?.has('color') && { color: target.color }),
+      ...(kept?.has('rotate') && { rotate: target.rotate }),
       bold: target.bold,
     })
   }
   setNote(item.id, reading)
+}
+
+/** 手动调整后的选区照原样用 */
+const manual = (quad: Quad): PatchShape => ({ quad, outline: null, auto: false })
+
+/** 按现在的位置重新贴合 */
+function refit(item: TextPatch) {
+  const { x, y, width, height } = boundsOf(item.quad)
+  const box = spanBox({ x, y }, { x: x + width, y: y + height })
+  const shape = fitShape(props.image.preview, box) ?? plainShape(box)
+  tuned.get(item.id)?.delete('rotate')
+  reshape(item, shape)
 }
 
 function setNote(id: string, { flat, ink }: { flat: boolean; ink: unknown }) {
@@ -423,8 +477,8 @@ watch(
   selectedId,
   async () => {
     await nextTick()
-    const box = patch.value?.box
-    if (!box || !roomRef.value || view.zoom === 1) return
+    if (!patch.value || !roomRef.value || view.zoom === 1) return
+    const box = boundsOf(patch.value.quad)
     settle(box.x + box.width / 2, box.y + box.height / 2)
   },
   { flush: 'post' },
@@ -437,15 +491,20 @@ const cursor = ref('crosshair')
 
 interface Held {
   pointer: number
-  /** 正在改的框；空字符串表示在画新框 */
+  /** 正在改的选区；空字符串表示在画新的 */
   id: string
-  action: CropAction
+  part: QuadPart
   x: number
   y: number
-  from: WallpaperRect | null
+  from: Quad | null
+  /** 正在画的新框 */
   box: WallpaperRect | null
+  /** 拖动后的选区 */
+  quad: Quad | null
 }
 const held = ref<Held | null>(null)
+/** 点的地方没找到气泡或牌子 */
+const missed = ref(false)
 
 function locate(event: PointerEvent) {
   const rect = frameRef.value!.getBoundingClientRect()
@@ -457,19 +516,28 @@ function locate(event: PointerEvent) {
   }
 }
 
-/** 先看正在改的框，再看别的框，都不在上面就画新的 */
-function pick(event: PointerEvent): { id: string; action: CropAction } {
-  const point = locate(event)
+/** 先看正在改的选区，再看别的，都不在上面就画新的 */
+function pick(event: PointerEvent): { id: string; part: QuadPart } {
+  const { x, y, width, height } = locate(event)
+  const point = { x: x * width, y: y * height }
   const reach = event.pointerType === 'mouse' ? 8 : 18
-  const size = { width: reach / point.width, height: reach / point.height }
   if (patch.value) {
-    const action = actionAt(patch.value.box, point, size)
-    if (action !== 'draw') return { id: patch.value.id, action }
+    const part = partAt(scalePoints(patch.value.quad, width, height), point, reach)
+    if (part !== 'draw') return { id: patch.value.id, part }
   }
-  const other = patches.value.find(
-    ({ box }) => actionAt(box, point, { width: 0, height: 0 }) !== 'draw',
-  )
-  return other ? { id: other.id, action: 'move' } : { id: '', action: 'draw' }
+  const other = patches.value.find(({ quad }) => insidePolygon(quad, { x, y }))
+  return other ? { id: other.id, part: 'move' } : { id: '', part: 'draw' }
+}
+
+/** 拖边时按边的方向给出对应的光标 */
+function cursorOf({ id, part }: ReturnType<typeof pick>, width: number, height: number) {
+  if (part === 'draw') return 'crosshair'
+  if (part === 'move') return 'move'
+  if ('corner' in part) return 'grab'
+  const quad = scalePoints(patches.value.find((item) => item.id === id)!.quad, width, height)
+  const [a, b] = [quad[part.edge], quad[(part.edge + 1) % 4]]
+  const turn = Math.round((Math.atan2(b.y - a.y, b.x - a.x) / Math.PI) * 4) & 3
+  return ['ns-resize', 'nesw-resize', 'ew-resize', 'nwse-resize'][turn]
 }
 
 /** 按在画面上的手指；两指时缩放和移动画面 */
@@ -496,12 +564,13 @@ function onPointerDown(event: PointerEvent) {
     held.value = null
     return
   }
-  const { id, action } = pick(event)
+  missed.value = false
+  const { id, part } = pick(event)
   if (!id && patches.value.length >= MAX_PATCHES) return
   if (id) selectedId.value = id
-  const from = patches.value.find((item) => item.id === id)?.box ?? null
+  const from = patches.value.find((item) => item.id === id)?.quad ?? null
   const { x, y } = locate(event)
-  held.value = { pointer: event.pointerId, id, action, x, y, from, box: null }
+  held.value = { pointer: event.pointerId, id, part, x, y, from, box: null, quad: null }
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -510,18 +579,36 @@ function onPointerMove(event: PointerEvent) {
     return
   }
   if (!held.value) {
-    if (event.pointerType === 'mouse') cursor.value = CURSORS[pick(event).action] ?? 'crosshair'
+    if (event.pointerType === 'mouse') {
+      const { width, height } = locate(event)
+      cursor.value = cursorOf(pick(event), width, height)
+    }
     return
   }
   const grab = held.value
   if (event.pointerId !== grab.pointer) return
   const point = locate(event)
-  const [dx, dy] = [point.x - grab.x, point.y - grab.y]
-  if (!grab.box && Math.hypot(dx * point.width, dy * point.height) < TAP) return
-  const min = { width: MIN_SIDE / point.width, height: MIN_SIDE / point.height }
+  const [dx, dy] = [(point.x - grab.x) * point.width, (point.y - grab.y) * point.height]
+  if (!grab.box && !grab.quad && Math.hypot(dx, dy) < TAP) return
   if (!grab.from) grab.box = spanBox(grab, point)
-  else if (grab.action === 'move') grab.box = moveBox(grab.from, dx, dy)
-  else if (grab.action !== 'draw') grab.box = resizeBox(grab.from, grab.action, dx, dy, min)
+  else if (grab.part !== 'draw') {
+    const from = scalePoints(grab.from, point.width, point.height)
+    const next = pullQuad(from, grab.part, dx, dy, MIN_SIDE)
+    if (next)
+      grab.quad = keepInside(scalePoints(next, 1 / point.width, 1 / point.height), grab.part)
+  }
+}
+
+/** 移动时整体留在图片里；拖角和边时不超出图片 */
+function keepInside(quad: Quad, part: QuadPart): Quad {
+  const clamp = (value: number) => Math.min(1, Math.max(0, value))
+  if (part !== 'move') return quad.map(({ x, y }) => ({ x: clamp(x), y: clamp(y) })) as Quad
+  const { x, y, width, height } = boundsOf(quad)
+  const back = (from: number, size: number) => Math.max(0, Math.min(from, 1 - size)) - from
+  return quad.map((point) => ({
+    x: point.x + back(x, width),
+    y: point.y + back(y, height),
+  })) as Quad
 }
 
 function onPointerEnd(event: PointerEvent) {
@@ -529,12 +616,25 @@ function onPointerEnd(event: PointerEvent) {
   const grab = held.value
   if (!grab || event.pointerId !== grab.pointer) return
   held.value = null
-  if (!grab.box || event.type === 'pointercancel') return
+  if (event.type === 'pointercancel') return
   const target = patches.value.find((item) => item.id === grab.id)
-  if (target) return reshape(target, grab.box)
+  if (target) {
+    if (grab.quad) reshape(target, manual(grab.quad))
+    return
+  }
   const { width, height } = locate(event)
-  // 太小多半是误触
-  if (grab.box.width * width >= MIN_SIDE && grab.box.height * height >= MIN_SIDE) addPatch(grab.box)
+  const { preview } = props.image
+  if (!grab.box) {
+    // 点一下：直接选中那里的气泡或牌子
+    const [rx, ry] = [TAP_SPOT / width, TAP_SPOT / height]
+    const spot = spanBox({ x: grab.x - rx, y: grab.y - ry }, { x: grab.x + rx, y: grab.y + ry })
+    const shape = fitShape(preview, spot, true)
+    if (shape) addPatch(shape)
+    else missed.value = true
+  } else if (grab.box.width * width >= MIN_SIDE && grab.box.height * height >= MIN_SIDE) {
+    // 太小多半是误触
+    addPatch(fitShape(preview, grab.box) ?? plainShape(grab.box))
+  }
 }
 
 function onKey(event: KeyboardEvent, item: TextPatch) {
@@ -547,9 +647,14 @@ function onKey(event: KeyboardEvent, item: TextPatch) {
   const step = steps[event.key]
   if (!step) return
   event.preventDefault()
-  const [dx, dy] = [step[0] * 0.005, step[1] * 0.005]
-  const min = { width: 0.02, height: 0.01 }
-  reshape(item, event.shiftKey ? resizeBox(item.box, 'se', dx, dy, min) : moveBox(item.box, dx, dy))
+  const { width, height } = props.image.preview
+  const unit = Math.min(width, height) * 0.005
+  const [dx, dy] = [step[0] * unit, step[1] * unit]
+  const quad = scalePoints(item.quad, width, height)
+  // 按住 Shift 时移动右边和下边，改变大小
+  const part: QuadPart = event.shiftKey ? { edge: dx ? 1 : 2 } : 'move'
+  const next = pullQuad(quad, part, dx, dy, unit * 4)
+  if (next) reshape(item, manual(keepInside(scalePoints(next, 1 / width, 1 / height), part)))
 }
 
 /* ---------- 文字 ---------- */
@@ -561,7 +666,7 @@ function onInput(event: Event) {
   caption.value!.text = next
 }
 
-function tune(key: 'size' | 'color') {
+function tune(key: 'size' | 'color' | 'rotate') {
   const id = patch.value!.id
   tuned.set(id, (tuned.get(id) ?? new Set()).add(key))
 }
@@ -569,6 +674,11 @@ function tune(key: 'size' | 'color') {
 function setSize(size: number) {
   tune('size')
   caption.value!.size = size
+}
+
+function setAngle(angle: number) {
+  tune('rotate')
+  caption.value!.rotate = angle
 }
 
 function setColor(event: Event) {
@@ -592,5 +702,18 @@ function save() {
 
 .rewrite-frame {
   width: calc(min(100cqw - 1.5rem, (100cqh - 1.5rem) * var(--aspect)) * var(--zoom));
+}
+.rewrite-line {
+  fill: none;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.rewrite-shape {
+  outline: none;
+}
+
+.rewrite-shape:focus-visible .rewrite-line {
+  stroke-width: 4;
 }
 </style>

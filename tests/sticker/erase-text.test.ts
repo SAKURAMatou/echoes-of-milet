@@ -1,15 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import {
-  boxMask,
-  coverPixels,
-  dilate,
-  readText,
-  toHex,
-  type PixelArea,
-  type Rgb,
-} from '@/composables/sticker/eraseText'
+import { boxMask, coverPixels, readText, toHex } from '@/composables/sticker/eraseText'
+import { dilate, type PixelArea, type Rgb } from '@/composables/sticker/pixels'
 
 type Paint = (x: number, y: number) => Rgb
 
@@ -150,7 +143,7 @@ for (const [name, fill] of Object.entries<Rgb>({
       assert.deepEqual(reading.panel.rect, { x: 28, y: 18, width: 148, height: 52 })
       const clean = render(ground)
       assert.ok(worst(coverPixels(area, reading.mask, reading), clean) <= 2)
-      const whole = coverPixels(area, boxMask(area, box, reading.panel), reading)
+      const whole = coverPixels(area, boxMask(area, box, null, reading.panel), reading)
       assert.ok(worst(whole, clean) <= 2, `整块填平差 ${worst(whole, clean)}`)
     })
   }
