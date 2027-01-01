@@ -715,7 +715,7 @@ try {
       assert.equal(appHtml.split(`SSR timeline fixture ${key}`).length - 1, count)
       const records = [...appHtml.matchAll(/<li [^>]*data-page-scroll-anchor="timeline-[^>]*>/g)]
       assert.equal(records.length, count)
-      assert.ok(records.every(([tag]) => tag.includes('opacity-100') && !tag.includes('opacity-0')))
+      assert.ok(records.every(([tag]) => !/opacity-0|translate-y-4/.test(tag)))
       assert.match(appHtml, /2019 — 2027/)
       const { zh, jp, hasMore } = initialState.miletTimelineData
       assert.deepEqual([zh.length, jp.length, hasMore], [2, 1, true])

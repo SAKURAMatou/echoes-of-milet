@@ -111,9 +111,9 @@
                   class="relative"
                   :class="[
                     visibleSet.has(timelineItemKey(entry.item, entry.index))
-                      ? 'translate-y-0 opacity-100'
-                      : 'translate-y-4 opacity-0',
-                    'transition-all duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)]',
+                      ? 'translate-y-0'
+                      : 'translate-y-4 motion-reduce:translate-y-0',
+                    'transition-transform duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)]',
                   ]"
                 >
                   <div
@@ -308,6 +308,10 @@ function setItemRef(el: any, idx: number) {
   itemEls.delete(idx)
 }
 
+/**
+ * 已经进入过画面的记录。记录始终不透明，进入画面时只上移：从全透明淡入的话，快速滚动时会有几帧
+ * 看不到记录。
+ */
 const visibleSet = reactive(new Set<string>())
 let io: IntersectionObserver | null = null
 
@@ -437,12 +441,12 @@ function timelineItemKey(item: PublicTimelineItem, index: number) {
   return timelineAnchorId(item, index)
 }
 
-/** 服务端输出的记录直接可见，不必等脚本运行后才显示 */
+/** 服务端输出的记录直接在最终位置上 */
 function revealAllItems() {
   items.value.forEach((item, index) => visibleSet.add(timelineItemKey(item, index)))
 }
 
-/** 浏览器接手后，还在屏幕下方的记录恢复为滚动到时再淡入 */
+/** 浏览器接手后，还在屏幕下方的记录恢复为滚动到时再上移 */
 function resetRevealBelowViewport() {
   for (const [index, element] of Array.from(itemEls.entries())) {
     const item = items.value[index]

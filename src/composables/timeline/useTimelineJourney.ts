@@ -13,7 +13,7 @@ interface AxisLine {
   height: number
 }
 
-/** 元素相对列表顶部的位置。用 offsetTop 而不是 getBoundingClientRect，淡入动画的位移不会影响结果 */
+/** 元素相对列表顶部的位置。用 offsetTop 而不是 getBoundingClientRect，记录进入画面时的位移不会影响结果 */
 function offsetWithin(element: HTMLElement, root: HTMLElement) {
   let top = 0
   let current: HTMLElement | null = element
